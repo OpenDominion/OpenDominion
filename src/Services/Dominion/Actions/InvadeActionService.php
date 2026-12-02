@@ -791,49 +791,14 @@ class InvadeActionService
                 $landGenerated = 0;
             }
             $landGained = ($landConquered + $landGenerated);
-            $landRezonedConquered = 0;
-            $landRezonedGenerated = 0;
 
-            // Racial Spell: Erosion (Lizardfolk, Merfolk), Verdant Bloom (Sylvan)
-            if ($dominion->getSpellPerkValue('auto_rezone_forest') || $dominion->getSpellPerkValue('auto_rezone_water')) {
-                // todo: needs a more generic solution later
-                if ($dominion->getSpellPerkValue('auto_rezone_forest')) {
-                    $eventName = 'landVerdantBloom';
-                    $landRezoneType = 'forest';
-                    $landRezonePercentage = $dominion->getSpellPerkValue('auto_rezone_forest');
-                } else {
-                    $eventName = 'landErosion';
-                    $landRezoneType = 'water';
-                    $landRezonePercentage = $dominion->getSpellPerkValue('auto_rezone_water');
-                }
-
-                $landRezonedConquered = (int)rceil($landConquered * ($landRezonePercentage / 100));
-                $landRezonedGenerated = (int)round($landRezonedConquered * $bonusLandRatio);
-
-                if (!isset($landGainedPerLandType["land_{$landRezoneType}"])) {
-                    $landGainedPerLandType["land_{$landRezoneType}"] = 0;
-                }
-                $landGainedPerLandType["land_{$landRezoneType}"] += ($landRezonedConquered + $landRezonedGenerated);
-
-                if (!isset($this->invasionResult['attacker']['landGenerated'][$landRezoneType])) {
-                    $this->invasionResult['attacker']['landGenerated'][$landRezoneType] = 0;
-                }
-                $this->invasionResult['attacker']['landGenerated'][$landRezoneType] += $landRezonedGenerated;
-
-                if (!isset($this->invasionResult['attacker'][$eventName])) {
-                    $this->invasionResult['attacker'][$eventName] = 0;
-                }
-                $this->invasionResult['attacker'][$eventName] += ($landRezonedConquered + $landRezonedGenerated);
+            if (!isset($landGainedPerLandType[$landType])) {
+                $landGainedPerLandType[$landType] = 0;
             }
-
-            if (!isset($landGainedPerLandType["land_{$landType}"])) {
-                $landGainedPerLandType["land_{$landType}"] = 0;
-            }
-            $landGainedPerLandType["land_{$landType}"] += $landGained;
-            $landGainedPerLandType["land_{$landType}"] -= ($landRezonedConquered + $landRezonedGenerated);
+            $landGainedPerLandType[$landType] += $landGained;
 
             $this->invasionResult['attacker']['landConquered'][$landType] += $landConquered;
-            $this->invasionResult['attacker']['landGenerated'][$landType] += ($landGenerated - $landRezonedGenerated);
+            $this->invasionResult['attacker']['landGenerated'][$landType] += $landGenerated;
             $this->invasionResult['attacker']['landGained'] += $landConquered;
             $this->invasionResult['attacker']['landGained'] += $landGenerated;
         }
@@ -850,7 +815,10 @@ class InvadeActionService
             }
         }
 
-        $queueData = $landGainedPerLandType;
+        $queueData = [];
+        foreach ($this->rezoneLandGained($dominion, $landGainedPerLandType) as $landType => $landGained) {
+            $queueData["land_{$landType}"] = $landGained;
+        }
 
         // Only gain discounted acres at or above prestige range
         if ($range >= 75) {
@@ -865,6 +833,91 @@ class InvadeActionService
             $queueData,
             $this->invasionService->getResourceReturnHours($dominion)
         );
+    }
+
+    /**
+     * Applies the attacker's land re-zoning spells to the acres gained, keyed by land type.
+     *
+     * Drought re-zones water into the home land type and takes precedence on water: while it
+     * applies, the racial spell (Verdant Bloom, or else Erosion) re-zones every other land type.
+     * Land already of a spell's land type is never counted as re-zoned.
+     *
+     * @param array<string, int> $landGainedPerLandType
+     * @return array<string, int>
+     */
+    protected function rezoneLandGained(Dominion $dominion, array $landGainedPerLandType): array
+    {
+        $homeLandType = $dominion->race->home_land_type;
+        $droughtPercentage = $dominion->getSpellPerkValue('auto_rezone_water_to_home');
+        $droughtApplies = $droughtPercentage && $homeLandType !== 'water';
+
+        if ($droughtApplies) {
+            $landGainedPerLandType = $this->rezoneLand($landGainedPerLandType, ['water'], $homeLandType, $droughtPercentage, 'landDrought');
+        }
+
+        if ($dominion->getSpellPerkValue('auto_rezone_forest')) {
+            $racialRezone = ['landVerdantBloom', 'forest', $dominion->getSpellPerkValue('auto_rezone_forest')];
+        } elseif ($dominion->getSpellPerkValue('auto_rezone_water')) {
+            $racialRezone = ['landErosion', 'water', $dominion->getSpellPerkValue('auto_rezone_water')];
+        }
+
+        if (isset($racialRezone)) {
+            [$eventName, $rezoneLandType, $percentage] = $racialRezone;
+            $sourceLandTypes = array_keys($landGainedPerLandType);
+            if ($droughtApplies) {
+                $sourceLandTypes = array_diff($sourceLandTypes, ['water']);
+            }
+            $landGainedPerLandType = $this->rezoneLand($landGainedPerLandType, $sourceLandTypes, $rezoneLandType, $percentage, $eventName);
+        }
+
+        return $landGainedPerLandType;
+    }
+
+    /**
+     * Re-zones a percentage of the acres gained in the source land types into one land type.
+     *
+     * The total re-zoned is the percentage of all source acres, rounded once, so it is within
+     * half an acre of exact. It is split between the source land types by largest remainder,
+     * so each type is within one acre of its exact share and the parts add up to the total.
+     *
+     * @param array<string, int> $landGainedPerLandType
+     * @param array<int, string> $sourceLandTypes
+     * @return array<string, int>
+     */
+    protected function rezoneLand(array $landGainedPerLandType, array $sourceLandTypes, string $targetLandType, float $percentage, string $eventName): array
+    {
+        $exactShares = [];
+        foreach (array_diff($sourceLandTypes, [$targetLandType]) as $landType) {
+            if (isset($landGainedPerLandType[$landType])) {
+                $exactShares[$landType] = $landGainedPerLandType[$landType] * ($percentage / 100);
+            }
+        }
+
+        $acresToRezone = (int)round(round(array_sum($exactShares), 10));
+        if ($acresToRezone === 0) {
+            return $landGainedPerLandType;
+        }
+
+        $rezonedPerLandType = array_map('rfloor', $exactShares);
+        $remainders = [];
+        foreach ($exactShares as $landType => $exactShare) {
+            $remainders[$landType] = $exactShare - $rezonedPerLandType[$landType];
+        }
+        arsort($remainders);
+
+        $acresLeftOver = $acresToRezone - array_sum($rezonedPerLandType);
+        foreach (array_slice(array_keys($remainders), 0, $acresLeftOver) as $landType) {
+            $rezonedPerLandType[$landType]++;
+        }
+
+        foreach ($rezonedPerLandType as $landType => $acres) {
+            $landGainedPerLandType[$landType] -= $acres;
+        }
+        $landGainedPerLandType[$targetLandType] = ($landGainedPerLandType[$targetLandType] ?? 0) + $acresToRezone;
+
+        $this->invasionResult['attacker'][$eventName] = $acresToRezone;
+
+        return $landGainedPerLandType;
     }
 
     protected function handleOverpopulation(Dominion $target): void

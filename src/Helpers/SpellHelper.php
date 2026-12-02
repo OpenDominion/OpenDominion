@@ -66,6 +66,15 @@ class SpellHelper
     }
 
     /**
+     * Whether a spell can do nothing for a race, so it is left out of that race's spells.
+     * Drought re-zones water into the home land type, which is already water for some races.
+     */
+    protected function isSpellUselessForRace(Spell $spell, Race $race): bool
+    {
+        return $spell->hasPerk('auto_rezone_water_to_home') && $race->home_land_type === 'water';
+    }
+
+    /**
      * Returns available spells by race and category.
      *
      * @param Race|null $race
@@ -83,6 +92,9 @@ class SpellHelper
 
         if ($race !== null) {
             $spells = $spells->filter(function ($spell) use ($race) {
+                if ($this->isSpellUselessForRace($spell, $race)) {
+                    return false;
+                }
                 if (!$spell->racial || in_array($race->key, $spell->races)) {
                     return true;
                 }
@@ -188,6 +200,7 @@ class SpellHelper
             'apply_satiated_thirst' => 'Applies Satiated Thirst to yourself after attacking',
             'auto_rezone_forest'=> '%d%% of captured land re-zoned into forest',
             'auto_rezone_water'=> '%d%% of captured land re-zoned into water',
+            'auto_rezone_water_to_home'=> '%d%% of captured water re-zoned into your home land type',
             'cancels_immortal' => 'Military units lose all casualty reductions (including immortality)',
             'conversion_rate' => '%+g%% conversion rate (75%%+ range only)',
             'conversions_range' => 'Conversions increased by %d%% against dominions in The Graveyard under 75%% of your size',

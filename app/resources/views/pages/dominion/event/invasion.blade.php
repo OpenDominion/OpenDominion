@@ -256,6 +256,11 @@
                                         Additionally, {{ number_format($event->data['attacker']['landErosion']) }} acres will be converted to water due to Erosion.
                                     </p>
                                 @endif
+                                @if (isset($event->data['attacker']['landDrought']))
+                                    <p class="text-center text-green">
+                                        Additionally, {{ number_format($event->data['attacker']['landDrought']) }} acres of water will be converted to {{ $event->source->race->home_land_type }} due to Drought.
+                                    </p>
+                                @endif
                                 @if (isset($event->data['attacker']['plunder']) && array_sum($event->data['attacker']['plunder']) > 0)
                                     <p class="text-center text-green">
                                         @if (isset($event->data['attacker']['plunder']['mana']) && $event->data['attacker']['plunder']['mana'] > 0)
