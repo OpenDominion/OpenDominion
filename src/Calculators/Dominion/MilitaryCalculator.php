@@ -36,6 +36,12 @@ class MilitaryCalculator
      */
     public const LAND_GEN_RATIO = 1.00;
 
+    /**
+     * @var float Share of normal land loss a non-player dominion suffers when invaded by another
+     *            non-player dominion; the attacker's total land gain is unchanged
+     */
+    public const BOT_INVASION_LAND_LOSS_RATIO = 0.5;
+
     /** @var GovernmentService */
     protected $governmentService;
 
@@ -56,6 +62,9 @@ class MilitaryCalculator
 
     /** @var SpellHelper */
     protected $spellHelper;
+
+    /** @var ShipCalculator */
+    protected $shipCalculator;
 
     /** @var bool */
     protected $forTick = false;
@@ -78,7 +87,8 @@ class MilitaryCalculator
         LandCalculator $landCalculator,
         QueueService $queueService,
         SpellCalculator $spellCalculator,
-        SpellHelper $spellHelper
+        SpellHelper $spellHelper,
+        ShipCalculator $shipCalculator
     )
     {
         $this->governmentService = $governmentService;
@@ -88,6 +98,7 @@ class MilitaryCalculator
         $this->queueService = $queueService;
         $this->spellCalculator = $spellCalculator;
         $this->spellHelper = $spellHelper;
+        $this->shipCalculator = $shipCalculator;
     }
 
     /**
@@ -220,6 +231,15 @@ class MilitaryCalculator
         // Heroes
         if ($dominion->hero !== null) {
             $multiplier += $dominion->hero->getPerkMultiplier('offense');
+        }
+
+        // Ships outfitted for war
+        if ($dominion->calc !== null && !isset($dominion->calc['invasion'])) {
+            if (isset($dominion->calc['ships_percent'])) {
+                $multiplier += $this->shipCalculator->getOffensivePowerMultiplierForShipsPercentage((float)$dominion->calc['ships_percent']);
+            }
+        } else {
+            $multiplier += $this->shipCalculator->getOffensivePowerMultiplier($dominion, $dominion->shipsSent);
         }
 
         return $multiplier;

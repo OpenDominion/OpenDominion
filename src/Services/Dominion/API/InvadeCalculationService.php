@@ -7,6 +7,7 @@ use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\PrestigeCalculator;
 use OpenDominion\Calculators\Dominion\RangeCalculator;
+use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Services\Dominion\QueueService;
 
@@ -20,6 +21,9 @@ class InvadeCalculationService
 
     /** @var RangeCalculator */
     protected $rangeCalculator;
+
+    /** @var ShipCalculator */
+    protected $shipCalculator;
 
     /** @var array Calculation result array. */
     protected $calculationResult = [
@@ -40,6 +44,7 @@ class InvadeCalculationService
         'land_ratio' => 0.5,
         'prestige_gain' => 0,
         'spell_bonus' => null,
+        'ships_offense' => 0,
         'units' => [ // home, away, raw OP, raw DP
             '1' => ['dp' => 0, 'op' => 0],
             '2' => ['dp' => 0, 'op' => 0],
@@ -70,6 +75,7 @@ class InvadeCalculationService
         $this->prestigeCalculator = $prestigeCalculator;
         $this->queueService = $queueService;
         $this->rangeCalculator = $rangeCalculator;
+        $this->shipCalculator = app(ShipCalculator::class);
     }
 
     /**
@@ -79,9 +85,10 @@ class InvadeCalculationService
      * @param Dominion|null $target
      * @param array $units
      * @param array $calc
+     * @param int|null $ships Ships outfitted for war with the attack
      * @return array
      */
-    public function calculate(Dominion $dominion, Dominion|null $target, array|null $units, array|null $calc): array
+    public function calculate(Dominion $dominion, Dominion|null $target, array|null $units, array|null $calc, int|null $ships = null): array
     {
         if ($dominion->isLocked() || !$dominion->round->isActive()) {
             return ['result' => 'error', 'message' => 'invalid dominion(s) selected'];
@@ -141,6 +148,14 @@ class InvadeCalculationService
         $this->calculationResult['boats_needed'] = rceil($unitsThatNeedBoats / $this->militaryCalculator->getBoatCapacity($dominion));
         $this->calculationResult['boats_remaining'] = rfloor($dominion->resource_boats - $this->calculationResult['boats_needed']);
 
+        // Ships only add offense to the force being sent
+        $shipsSent = 0;
+        if (!isset($calc['wonder'])) {
+            $shipsSent = min(max(0, (int)$ships), $this->shipCalculator->getShipsAvailable($dominion));
+        }
+        $this->calculationResult['ships_offense'] = $this->shipCalculator->getOffensivePowerMultiplier($dominion, $shipsSent) * 100;
+        $dominion->shipsSent = $shipsSent;
+
         // Calculate total offense and defense
         $this->calculationResult['dp_multiplier'] = $this->militaryCalculator->getDefensivePowerMultiplier($dominion);
         if (!isset($calc['wonder'])) {
@@ -158,6 +173,7 @@ class InvadeCalculationService
         } else {
             $this->calculationResult['away_offense'] = $this->militaryCalculator->getOffensivePowerRaw($dominion, $target, $landRatio, $units) * $this->calculationResult['op_multiplier'];
         }
+        $dominion->shipsSent = 0;
 
         $unitsHome = [
             0 => $dominion->military_draftees,

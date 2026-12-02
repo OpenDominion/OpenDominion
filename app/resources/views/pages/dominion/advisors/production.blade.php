@@ -139,6 +139,18 @@
                                             @endif
                                         </td>
                                     </tr>
+                                    @if (app(\OpenDominion\Calculators\Dominion\ShipCalculator::class)->showShips($target))
+                                        <tr>
+                                            <td>Ships readied:</td>
+                                            <td>
+                                                @if ($shipProduction = app(\OpenDominion\Calculators\Dominion\ShipCalculator::class)->getShipsReadiedPerHour($target))
+                                                    <span class="text-green">+{{ number_format($shipProduction, 3) }}</span>
+                                                @else
+                                                    0
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endif
                                 </tbody>
                             </table>
                         </div>
@@ -502,6 +514,19 @@
                                     <td>--</td>
                                     <td>--</td>
                                 </tr>
+                                @if ($target->stat_total_ship_production > 0)
+                                    <tr>
+                                        <td>Ships</td>
+                                        <td>{{ number_format($target->stat_total_ship_production) }}</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                    </tr>
+                                @endif
                             </tbody>
                         </table>
                     </div>

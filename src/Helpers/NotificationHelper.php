@@ -94,6 +94,12 @@ class NotificationHelper
                 'route' => route('dominion.military'),
                 'iconClass' => 'ra ra-muscle-up text-green',
             ],
+            'expedition_completed' => [
+                'label' => 'Ships returned from an expedition',
+                'defaults' => ['email' => false, 'ingame' => true],
+                'route' => route('dominion.explore'),
+                'iconClass' => 'fa fa-ship text-green',
+            ],
             'returning_completed' => [
                 'label' => 'Units returned from battle',
                 'defaults' => ['email' => false, 'ingame' => true],
@@ -336,6 +342,15 @@ class NotificationHelper
                     'Training of %s %s completed.',
                     number_format($units),
                     Str::plural('unit', $units)
+                );
+
+            case 'hourly_dominion.expedition_completed':
+                $ships = array_sum($data);
+
+                return sprintf(
+                    '%s %s returned from an expedition and must be readied again.',
+                    number_format($ships),
+                    Str::plural('ship', $ships)
                 );
 
             case 'hourly_dominion.returning_completed':

@@ -9,6 +9,7 @@ use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
 use OpenDominion\Calculators\Dominion\RangeCalculator;
 use OpenDominion\Calculators\Dominion\SpellCalculator;
+use OpenDominion\Exceptions\GameException;
 use OpenDominion\Factories\DominionFactory;
 use OpenDominion\Helpers\AIHelper;
 use OpenDominion\Models\Dominion;
@@ -80,7 +81,8 @@ class AttackerAITest extends AbstractBrowserKitTestCase
             'ai_config' => $this->aiHelper->generateAttackerConfig($orc),
         ]);
 
-        $this->target = $this->createBot($human, 900, [
+        // 78% range, inside the attacker target band
+        $this->target = $this->createBot($human, 780, [
             'military_unit2' => 2000,
         ]);
     }
@@ -374,38 +376,6 @@ class AttackerAITest extends AbstractBrowserKitTestCase
         $this->assertFalse($this->app->make(SpellCalculator::class)->isSpellActive($this->attacker->refresh(), 'ares_call'));
     }
 
-    public function testStalledAttackersLowerTheirMinimumRange(): void
-    {
-        $config = $this->attacker->ai_config;
-
-        $this->assertEquals(75, $this->aiService->getMinRange($this->attacker, $config), 'Recently spawned');
-
-        $this->attacker->created_at = now()->subHours(49);
-        $this->assertEquals(AIService::STALLED_MIN_RANGE, $this->aiService->getMinRange($this->attacker, $config));
-
-        GameEvent::create([
-            'round_id' => $this->round->id,
-            'source_type' => Dominion::class,
-            'source_id' => $this->attacker->id,
-            'target_type' => Dominion::class,
-            'target_id' => $this->target->id,
-            'type' => 'invasion',
-            'data' => [],
-            'created_at' => now()->subHours(47),
-        ]);
-        $this->assertEquals(75, $this->aiService->getMinRange($this->attacker, $config));
-    }
-
-    public function testStalledAttackerInvadesBelowSeventyFivePercentRange(): void
-    {
-        $this->target->update(['land_plain' => $this->target->land_plain - 220]);
-        $this->assertFalse($this->aiService->attemptInvasion($this->attacker, $this->attacker->ai_config));
-
-        Dominion::where('id', $this->attacker->id)->update(['created_at' => now()->subHours(49)]);
-        $this->assertTrue($this->aiService->attemptInvasion($this->attacker->refresh(), $this->attacker->ai_config));
-        $this->assertEquals(1, GameEvent::where('type', 'invasion')->where('source_id', $this->attacker->id)->where('target_id', $this->target->id)->count());
-    }
-
     public function testSurplusDrafteesAreReleasedDownToReserve(): void
     {
         $this->attacker->update(['military_draftees' => 1000]);
@@ -465,6 +435,7 @@ class AttackerAITest extends AbstractBrowserKitTestCase
         $this->assertEquals(array_filter($availableUnits), $units);
 
         $this->assertNull($this->aiService->getUnitsToSend($this->attacker, $this->target, $landRatio, [1 => 10], $targetDefense));
+        $this->assertEquals([1 => 10], $this->aiService->getUnitsToSend($this->attacker, $this->target, $landRatio, [1 => 10], $targetDefense, false));
     }
 
     public function testUnitsToSendHoldsBackOnlyWhatTheFiveFourRuleRequires(): void
@@ -511,12 +482,13 @@ class AttackerAITest extends AbstractBrowserKitTestCase
     public function testAttackerSkipsBotsThatRecentlyInvaded(): void
     {
         $invadeActionService = $this->app->make(InvadeActionService::class);
-        $recentAttacker = $this->createBot($this->attacker->race, 1000, [
+        // Inside the attacker's target band, so only the grace period keeps it safe
+        $recentAttacker = $this->createBot($this->attacker->race, 780, [
             'military_unit1' => 10000,
             'military_unit3' => 8000,
             'resource_boats' => 1000,
         ]);
-        $victim = $this->createBot($this->target->race, 900, ['military_unit2' => 2000]);
+        $victim = $this->createBot($this->target->race, 780, ['military_unit2' => 2000]);
         $invadeActionService->invade($recentAttacker, $victim, [1 => 5000], false);
         $recentAttacker->update(['military_unit3' => 500]);
         $this->target->update(['military_unit2' => 50000]);
@@ -583,12 +555,33 @@ class AttackerAITest extends AbstractBrowserKitTestCase
         $this->assertEquals(0, GameEvent::where('type', 'invasion')->where('source_id', $this->attacker->id)->count());
     }
 
-    public function testAttackerSkipsTargetsBelowMinimumRange(): void
+    public function testAttackerSkipsTargetsBelowTheRangeBand(): void
     {
-        $this->target->update(['land_plain' => $this->target->land_plain - 300]);
-
-        $this->assertFalse($this->aiService->attemptInvasion($this->attacker, $this->attacker->ai_config));
+        $this->target->update(['land_plain' => $this->target->land_plain - 40]);
+        $this->assertFalse($this->aiService->attemptInvasion($this->attacker, $this->dueConfig()));
         $this->assertEquals(0, GameEvent::where('type', 'invasion')->where('source_id', $this->attacker->id)->count());
+
+        $this->target->update(['land_plain' => $this->target->land_plain + 40]);
+        $this->assertTrue($this->aiService->attemptInvasion($this->attacker->refresh(), $this->attacker->ai_config));
+    }
+
+    public function testAttackerSkipsTargetsAboveTheFallbackRange(): void
+    {
+        $this->target->update(['land_plain' => $this->target->land_plain + 240]);
+
+        $this->assertFalse($this->aiService->attemptInvasion($this->attacker, $this->dueConfig()));
+        $this->assertEquals(0, GameEvent::where('type', 'invasion')->where('source_id', $this->attacker->id)->count());
+    }
+
+    public function testTargetsAboveTheRangeBandAreOnlyUsedWhenTheBandIsEmpty(): void
+    {
+        $this->target->update(['land_plain' => $this->target->land_plain + 170]);
+        $smallerTarget = $this->createBot($this->target->race, 880, ['military_unit2' => 2000]);
+
+        $this->assertEquals([$smallerTarget->id, $this->target->id], $this->aiService->getTargetCandidates($this->attacker)->pluck('id')->all());
+
+        $bandTarget = $this->createBot($this->target->race, 780, ['military_unit2' => 2000]);
+        $this->assertEquals([$bandTarget->id], $this->aiService->getTargetCandidates($this->attacker)->pluck('id')->all());
     }
 
     public function testAttackerSkipsTargetSearchWithoutEnoughOffense(): void
@@ -676,7 +669,7 @@ class AttackerAITest extends AbstractBrowserKitTestCase
             'military_unit3' => 8000,
             'resource_boats' => 1000,
         ]);
-        $secondTarget = $this->createBot($this->target->race, 900, ['military_unit2' => 2000]);
+        $secondTarget = $this->createBot($this->target->race, 780, ['military_unit2' => 2000]);
 
         $invadeActionService->invade($this->attacker, $this->target, [1 => 5000], false);
         $invadeActionService->invade($secondAttacker, $secondTarget, [1 => 5000], false);
@@ -700,5 +693,205 @@ class AttackerAITest extends AbstractBrowserKitTestCase
         $invadeActionService->invade($this->attacker, $this->target, [1 => 5000], false);
 
         $this->assertEquals(1, GameEvent::where('type', 'invasion')->where('source_id', $this->attacker->id)->count());
+    }
+
+    /**
+     * Returns the attacker's config with its scheduled attack already due.
+     */
+    protected function dueConfig(): array
+    {
+        $config = $this->attacker->ai_config;
+        $config['next_attack_at'] = now()->subMinute()->timestamp;
+        $this->attacker->update(['ai_config' => $config]);
+
+        return $config;
+    }
+
+    public function testAttackerSkirmishesWhenDueAndUnableToBreak(): void
+    {
+        $this->target->update(['military_unit2' => 50000]);
+        $targetLand = $this->app->make(LandCalculator::class)->getTotalLand($this->target);
+
+        $this->assertTrue($this->aiService->attemptInvasion($this->attacker, $this->dueConfig()));
+
+        $invasion = GameEvent::where('type', 'invasion')->where('source_id', $this->attacker->id)->firstOrFail();
+        $this->assertTrue($invasion->data['result']['success']);
+        $this->assertTrue($invasion->data['result']['skirmish']);
+        $this->assertLessThan($invasion->data['defender']['dp'], $invasion->data['attacker']['op']);
+        $this->assertEquals($targetLand - $invasion->data['defender']['landLost'], $this->app->make(LandCalculator::class)->getTotalLand($this->target->refresh()));
+
+        $config = $this->attacker->refresh()->ai_config;
+        $this->assertEqualsWithDelta(now()->timestamp, $config['last_attack_at'], 5);
+        $this->assertGreaterThanOrEqual(now()->addHours(AIService::ATTACK_INTERVAL_MIN_HOURS)->subMinute()->timestamp, $config['next_attack_at']);
+        $this->assertLessThanOrEqual(now()->addHours(AIService::ATTACK_INTERVAL_MAX_HOURS)->addMinute()->timestamp, $config['next_attack_at']);
+    }
+
+    public function testAttackerDoesNotSkirmishBeforeItIsDue(): void
+    {
+        $this->target->update(['military_unit2' => 50000]);
+
+        $this->assertFalse($this->aiService->attemptInvasion($this->attacker, $this->attacker->ai_config));
+
+        $this->assertEquals(0, GameEvent::where('type', 'invasion')->where('source_id', $this->attacker->id)->count());
+        $this->assertGreaterThan(now()->timestamp, $this->attacker->refresh()->ai_config['next_attack_at']);
+    }
+
+    public function testDueAttackerBreaksTargetsItCanInsteadOfSkirmishing(): void
+    {
+        $this->assertTrue($this->aiService->attemptInvasion($this->attacker, $this->dueConfig()));
+
+        $invasion = GameEvent::where('type', 'invasion')->where('source_id', $this->attacker->id)->firstOrFail();
+        $this->assertArrayNotHasKey('skirmish', $invasion->data['result']);
+        $this->assertGreaterThan($invasion->data['defender']['dp'], $invasion->data['attacker']['op']);
+    }
+
+    public function testNaturalHitsScheduleTheNextAttack(): void
+    {
+        $this->assertTrue($this->aiService->attemptInvasion($this->attacker, $this->attacker->ai_config));
+
+        $config = $this->attacker->refresh()->ai_config;
+        $this->assertEqualsWithDelta(now()->timestamp, $config['last_attack_at'], 5);
+        $this->assertGreaterThanOrEqual(now()->addHours(AIService::ATTACK_INTERVAL_MIN_HOURS)->subMinute()->timestamp, $config['next_attack_at']);
+    }
+
+    public function testBlockedDueAttackerKeepsItsSchedule(): void
+    {
+        $config = $this->dueConfig();
+        $this->queueService->queueResources('invasion', $this->attacker, ['military_unit1' => 100], 6);
+
+        $this->assertFalse($this->aiService->attemptInvasion($this->attacker->refresh(), $config));
+        $this->assertEquals($config['next_attack_at'], $this->attacker->refresh()->ai_config['next_attack_at']);
+    }
+
+    public function testMissingScheduleIsAnchoredToSpawn(): void
+    {
+        $config = $this->aiService->ensureAttackSchedule($this->attacker, $this->attacker->ai_config);
+
+        $this->assertArrayNotHasKey('last_attack_at', $config);
+        $this->assertGreaterThanOrEqual($this->attacker->created_at->copy()->addHours(AIService::ATTACK_INTERVAL_MIN_HOURS)->timestamp, $config['next_attack_at']);
+        $this->assertLessThanOrEqual($this->attacker->created_at->copy()->addHours(AIService::ATTACK_INTERVAL_MAX_HOURS)->timestamp, $config['next_attack_at']);
+        $this->assertEquals($config, $this->attacker->refresh()->ai_config);
+        $this->assertEquals($config, $this->aiService->ensureAttackSchedule($this->attacker, $config));
+    }
+
+    public function testMissingScheduleOfStalledAttackerIsSpreadOverTheNextInterval(): void
+    {
+        $invasion = GameEvent::create([
+            'round_id' => $this->round->id,
+            'source_type' => Dominion::class,
+            'source_id' => $this->attacker->id,
+            'target_type' => Dominion::class,
+            'target_id' => $this->target->id,
+            'type' => 'invasion',
+            'data' => [],
+        ]);
+        $invasion->created_at = now()->subHours(100);
+        $invasion->save();
+
+        $config = $this->aiService->ensureAttackSchedule($this->attacker, $this->attacker->ai_config);
+
+        $this->assertEqualsWithDelta(now()->subHours(100)->timestamp, $config['last_attack_at'], 5);
+        $this->assertGreaterThanOrEqual(now()->timestamp, $config['next_attack_at']);
+        $this->assertLessThanOrEqual(now()->addHours(AIService::ATTACK_INTERVAL_MIN_HOURS)->timestamp, $config['next_attack_at']);
+    }
+
+    public function testAttackIntervalStaysInBoundsAndSwingsBackFromTheLastGap(): void
+    {
+        mt_srand(1);
+        $afterShortGap = collect(range(1, 500))->map(fn () => $this->aiService->rollAttackInterval(AIService::ATTACK_INTERVAL_MIN_HOURS));
+        $afterLongGap = collect(range(1, 500))->map(fn () => $this->aiService->rollAttackInterval(AIService::ATTACK_INTERVAL_MAX_HOURS + 100));
+        $withoutGap = collect(range(1, 500))->map(fn () => $this->aiService->rollAttackInterval());
+        mt_srand();
+
+        $midpoint = (AIService::ATTACK_INTERVAL_MIN_HOURS + AIService::ATTACK_INTERVAL_MAX_HOURS) / 2;
+        foreach ([$afterShortGap, $afterLongGap, $withoutGap] as $intervals) {
+            $this->assertGreaterThanOrEqual(AIService::ATTACK_INTERVAL_MIN_HOURS, $intervals->min());
+            $this->assertLessThanOrEqual(AIService::ATTACK_INTERVAL_MAX_HOURS, $intervals->max());
+        }
+        $this->assertGreaterThan($midpoint + 2, $afterShortGap->avg());
+        $this->assertLessThan($midpoint - 2, $afterLongGap->avg());
+        $this->assertEqualsWithDelta($midpoint, $withoutGap->avg(), 2);
+    }
+
+    public function testTargetCandidatesPreferBotsNotInvadedRecently(): void
+    {
+        $freshTarget = $this->createBot($this->target->race, 780, ['military_unit2' => 2000]);
+        $invader = $this->createBot($this->target->race, 1000);
+        GameEvent::create([
+            'round_id' => $this->round->id,
+            'source_type' => Dominion::class,
+            'source_id' => $invader->id,
+            'target_type' => Dominion::class,
+            'target_id' => $this->target->id,
+            'type' => 'invasion',
+            'data' => ['result' => ['success' => true, 'overwhelmed' => false]],
+            'created_at' => now()->subHours(5),
+        ]);
+
+        for ($run = 0; $run < 5; $run++) {
+            $candidates = $this->aiService->getTargetCandidates($this->attacker->refresh());
+            $this->assertEquals([$freshTarget->id, $this->target->id], $candidates->pluck('id')->all());
+        }
+    }
+
+    public function testBotInvasionsReduceLandLostButNotLandGained(): void
+    {
+        $fullLandLost = $this->militaryCalculator->getLandLost($this->attacker, $this->target);
+
+        $this->app->make(InvadeActionService::class)->invade($this->attacker, $this->target, [1 => 5000], false);
+
+        $invasion = GameEvent::where('type', 'invasion')->where('source_id', $this->attacker->id)->firstOrFail();
+        $expectedLandLost = (int) round($fullLandLost * MilitaryCalculator::BOT_INVASION_LAND_LOSS_RATIO);
+        $this->assertEquals($expectedLandLost, $invasion->data['defender']['landLost']);
+        $this->assertEquals($expectedLandLost, array_sum($invasion->data['attacker']['landConquered']));
+        $this->assertEqualsWithDelta($fullLandLost * (1 + MilitaryCalculator::LAND_GEN_RATIO), $invasion->data['attacker']['landGained'], 7);
+    }
+
+    public function testOnlyBotsInTheGraveyardAreBotInvasions(): void
+    {
+        $invadeActionService = $this->app->make(InvadeActionService::class);
+        $this->assertTrue($invadeActionService->isBotInvasion($this->attacker, $this->target));
+
+        $this->target->user_id = $this->createUser()->id;
+        $this->assertFalse($invadeActionService->isBotInvasion($this->attacker, $this->target));
+        $this->assertFalse($invadeActionService->isBotInvasion($this->target, $this->attacker));
+
+        $this->target->user_id = null;
+        $this->target->realm_id = $this->createRealm($this->round, 'neutral')->id;
+        $this->assertFalse($invadeActionService->isBotInvasion($this->attacker, $this->target->load('realm')));
+    }
+
+    public function testInvasionsOutsideBotInvasionsKeepNormalLandLoss(): void
+    {
+        $this->target->update(['realm_id' => $this->createRealm($this->round, 'neutral')->id]);
+        $fullLandLost = $this->militaryCalculator->getLandLost($this->attacker, $this->target);
+
+        $this->app->make(InvadeActionService::class)->invade($this->attacker, $this->target->refresh(), [1 => 5000], false);
+
+        $invasion = GameEvent::where('type', 'invasion')->where('source_id', $this->attacker->id)->firstOrFail();
+        $this->assertEquals($fullLandLost, $invasion->data['defender']['landLost']);
+        $this->assertEquals($fullLandLost, array_sum($invasion->data['attacker']['landGenerated']));
+    }
+
+    public function testSkirmishesAreOnlyAllowedBetweenBots(): void
+    {
+        $this->target->update(['realm_id' => $this->createRealm($this->round, 'neutral')->id]);
+
+        $this->expectException(GameException::class);
+        $this->app->make(InvadeActionService::class)->invade($this->attacker, $this->target->refresh(), [1 => 5000], false, 0, true);
+    }
+
+    public function testSkirmishesWinWithNormalCasualties(): void
+    {
+        $this->target->update(['military_unit2' => 50000]);
+
+        $this->app->make(InvadeActionService::class)->invade($this->attacker, $this->target->refresh(), [1 => 5000], false, 0, true);
+
+        $invasion = GameEvent::where('type', 'invasion')->where('source_id', $this->attacker->id)->firstOrFail();
+        $this->assertTrue($invasion->data['result']['success']);
+        $this->assertFalse($invasion->data['result']['overwhelmed']);
+        $this->assertGreaterThan(0, $invasion->data['attacker']['unitsLost'][1]);
+        $this->assertLessThanOrEqual((int) ceil(5000 * 0.085), $invasion->data['attacker']['unitsLost'][1]);
+        $this->assertGreaterThan(0, array_sum($invasion->data['attacker']['landConquered']));
     }
 }

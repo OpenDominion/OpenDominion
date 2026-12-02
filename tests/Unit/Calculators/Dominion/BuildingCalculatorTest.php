@@ -62,6 +62,7 @@ class BuildingCalculatorTest extends AbstractBrowserKitTestCase
             'shrine',
             'barracks',
             'dock',
+            'shipyard',
         ];
 
         $expected = 0;

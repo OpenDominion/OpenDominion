@@ -172,6 +172,16 @@
                     </td>
                     <td>{{ number_format(rfloor($data['resource_boats'])) }}</td>
                 </tr>
+                @if (array_key_exists('resource_ships', $data) && ($data['resource_ships'] >= 1 || (isset($selectedDominion) && app(\OpenDominion\Calculators\Dominion\ShipCalculator::class)->isEnabled($selectedDominion))))
+                    <tr>
+                        <td>
+                            <span data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $miscHelper->getResourceHelpString('ships') }}">
+                                Ships:
+                            </span>
+                        </td>
+                        <td>{{ number_format(rfloor($data['resource_ships'])) }}</td>
+                    </tr>
+                @endif
                 @php $spa = array_get($data, 'spa', -1); @endphp
                 <tr>
                     <td>

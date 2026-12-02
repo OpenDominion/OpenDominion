@@ -101,6 +101,8 @@ class InfoMapper
                 $dominion,
                 'resource_boats'
             ),
+            // Ships away are used up, so only ships at home are revealed
+            'resource_ships' => $dominion->resource_ships,
 
             'morale' => $dominion->morale,
             'military_draftees' => null,
@@ -427,6 +429,11 @@ class InfoMapper
 
         $this->queueService->getInvasionQueue($dominion)->each(static function ($row) use (&$data) {
             if (!starts_with($row->resource, 'resource_') && $row->resource !== 'prestige') {
+                return; // continue
+            }
+
+            // Ships away are used up and retired on return, so they never arrive
+            if ($row->resource === 'resource_ships') {
                 return; // continue
             }
 

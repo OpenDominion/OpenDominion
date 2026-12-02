@@ -226,6 +226,39 @@ class TownCrierTest extends AbstractTestCase
         $this->assertNameHasClass($viewerAttackOnBotHtml, $this->viewer, 'text-green');
     }
 
+    public function testInvasionLandCountsShowLandGainedOnHover(): void
+    {
+        $invasionData = [
+            'result' => ['success' => true],
+            'attacker' => ['landConquered' => ['plain' => 10], 'landGenerated' => ['plain' => 30], 'landGained' => 40],
+        ];
+        $events = [
+            'text-green' => $this->createEvent($this->viewer, $this->bot, 'invasion', null, null, $invasionData),
+            'text-red' => $this->createEvent($this->bot, $this->viewer, 'invasion', null, null, $invasionData),
+            'text-orange' => $this->createEvent($this->bot, $this->human, 'invasion', null, null, $invasionData),
+        ];
+
+        foreach ($events as $class => $event) {
+            $this->assertMatchesRegularExpression(
+                '/<span class="' . $class . ' fw-bold" data-bs-toggle="tooltip"[^>]*title="[^"]*\\b40\\b[^"]*">10<\/span>/',
+                $this->renderGameEvent($event)
+            );
+        }
+    }
+
+    public function testInvasionLandGainedFallsBackToConqueredAndGeneratedLand(): void
+    {
+        $event = $this->createEvent($this->bot, $this->human, 'invasion', null, null, [
+            'result' => ['success' => true],
+            'attacker' => ['landConquered' => ['plain' => 10, 'swamp' => 5], 'landGenerated' => ['plain' => 15]],
+        ]);
+
+        $this->assertMatchesRegularExpression(
+            '/<span class="text-orange fw-bold"[^>]*title="[^"]*\\b30\\b[^"]*">15<\/span>/',
+            $this->renderGameEvent($event)
+        );
+    }
+
     protected function renderGameEvent(GameEvent $gameEvent): string
     {
         return view('partials.dominion.game-event', [

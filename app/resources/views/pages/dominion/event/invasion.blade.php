@@ -282,6 +282,16 @@
                                         @endif
                                     </p>
                                 @endif
+                                @if (isset($event->data['attacker']['shipsSent']))
+                                    <p class="text-center">
+                                        {{ number_format($event->data['attacker']['shipsSent']) }} {{ Str::plural('ship', $event->data['attacker']['shipsSent']) }} outfitted for war added {{ number_format($event->data['attacker']['shipsOffense'], 2) }}% offensive power.
+                                    </p>
+                                @endif
+                                @if (isset($event->data['attacker']['shipsCargo']))
+                                    <p class="text-center text-green">
+                                        Their cargo holds {{ number_format($event->data['attacker']['shipsCargo']['resource_ore']) }} ore, {{ number_format($event->data['attacker']['shipsCargo']['resource_lumber']) }} lumber and {{ number_format($event->data['attacker']['shipsCargo']['resource_gems']) }} gems.
+                                    </p>
+                                @endif
                                 @if (isset($event->data['attacker']['conversion']))
                                     <p class="text-center text-green">
                                         {{ $unitHelper->getConvertedUnitsString($event->data['attacker']['conversion'], $event->source->race) }}

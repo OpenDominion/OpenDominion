@@ -463,6 +463,7 @@ class PopulationCalculator
                 + $dominion->building_guard_tower
                 + $dominion->building_shrine
                 + $dominion->building_dock
+                + $dominion->building_shipyard
         ));
 
         // Wonders

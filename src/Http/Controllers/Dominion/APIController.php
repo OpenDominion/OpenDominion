@@ -25,7 +25,8 @@ class APIController extends AbstractDominionController
                 $dominion,
                 Dominion::find($request->get('target_dominion')),
                 $request->get('unit'),
-                $request->get('calc')
+                $request->get('calc'),
+                (int)$request->get('ships', 0)
             );
         } catch (GameException $e) {
             return [
@@ -119,6 +120,7 @@ class APIController extends AbstractDominionController
             'building_shrine' => 0,
             'building_barracks' => 0,
             'building_dock' => 0,
+            'building_shipyard' => 0,
         ]);
         $defenseCalculationService = app(DefenseCalculationService::class);
 
@@ -205,6 +207,7 @@ class APIController extends AbstractDominionController
             'building_shrine' => 0,
             'building_barracks' => 0,
             'building_dock' => 0,
+            'building_shipyard' => 0,
         ]);
         $offenseCalculationService = app(OffenseCalculationService::class);
 

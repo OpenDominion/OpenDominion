@@ -15,6 +15,7 @@ Every game action has a dedicated service class. All follow the same pattern:
 | `ConstructActionService` | Build buildings | Barren land availability, affordability, land type allocation, disabled buildings (`BuildingHelper::isBuildingDisabled()`: race `housing_disabled` blocks homes/barracks, plus round building toggles; also enforced for starting buildings) |
 | `DestroyActionService` | Destroy buildings | Owns buildings to destroy |
 | `RezoneActionService` | Convert land types | Barren land of source type available |
+| `ShipActionService` | Outfit ships for an exploration expedition (`sendExpedition`) | At least 1, no more than whole ships readied; offensive actions enabled. Queues `resource_ships` on `expedition` for 12h |
 | `ImproveActionService` | Castle improvements | Resource availability (platinum, lumber, ore, gems) |
 | `BankActionService` | Resource exchange | Exchange rates, resource availability |
 | `TechActionService` | Research tech | Tech points available, prerequisites met |
@@ -41,6 +42,9 @@ Key invasion rules enforced:
 - **Boats**: Water-based units need boats (30 units per boat)
 - Constants: `BOATS_SUNK_BASE` = 5%, attacker casualties 8.5% base, defender 3.6-4.8%
 - **Plunder** (`handleAfterInvasionUnitPerks`, successful hits, surviving units only): caps are hours of target raw production (`PLUNDER_HOURS_*`: platinum 1, mana 1, gems 6, boats 6). Platinum/gems/mana are not taken from the target; `plunder_boats` takes boats from the target's home stockpile (also capped by boats at home, ignores dock protection, added to defender `boatsLost`), so targets without docks lose none. All return with the slowest unit
+- **Bot invasions** (`isBotInvasion()`: attacker and target both non-player in realm 0): the target loses only `MilitaryCalculator::BOT_INVASION_LAND_LOSS_RATIO` (50%) of normal land loss while the attacker's total gain (`acresLost × (1 + LAND_GEN_RATIO)`) is unchanged, the difference becoming generated land (`handleLandGrabs`)
+- **Skirmish** (`invade(..., bool $skirmish = false)`, bot invasions only, otherwise a `GameException`): skips the 50% rule, records real OP/DP but always succeeds, and caps units needed to break at the units sent so casualties (and Vampire conversions) never exceed a normal share; flagged in event data as `result.skirmish`. Used by attacker NPDs whose scheduled attack is due (see GAME_SYSTEMS.md)
+- **Ships** (`invade(..., int $ships = 0)`, `handleShips`): validated against whole ships readied before the rule checks, then set on the transient `Dominion::$shipsSent`, so every OP check includes the ships bonus. The transaction body runs in `runInvasion()`, and `invade()` resets `shipsSent` in a `finally`. Ships are always used: deducted and queued on `invasion` at `ShipCalculator::getReturnHours()`, with created cargo on success. Event data: `shipsSent`, `shipsOffense` (%), `shipsCargo`
 - **Land re-zoning spells** (`rezoneLandGained` / `rezoneLand`, end of `handleLandGrabs`): run once on the final land gained per type (conquered + generated, so repeat invasions re-zone only conquered acres). Drought (`auto_rezone_water_to_home`, every race whose home isn't water; `SpellHelper::getSpells` hides it from water-home races) re-zones its % of water gained into the home land type and takes precedence on water. The racial spell, Verdant Bloom (`auto_rezone_forest`) or else Erosion (`auto_rezone_water`), re-zones its % of every other land type (all but water while Drought applies). Land already of the target type is never counted. Each spell's total is rounded once (within half an acre of exact) and split between land types by largest remainder. Totals go in the event data as `landDrought` / `landVerdantBloom` / `landErosion`; `landGenerated` stays under the original land type
 
 ## Domain Services (`src/Services/Dominion/`)
@@ -100,7 +104,7 @@ Session-based dominion selection.
 NPC and player automation.
 - `executeAI()` - processes all AI dominions
 - `performActions()` - executes tick-based instructions or NPC routines (branches on `ai_config['strategy']`)
-- `performAttackerActions()` - attacker NPD routine; helpers `attemptInvasion()`, `getUnitsToSend()`, `getAvailableOffensiveUnits()`, `getHomeGuardDefense()`, `trainAttackerMilitary()`, `applyUnitSwap()`, `rezoneForBuildPlan()`
+- `performAttackerActions()` - attacker NPD routine; invasions via `attemptInvasion()` (natural hits plus scheduled skirmishes: `getTargetCandidates()`, `ensureAttackSchedule()`, `recordAttack()`, `rollAttackInterval()`); helpers `getUnitsToSend()`, `getAvailableOffensiveUnits()`, `getHomeGuardDefense()`, `trainAttackerMilitary()`, `trainOffense()` (boat-cost units limited by `getSpareBoats()`), `applyUnitSwap()`, `rezoneForBuildPlan()`; `constructBuildings()` / `exploreLand()` / `rezoneForBuildPlan()` honor `AIHelper::BARREN` instructions (`getBarrenLandToKeep()`) and skip disabled buildings
 - Supports player-defined automation via `ai_config` (tick-based action instructions)
 
 ### BountyService

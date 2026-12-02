@@ -121,6 +121,7 @@ class LandCalculatorTest extends AbstractBrowserKitTestCase
             ],
             'water' => [
                 'dock',
+                'shipyard',
             ],
         ];
 

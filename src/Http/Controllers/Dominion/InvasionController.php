@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\RangeCalculator;
+use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Helpers\BuildingHelper;
 use OpenDominion\Helpers\UnitHelper;
@@ -29,6 +30,7 @@ class InvasionController extends AbstractDominionController
             'militaryCalculator' => app(MilitaryCalculator::class),
             'protectionService' => app(ProtectionService::class),
             'rangeCalculator' => app(RangeCalculator::class),
+            'shipCalculator' => app(ShipCalculator::class),
             'unitHelper' => app(UnitHelper::class),
             'targetDominion' => $targetDominion,
             'estimatedDefense' => $estimatedDefense,
@@ -45,7 +47,8 @@ class InvasionController extends AbstractDominionController
                 $dominion,
                 Dominion::withGameRelations()->findOrFail($request->get('target_dominion')),
                 $request->get('unit'),
-                $request->get('cancel_leave_range')
+                $request->get('cancel_leave_range'),
+                (int)$request->get('ships', 0)
             );
 
         } catch (GameException $e) {

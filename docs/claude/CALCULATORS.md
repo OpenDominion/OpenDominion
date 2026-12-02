@@ -139,6 +139,13 @@ Attack range for invasions.
 ### EspionageCalculator
 - `canPerform()` - spy/wizard strength >= 30
 
+### ShipCalculator
+Ships readied by Shipyards (see GAME_SYSTEMS.md, Ships). Depends only on `BuildingHelper`, `LandCalculator` and `QueueService`, because `MilitaryCalculator` and `ExplorationCalculator` depend on it.
+- Constants: `PRODUCTION_PER_SHIPYARD` 0.025, `MAX_PER_SHIPYARD` 1, `CARGO`, `EXPEDITION_HOURS` / `RETURN_HOURS` 12, `OFFENSE_PER_SHIP_PERCENT` 2, `MAX_OFFENSE` 0.20, `EXPLORE_DISCOUNT_PER_SHIP_PERCENT` 1, `MAX_EXPLORE_DISCOUNT` 0.10
+- `getShipsReadiedPerHour()` (capped, counts ships away), `getShipsAvailable()` (whole ships at home), `getShipsOnExpedition()` / `getShipsAtWar()` (queue totals)
+- `getOffensivePowerMultiplier(d, ships)` / `getOffensivePowerMultiplierForShipsPercentage(pct)`, `getExplorePlatinumCostReduction()`, `getCargo()`, `getReturnHours()`
+- `isEnabled()` (shipyards enabled in the round), `showShips()` (enabled, or has ships at home or away)
+
 ## Action Calculators (`src/Calculators/Actions/`)
 
 ### ConstructionCalculator
@@ -151,6 +158,7 @@ Exploration costs (complex scaling formula).
 - `getPlatinumCost()` scales with total land
 - `getDrafteeCost()` per acre
 - `getMoraleDrop()` penalty
+- `getPlatinumCostMultiplier()` includes `ShipCalculator::getExplorePlatinumCostReduction()` (ships on expedition)
 
 ### TrainingCalculator
 Unit training costs and limits.

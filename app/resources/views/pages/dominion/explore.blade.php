@@ -78,6 +78,9 @@
                     <p>Exploration per acre of barren land will come at a cost of {{ number_format($explorationCalculator->getPlatinumCost($selectedDominion)) }} platinum and {{ number_format($explorationCalculator->getDrafteeCost($selectedDominion)) }} {{ str_plural('draftee', $explorationCalculator->getDrafteeCost($selectedDominion)) }}.</p>
                     <p>You have {{ number_format($selectedDominion->resource_platinum) }} platinum and {{ number_format($selectedDominion->military_draftees) }} {{ str_plural('draftee', $selectedDominion->military_draftees) }}.</p>
                     <p>You can afford to explore for <b>{{ number_format($explorationCalculator->getMaxAfford($selectedDominion)) }} {{ str_plural('acre', $explorationCalculator->getMaxAfford($selectedDominion)) }} of barren land</b> at that rate.</p>
+                    @if ($shipCalculator->getExplorePlatinumCostReduction($selectedDominion) > 0)
+                        <p>Expedition vessels are reducing your exploration platinum cost by <b>{{ number_format($shipCalculator->getExplorePlatinumCostReduction($selectedDominion) * 100, 2) }}%</b>.</p>
+                    @endif
                 </div>
             </div>
         </div>
@@ -103,6 +106,12 @@
                 </div>
             </div>
         </div>
+
+        @if ($shipCalculator->showShips($selectedDominion))
+            <div class="col-sm-12 col-md-6">
+                @include('partials.dominion.ships.expedition')
+            </div>
+        @endif
 
     </div>
 @endsection

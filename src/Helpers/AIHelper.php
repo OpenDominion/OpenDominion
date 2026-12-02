@@ -25,6 +25,28 @@ class AIHelper
     public const ATTACKER_SMITHY_PERCENTAGE = 0.18;
 
     /**
+     * Pseudo building in build instructions that keeps land of its type barren, up to the type's share of total land.
+     */
+    public const BARREN = 'barren';
+
+    /**
+     * Share of total land kept as water by races housed on barren water, filled by docks first and left barren after.
+     */
+    public const BARREN_WATER_PERCENTAGE = 0.6;
+
+    /**
+     * Range of the dock percentage built by races housed on barren water, in whole percent.
+     */
+    public const BARREN_WATER_DOCK_PERCENTAGE_MIN = 20;
+
+    public const BARREN_WATER_DOCK_PERCENTAGE_MAX = 30;
+
+    /**
+     * Share of land spawned as docks by races housed on barren water.
+     */
+    public const BARREN_WATER_STARTING_DOCK_PERCENTAGE = 0.3;
+
+    /**
      * Offensive unit trained alongside each defensive unit by attacking non-player dominions.
      */
     protected const ATTACKER_UNIT_PAIRS = [
@@ -47,6 +69,9 @@ class AIHelper
      * starting_spec_ratio: share of starting defense in spec units, 0 for elites only (randomized when omitted)
      * housing: unlimited building that absorbs leftover land, home or barracks (defaults to barracks)
      * lumberyard_percentage: overrides the default lumberyard build percentage, also applied at spawn
+     * offense: overrides the offensive unit paired with the defensive unit
+     *
+     * Races housed on barren water (see usesBarrenWater) replace farms and housing with docks and barren water.
      */
     protected const ATTACKER_RACE_SETTINGS = [
         'Orc' => [
@@ -69,6 +94,12 @@ class AIHelper
         ],
         'Spirit' => [
             'attack_spells' => ['unholy_ghost'],
+        ],
+        'Pirate' => [
+            'military' => 'unit3',
+            'starting_spec_ratio' => 0,
+            // Captains first (limited by boats Buccaneers don't need), Buccaneers with what is left
+            'offense' => ['unit4' => 1.0, 'unit1' => 0.0],
         ],
         'Vampire' => [
             'attack_spells' => ['feast_of_blood'],
@@ -123,6 +154,10 @@ class AIHelper
     public function generateConfig(Race $race)
     {
         $config = $this->getDefaultInstructions();
+        $usesBarrenWater = $this->usesBarrenWater($race);
+        if ($usesBarrenWater) {
+            $config['build'] = $this->withoutBuilding($config['build'], 'farm');
+        }
 
         $config['active_chance'] = mt_rand(25, 40) / 100;
         $config['max_land'] = mt_rand(450, 3500);
@@ -175,11 +210,16 @@ class AIHelper
             $config['military'][0]['unit'] = 'unit2';
         }
 
-        $config['build'][] = [
-            'land_type' => $race->home_land_type,
-            'building' => 'home',
-            'amount' => -1
-        ];
+        if ($usesBarrenWater) {
+            $config['build'][] = $this->getBarrenWaterDocks();
+            $config['build'][] = $this->getBarrenWaterHousing();
+        } else {
+            $config['build'][] = [
+                'land_type' => $race->home_land_type,
+                'building' => 'home',
+                'amount' => -1
+            ];
+        }
 
         $jobBuildings = collect($this->getJobBuildings());
 
@@ -229,7 +269,11 @@ class AIHelper
                 'amount' => mt_rand(50, 150)
             ];
 
-            $config['build'][] = $jobBuildings->random();
+            if ($usesBarrenWater) {
+                array_push($config['build'], ...$this->getBarrenWaterJobBuildings());
+            } else {
+                $config['build'][] = $jobBuildings->random();
+            }
         }
 
         return $config;
@@ -476,17 +520,20 @@ class AIHelper
 
         $settings = self::ATTACKER_RACE_SETTINGS[$race->name];
         $config = $this->getDefaultInstructions();
+        $usesBarrenWater = $this->usesBarrenWater($race);
+        if ($usesBarrenWater) {
+            $config['build'] = $this->withoutBuilding($config['build'], 'farm');
+        }
 
         $config['strategy'] = self::STRATEGY_ATTACKER;
         $config['active_chance'] = mt_rand(25, 40) / 100;
         $config['max_land'] = mt_rand(3000, 4000);
         $config['elite_guard_land'] = mt_rand(2000, 3000);
-        $config['min_range'] = 75;
         $config['attack_spells'] = $this->getAttackerAttackSpells($race);
 
         $defensiveUnit = $settings['military'] ?? (random_chance(0.4) ? 'unit2' : 'unit3');
         $config['military'][0]['unit'] = $defensiveUnit;
-        $config['offense'] = $this->getAttackerOffensiveUnit($race, $defensiveUnit);
+        $config['offense'] = $settings['offense'] ?? $this->getAttackerOffensiveUnit($race, $defensiveUnit);
         if (isset($settings['unit_swap'])) {
             $config['unit_swap'] = $settings['unit_swap'];
         }
@@ -532,7 +579,9 @@ class AIHelper
             'amount' => self::ATTACKER_SMITHY_PERCENTAGE
         ];
 
-        if ($this->attackerNeedsBoats($race)) {
+        if ($usesBarrenWater) {
+            $config['build'][] = $this->getBarrenWaterDocks();
+        } elseif ($this->attackerNeedsBoats($race)) {
             $config['build'][] = [
                 'land_type' => 'water',
                 'building' => 'dock',
@@ -546,6 +595,13 @@ class AIHelper
             'amount' => mt_rand(50, 150)
         ];
 
+        if ($usesBarrenWater) {
+            $config['build'][] = $this->getBarrenWaterHousing();
+            array_push($config['build'], ...$this->getBarrenWaterJobBuildings());
+
+            return $config;
+        }
+
         $housing = $settings['housing'] ?? 'barracks';
         $config['build'][] = [
             'land_type' => $housing === 'home' ? $race->home_land_type : 'hill',
@@ -556,6 +612,65 @@ class AIHelper
         $config['build'][] = collect($this->getJobBuildings())->random();
 
         return $config;
+    }
+
+    /**
+     * Whether a race is housed on barren water, so it keeps water barren instead of building homes or barracks,
+     * and runs docks for food and jobs instead of farms.
+     */
+    public function usesBarrenWater(Race $race): bool
+    {
+        return $race->getPerkValue('barren_water_population') > 0;
+    }
+
+    /**
+     * Returns the dock build instruction for races housed on barren water.
+     *
+     * @return array{land_type: string, building: string, amount: float}
+     */
+    protected function getBarrenWaterDocks(): array
+    {
+        return [
+            'land_type' => 'water',
+            'building' => 'dock',
+            'amount' => mt_rand(self::BARREN_WATER_DOCK_PERCENTAGE_MIN, self::BARREN_WATER_DOCK_PERCENTAGE_MAX) / 100
+        ];
+    }
+
+    /**
+     * Returns the instruction that keeps water barren, replacing homes and barracks for races housed on barren water.
+     *
+     * @return array{land_type: string, building: string, amount: float}
+     */
+    protected function getBarrenWaterHousing(): array
+    {
+        return [
+            'land_type' => 'water',
+            'building' => self::BARREN,
+            'amount' => self::BARREN_WATER_PERCENTAGE
+        ];
+    }
+
+    /**
+     * Returns unlimited job buildings for races housed on barren water: shipyards when the round enables them, docks otherwise.
+     *
+     * @return array<int, array{land_type: string, building: string, amount: int}>
+     */
+    protected function getBarrenWaterJobBuildings(): array
+    {
+        return [
+            ['land_type' => 'water', 'building' => 'shipyard', 'amount' => -1],
+            ['land_type' => 'water', 'building' => 'dock', 'amount' => -1],
+        ];
+    }
+
+    /**
+     * @param array<int, array{land_type: string, building: string, amount: float|int}> $build
+     * @return array<int, array{land_type: string, building: string, amount: float|int}>
+     */
+    protected function withoutBuilding(array $build, string $building): array
+    {
+        return array_values(array_filter($build, fn (array $command) => $command['building'] !== $building));
     }
 
     /**

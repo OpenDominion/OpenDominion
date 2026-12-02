@@ -59,7 +59,7 @@ class AIHelperTest extends AbstractBrowserKitTestCase
         $this->assertEquals('unit1', $config['offense']);
         $this->assertEquals(['prestige' => 600, 'military' => 'unit3', 'offense' => ['unit4' => 0.5, 'unit1' => 0.5]], $config['unit_swap']);
         $this->assertArrayNotHasKey('late_round', $config);
-        $this->assertEquals(75, $config['min_range']);
+        $this->assertArrayNotHasKey('min_range', $config);
         $this->assertEquals(['bloodrage'], $config['attack_spells']);
         $this->assertNotContains('bloodrage', $config['spells']);
 
@@ -118,6 +118,66 @@ class AIHelperTest extends AbstractBrowserKitTestCase
         $this->assertEquals(0.05, $build['tower']['amount']);
         $this->assertEquals(0.035, $build['lumberyard']['amount']);
         $this->assertEquals(0.18, $build['smithy']['amount']);
+    }
+
+    public function testPirateAttackerConfig(): void
+    {
+        $pirate = Race::where('name', 'Pirate')->firstOrFail();
+
+        $config = $this->aiHelper->generateAttackerConfig($pirate);
+
+        $this->assertEquals(AIHelper::STRATEGY_ATTACKER, $config['strategy']);
+        $this->assertEquals('unit3', $config['military'][0]['unit']);
+        $this->assertEquals(['unit4', 'unit1'], array_keys($this->aiHelper->getOffenseMix($config['offense'])));
+        $this->assertEquals([], $config['attack_spells']);
+        $this->assertEquals(0, $this->aiHelper->getAttackerStartingSpecRatio($pirate));
+        $this->assertTrue($this->aiHelper->attackerNeedsBoats($pirate));
+        $this->assertBarrenWaterBuild($config['build']);
+        $this->assertFalse(collect($config['build'])->contains('building', 'barracks'));
+        $this->assertTrue(collect($config['build'])->contains('building', 'ore_mine'));
+    }
+
+    public function testPirateExplorerConfig(): void
+    {
+        $pirate = Race::where('name', 'Pirate')->firstOrFail();
+
+        $config = $this->aiHelper->generateConfig($pirate);
+
+        $this->assertArrayNotHasKey('strategy', $config);
+        $this->assertBarrenWaterBuild($config['build']);
+    }
+
+    public function testOnlyRacesHousedOnBarrenWaterUseIt(): void
+    {
+        $this->assertTrue($this->aiHelper->usesBarrenWater(Race::where('name', 'Pirate')->firstOrFail()));
+        $this->assertFalse($this->aiHelper->usesBarrenWater(Race::where('name', 'Orc')->firstOrFail()));
+        $this->assertFalse($this->aiHelper->usesBarrenWater(Race::where('name', 'Merfolk')->firstOrFail()));
+    }
+
+    /**
+     * Races housed on barren water run docks instead of farms and homes, keep water barren up to its share,
+     * and send leftover land to shipyards, falling back to docks.
+     *
+     * @param array<int, array{land_type: string, building: string, amount: float|int}> $build
+     */
+    protected function assertBarrenWaterBuild(array $build): void
+    {
+        $buildings = collect($build)->pluck('building');
+        $this->assertNotContains('farm', $buildings);
+        $this->assertNotContains('home', $buildings);
+
+        $docks = collect($build)->first(fn (array $command) => $command['building'] === 'dock' && $command['amount'] > 0);
+        $this->assertGreaterThanOrEqual(AIHelper::BARREN_WATER_DOCK_PERCENTAGE_MIN / 100, $docks['amount']);
+        $this->assertLessThanOrEqual(AIHelper::BARREN_WATER_DOCK_PERCENTAGE_MAX / 100, $docks['amount']);
+
+        $barren = collect($build)->firstWhere('building', AIHelper::BARREN);
+        $this->assertEquals(['land_type' => 'water', 'building' => AIHelper::BARREN, 'amount' => AIHelper::BARREN_WATER_PERCENTAGE], $barren);
+        $this->assertLessThan($buildings->search(AIHelper::BARREN), $buildings->search('dock'));
+
+        $this->assertEquals([
+            ['land_type' => 'water', 'building' => 'shipyard', 'amount' => -1],
+            ['land_type' => 'water', 'building' => 'dock', 'amount' => -1],
+        ], array_slice($build, -2));
     }
 
     public function testAttackerStartingSettings(): void

@@ -45,6 +45,7 @@ class LandHelper
             'shrine' => 'hill',
             'barracks' => 'hill',
             'dock' => 'water',
+            'shipyard' => 'water',
         ];
 
         $return = (['home' => $race->home_land_type] + $return);

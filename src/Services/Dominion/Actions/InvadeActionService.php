@@ -11,6 +11,7 @@ use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
 use OpenDominion\Calculators\Dominion\PrestigeCalculator;
 use OpenDominion\Calculators\Dominion\RangeCalculator;
+use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\GameEvent;
@@ -143,6 +144,9 @@ class InvadeActionService
     /** @var int The amount of units lost during the invasion */
     protected $unitsLost = 0;
 
+    /** @var ShipCalculator */
+    protected $shipCalculator;
+
     /**
      * InvadeActionService constructor.
      *
@@ -183,6 +187,7 @@ class InvadeActionService
         $this->protectionService = $protectionService;
         $this->queueService = $queueService;
         $this->rangeCalculator = $rangeCalculator;
+        $this->shipCalculator = app(ShipCalculator::class);
     }
 
     /**
@@ -191,10 +196,12 @@ class InvadeActionService
      * @param Dominion $dominion
      * @param Dominion $target
      * @param array $units
+     * @param int $ships Ships outfitted for war with this attack
+     * @param bool $skirmish Bot-only invasion that succeeds without breaking the target (see isBotInvasion())
      * @return array
      * @throws GameException
      */
-    public function invade(Dominion $dominion, Dominion $target, array $units, bool|null $cancel_leave_range): array
+    public function invade(Dominion $dominion, Dominion $target, array $units, bool|null $cancel_leave_range, int $ships = 0, bool $skirmish = false): array
     {
         $this->invasionResult = static::INITIAL_INVASION_RESULT;
         $this->invasionEvent = null;
@@ -204,9 +211,67 @@ class InvadeActionService
         $this->guardLockedDominion($target);
         $this->guardActionsDuringTick($dominion, 5);
 
-        DB::transaction(function () use ($dominion, $target, $units, $cancel_leave_range) {
+        try {
+            $this->runInvasion($dominion, $target, $units, $cancel_leave_range, $ships, $skirmish);
+        } finally {
+            $dominion->shipsSent = 0;
+        }
+
+        $this->notificationService->sendNotifications($target, 'irregular_dominion');
+
+        // Save Heroes AFTER notifications to prevent race condition
+        if (isset($this->invasionResult['attacker']['xpGain'])) {
+            $dominion->hero->experience += $this->invasionResult['attacker']['xpGain'];
+            $dominion->hero->save();
+        }
+        if (isset($this->invasionResult['defender']['xpLoss'])) {
+            $target->hero->experience -= $this->invasionResult['defender']['xpLoss'];
+            $target->hero->save();
+        }
+
+        if ($this->invasionResult['result']['success']) {
+            $message = sprintf(
+                'Your army fights valiantly, and defeats the forces of %s (#%s), conquering %s new acres of land! During the invasion, your troops also discovered %s acres of land.',
+                $target->name,
+                $target->realm->number,
+                number_format(array_sum($this->invasionResult['attacker']['landConquered'])),
+                number_format(array_sum($this->invasionResult['attacker']['landGenerated']))
+            );
+            $alertType = 'success';
+        } else {
+            $message = sprintf(
+                'Your army fails to defeat the forces of %s (#%s).',
+                $target->name,
+                $target->realm->number
+            );
+            $alertType = 'danger';
+        }
+
+        return [
+            'message' => $message,
+            'alert-type' => $alertType,
+            'redirect' => route('dominion.event', [$this->invasionEvent->id])
+        ];
+    }
+
+    /**
+     * Validates and resolves the invasion inside one transaction.
+     *
+     * @param array<int, int> $units
+     * @throws GameException
+     */
+    protected function runInvasion(Dominion $dominion, Dominion $target, array $units, bool|null $cancel_leave_range, int $ships, bool $skirmish): void
+    {
+        DB::transaction(function () use ($dominion, $target, $units, $cancel_leave_range, $ships, $skirmish) {
             if ($dominion->round->hasOffensiveActionsDisabled()) {
                 throw new GameException('Invasions have been disabled for the remainder of the round');
+            }
+
+            if ($skirmish && !$this->isBotInvasion($dominion, $target)) {
+                throw new GameException('Only non-player dominions in the graveyard can skirmish');
+            }
+            if ($skirmish) {
+                $this->invasionResult['result']['skirmish'] = true;
             }
 
             if ($this->protectionService->isUnderProtection($dominion)) {
@@ -231,6 +296,11 @@ class InvadeActionService
 
             // Sanitize input
             $units = array_map('intval', array_filter($units));
+
+            if ($ships < 0 || $ships > $this->shipCalculator->getShipsAvailable($dominion)) {
+                throw new GameException('You do not have enough ships readied to send this many');
+            }
+            $dominion->shipsSent = $ships;
 
             $this->invasionResult['attacker']['landSize'] = $this->landCalculator->getTotalLand($dominion);
             $this->invasionResult['defender']['landSize'] = $this->landCalculator->getTotalLand($target);
@@ -267,7 +337,7 @@ class InvadeActionService
                 throw new GameException('You need to leave at least the minimum defense at home');
             }
 
-            if (!$this->invasionService->passes50PercentRule($dominion, $target, $units)) {
+            if (!$skirmish && !$this->invasionService->passes50PercentRule($dominion, $target, $units)) {
                 throw new GameException('Your forces are severely outmatched and refuse to fight');
             }
 
@@ -299,6 +369,7 @@ class InvadeActionService
 
             $survivingUnits = $this->handleOffensiveCasualties($dominion, $target, $units);
             $this->handleAfterInvasionUnitPerks($dominion, $target, $survivingUnits);
+            $this->handleShips($dominion);
 
             $convertedUnits = $this->handleConversions($dominion, $target, $units, $survivingUnits);
             $this->handleReturningUnits($dominion, $survivingUnits, $convertedUnits);
@@ -387,44 +458,7 @@ class InvadeActionService
             $dominion->save(['event' => HistoryService::EVENT_ACTION_INVADE]);
             $target->save(['event' => HistoryService::EVENT_ACTION_INVADED]);
         });
-
-        $this->notificationService->sendNotifications($target, 'irregular_dominion');
-
-        // Save Heroes AFTER notifications to prevent race condition
-        if (isset($this->invasionResult['attacker']['xpGain'])) {
-            $dominion->hero->experience += $this->invasionResult['attacker']['xpGain'];
-            $dominion->hero->save();
-        }
-        if (isset($this->invasionResult['defender']['xpLoss'])) {
-            $target->hero->experience -= $this->invasionResult['defender']['xpLoss'];
-            $target->hero->save();
-        }
-
-        if ($this->invasionResult['result']['success']) {
-            $message = sprintf(
-                'Your army fights valiantly, and defeats the forces of %s (#%s), conquering %s new acres of land! During the invasion, your troops also discovered %s acres of land.',
-                $target->name,
-                $target->realm->number,
-                number_format(array_sum($this->invasionResult['attacker']['landConquered'])),
-                number_format(array_sum($this->invasionResult['attacker']['landGenerated']))
-            );
-            $alertType = 'success';
-        } else {
-            $message = sprintf(
-                'Your army fails to defeat the forces of %s (#%s).',
-                $target->name,
-                $target->realm->number
-            );
-            $alertType = 'danger';
-        }
-
-        return [
-            'message' => $message,
-            'alert-type' => $alertType,
-            'redirect' => route('dominion.event', [$this->invasionEvent->id])
-        ];
     }
-
     /**
      * Handles prestige changes for both dominions.
      *
@@ -535,7 +569,7 @@ class InvadeActionService
         $offensiveUnitsLost = [];
         $totalUnitsSent = array_sum($units);
         $averageOPPerUnitSent = ($attackingForceOP / $totalUnitsSent);
-        $unitsNeededToBreakTarget = round($targetDP / $averageOPPerUnitSent);
+        $unitsNeededToBreakTarget = $this->getUnitsNeededToBreakTarget($targetDP, $averageOPPerUnitSent, $totalUnitsSent);
 
         foreach ($units as $slot => $amount) {
             $fixedCasualtiesPerk = $dominion->race->getUnitPerkValueForUnitSlot($slot, 'fixed_casualties');
@@ -747,6 +781,12 @@ class InvadeActionService
         $bonusLandRatio = $this->militaryCalculator::LAND_GEN_RATIO;
 
         $acresLost = $this->militaryCalculator->getLandLost($dominion, $target);
+        if ($this->isBotInvasion($dominion, $target)) {
+            // Bots lose less land to other bots, while the attacker still gains the normal total as generated land
+            $totalLandGained = $acresLost * (1 + $bonusLandRatio);
+            $acresLost = max(1, (int) round($acresLost * MilitaryCalculator::BOT_INVASION_LAND_LOSS_RATIO));
+            $bonusLandRatio = ($totalLandGained / $acresLost) - 1;
+        }
         $landLossRatio = ($acresLost / $this->invasionResult['defender']['landSize']);
         $landAndBuildingsLostPerLandType = $this->landCalculator->getLandLostByLandType($target, $landLossRatio);
 
@@ -1085,7 +1125,7 @@ class InvadeActionService
 
                 $totalUnitsSent = array_sum($units);
                 $averageOPPerUnitSent = ($attackingForceOP / $totalUnitsSent);
-                $unitsNeededToBreakTarget = round($targetDP / $averageOPPerUnitSent);
+                $unitsNeededToBreakTarget = $this->getUnitsNeededToBreakTarget($targetDP, $averageOPPerUnitSent, $totalUnitsSent);
                 $slotTotalAmountPercentage = ($units[$unitSlotFrom] / $totalUnitsSent);
                 $unitCount = round($unitsNeededToBreakTarget * $slotTotalAmountPercentage);
 
@@ -1337,6 +1377,37 @@ class InvadeActionService
      * @param Dominion $target
      * @param array $units
      */
+    /**
+     * Ships outfitted for war are used up: they leave now and are retired when they return,
+     * bringing their cargo back with them from a successful invasion.
+     */
+    protected function handleShips(Dominion $dominion): void
+    {
+        $ships = $dominion->shipsSent;
+        if ($ships <= 0) {
+            return;
+        }
+
+        $returnHours = $this->shipCalculator->getReturnHours($dominion);
+        $returning = ['resource_ships' => $ships];
+
+        $this->invasionResult['attacker']['shipsSent'] = $ships;
+        $this->invasionResult['attacker']['shipsOffense'] = round(
+            $this->shipCalculator->getOffensivePowerMultiplier($dominion, $ships) * 100,
+            2
+        );
+
+        if ($this->invasionResult['result']['success']) {
+            $cargo = $this->shipCalculator->getCargo($ships);
+            $returning += $cargo;
+            $this->invasionResult['attacker']['shipsCargo'] = $cargo;
+        }
+
+        $dominion->resource_ships -= $ships;
+
+        $this->queueService->queueResources('invasion', $dominion, $returning, $returnHours);
+    }
+
     protected function handleBoats(Dominion $dominion, Dominion $target, array $units): void
     {
         $unitsTotal = 0;
@@ -1432,7 +1503,37 @@ class InvadeActionService
         $targetDP = $this->militaryCalculator->getDefensivePowerWithTemples($dominion, $target);
         $this->invasionResult['attacker']['op'] = $attackingForceOP;
         $this->invasionResult['defender']['dp'] = $targetDP;
-        $this->invasionResult['result']['success'] = ($attackingForceOP > $targetDP);
+        $this->invasionResult['result']['success'] = $this->isSkirmish() || ($attackingForceOP > $targetDP);
+    }
+
+    /**
+     * Whether both dominions are non-player dominions in the graveyard, where bots invade each other.
+     */
+    public function isBotInvasion(Dominion $dominion, Dominion $target): bool
+    {
+        return $dominion->user_id === null
+            && $target->user_id === null
+            && $dominion->realm->number == 0
+            && $target->realm->number == 0;
+    }
+
+    protected function isSkirmish(): bool
+    {
+        return $this->invasionResult['result']['skirmish'] ?? false;
+    }
+
+    /**
+     * Returns the units it takes to break the target, capped at the units sent for skirmishes,
+     * which win without breaking the target.
+     */
+    protected function getUnitsNeededToBreakTarget(float $targetDP, float $averageOPPerUnitSent, int $totalUnitsSent): float
+    {
+        $unitsNeeded = round($targetDP / $averageOPPerUnitSent);
+        if ($this->isSkirmish()) {
+            return min($unitsNeeded, $totalUnitsSent);
+        }
+
+        return $unitsNeeded;
     }
 
     /**
