@@ -46,7 +46,21 @@ class RoundPerkHelper
             'alchemy_platinum_production_raw' => ['label' => 'Platinum per alchemy', 'unit' => '', 'negativeBenefit' => false],
             'farm_food_production_raw' => ['label' => 'Food per farm', 'unit' => '', 'negativeBenefit' => false],
             'tower_mana_production_raw' => ['label' => 'Mana per tower', 'unit' => '', 'negativeBenefit' => false],
+
+            // Building availability (values are comma delimited building keys)
+            'enable_building' => ['label' => 'Buildings enabled', 'unit' => '', 'negativeBenefit' => false],
+            'disable_building' => ['label' => 'Buildings disabled', 'unit' => '', 'negativeBenefit' => false],
         ];
+    }
+
+    /**
+     * Perk keys whose values are building keys rather than numbers.
+     *
+     * @return string[]
+     */
+    public function getBuildingPerkKeys(): array
+    {
+        return ['enable_building', 'disable_building'];
     }
 
     /**
@@ -68,6 +82,15 @@ class RoundPerkHelper
     public function getPerkValueHtml(RoundPerk $perk, bool $colored = true): string
     {
         $perkType = $this->getPerkTypes()[$perk->key] ?? null;
+
+        if (in_array($perk->key, $this->getBuildingPerkKeys(), true)) {
+            $buildingHelper = app(BuildingHelper::class);
+
+            return e(implode(', ', array_map(
+                [$buildingHelper, 'getBuildingName'],
+                $perk->getValueParts()
+            )));
+        }
 
         if ($perkType === null || !is_numeric($perk->value)) {
             return e($perk->value);

@@ -88,9 +88,9 @@ class ConstructActionService
             }
 
             $buildingKey = str_replace('building_', '', $buildingType);
-            if ($this->buildingHelper->isBuildingDisabled($buildingKey, $dominion->race)) {
+            if ($this->buildingHelper->isBuildingDisabled($buildingKey, $dominion)) {
                 throw new GameException(sprintf(
-                    'Your race cannot construct %s.',
+                    'You cannot construct %s.',
                     $this->buildingHelper->getBuildingName($buildingKey)
                 ));
             }

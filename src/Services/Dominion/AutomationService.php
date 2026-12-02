@@ -201,9 +201,9 @@ class AutomationService
         $buildingHelper = app(BuildingHelper::class);
         foreach ($data as $buildingType => $amount) {
             $buildingKey = str_replace('building_', '', $buildingType);
-            if ($amount > 0 && $buildingHelper->isBuildingDisabled($buildingKey, $dominion->race)) {
+            if ($amount > 0 && $buildingHelper->isBuildingDisabled($buildingKey, $dominion)) {
                 throw new GameException(sprintf(
-                    'Your race cannot construct %s.',
+                    'You cannot construct %s.',
                     $buildingHelper->getBuildingName($buildingKey)
                 ));
             }

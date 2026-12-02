@@ -76,7 +76,9 @@ class DailyBonusesController extends AbstractDominionController
         $unitHelper = app(UnitHelper::class);
         $automationService = app(AutomationService::class);
 
-        $buildings = $buildingHelper->getBuildingTypes();
+        $buildings = array_values(array_filter($buildingHelper->getBuildingTypes(), function (string $buildingType) use ($buildingHelper, $dominion) {
+            return !$buildingHelper->isBuildingDisabled($buildingType, $dominion);
+        }));
         $landTypes = $landHelper->getLandTypes();
         $spells = $spellHelper->getSpells($dominion->race, 'self')
             ->forget(['amplify_magic', 'ares_call', 'fools_gold'])

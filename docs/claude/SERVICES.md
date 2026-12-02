@@ -12,7 +12,7 @@ Every game action has a dedicated service class. All follow the same pattern:
 | Service | Action | Key Validations |
 |---------|--------|-----------------|
 | `ExploreActionService` | Land exploration | Affordability, land type limits, max explore during protection |
-| `ConstructActionService` | Build buildings | Barren land availability, affordability, land type allocation, race-disabled buildings (`BuildingHelper::getDisabledBuildingTypes()`: `housing_disabled` blocks homes/barracks; also enforced for starting buildings) |
+| `ConstructActionService` | Build buildings | Barren land availability, affordability, land type allocation, disabled buildings (`BuildingHelper::isBuildingDisabled()`: race `housing_disabled` blocks homes/barracks, plus round building toggles; also enforced for starting buildings) |
 | `DestroyActionService` | Destroy buildings | Owns buildings to destroy |
 | `RezoneActionService` | Convert land types | Barren land of source type available |
 | `ImproveActionService` | Castle improvements | Resource availability (platinum, lumber, ore, gems) |

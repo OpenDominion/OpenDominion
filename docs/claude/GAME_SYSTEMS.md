@@ -152,8 +152,15 @@ Storyline-driven bonuses applied to every dominion in a round, configured per ro
 - Stored in `round_perks`; each row = key + value, optionally limited by race alignment and an inclusive `from_day`/`until_day` window (`Round::daysInRound()`)
 - Never active before `start_date` (`RoundPerk::appliesTo()` checks `Round::hasStarted()`), since `daysInRound()` reports day 1 pre-round and pre-round protection ticks would otherwise get the bonus; perks show as upcoming until the round starts
 - Calculators add `$dominion->getRoundPerkMultiplier('key')` / `getRoundPerkValue('key')` as an explicit `// Round Perks` line next to the racial bonus
-- Supported keys live in `RoundPerkHelper::getPerkTypes()`; a new perk type = registry entry + calculator call site. Current keys: offense, defense, platinum/food/lumber/mana/ore/gem/tech_production, wartime_platinum_production (flat %, once if the realm has any active incoming/outgoing war), construction_cost, explore_platinum_cost, invest_bonus, max_population, hero_experience, alchemy_platinum_production_raw, farm_food_production_raw, tower_mana_production_raw
+- Supported keys live in `RoundPerkHelper::getPerkTypes()`; a new perk type = registry entry + calculator call site. Current keys: offense, defense, platinum/food/lumber/mana/ore/gem/tech_production, wartime_platinum_production (flat %, once if the realm has any active incoming/outgoing war), construction_cost, explore_platinum_cost, invest_bonus, max_population, hero_experience, alchemy_platinum_production_raw, farm_food_production_raw, tower_mana_production_raw, enable_building, disable_building (see below)
 - Status page shows the round description + all perks (wide card) and active perk values under racial perks in the Information card
+
+### Building toggles (`enable_building` / `disable_building`)
+- Values are comma-delimited building keys (validated against `BuildingHelper::getBuildingTypes()` by `SaveRoundPerkRequest`; rendered as building names)
+- `BuildingHelper::DISABLED_BY_DEFAULT` (`forest_haven`) are off unless enabled; `disable_building` turns anything off and wins over enable
+- Resolved by `BuildingHelper::isBuildingDisabledInRound()` from `$dominion->round->perks` with alignment + day window but **without** the `hasStarted()` gate, so they also govern pre-round starting buildings. `isBuildingDisabled()` = race-disabled (`housing_disabled`) OR round-disabled
+- Data is always complete: `getBuildingTypes()` / `getBuildingTypesByRace()` list every building, so calculators, `InfoMapper::mapBuildings` (survey ops / copy ops JSON) and the API include disabled buildings
+- Frontend only: construction, protection and automation inputs use `getConstructableBuildingTypesByRace()` (disabled buildings never shown); destroy shows a disabled building only if owned; survey/advisor info tables hide a row only when it's disabled in the selected dominion's round **and** has nothing constructed or incoming (so past-round ops still show buildings players had); Scribes lists every building and marks default-off ones disabled
 
 ## Raid System
 

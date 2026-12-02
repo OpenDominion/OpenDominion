@@ -44,7 +44,7 @@
                                                         </span>
                                                     </td>
                                                     <td>
-                                                        <input type="number" name="construct[building_{{ $buildingType }}]" class="form-control text-center" placeholder="{{ array_get($defaultBuildings, $buildingType, 0) }}" value="{{ $selectedDominion->{"building_{$buildingType}"} ?: null }}" {{ $buildingHelper->isBuildingDisabled($buildingType, $selectedDominion->race) ? 'disabled' : null }}>
+                                                        <input type="number" name="construct[building_{{ $buildingType }}]" class="form-control text-center" placeholder="{{ array_get($defaultBuildings, $buildingType, 0) }}" value="{{ $selectedDominion->{"building_{$buildingType}"} ?: null }}">
                                                     </td>
                                                 </tr>
                                             @endforeach
@@ -80,7 +80,7 @@
                                                         </span>
                                                     </td>
                                                     <td>
-                                                        <input type="number" name="construct[building_{{ $buildingType }}]" class="form-control text-center" placeholder="{{ array_get($defaultBuildings, $buildingType, 0) }}" value="{{ $selectedDominion->{"building_{$buildingType}"} ?: null }}" {{ $buildingHelper->isBuildingDisabled($buildingType, $selectedDominion->race) ? 'disabled' : null }}>
+                                                        <input type="number" name="construct[building_{{ $buildingType }}]" class="form-control text-center" placeholder="{{ array_get($defaultBuildings, $buildingType, 0) }}" value="{{ $selectedDominion->{"building_{$buildingType}"} ?: null }}">
                                                     </td>
                                                 </tr>
                                             @endforeach

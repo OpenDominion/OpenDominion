@@ -25,7 +25,7 @@ class ProtectionController extends AbstractDominionController
 
         $buildingHelper = app(BuildingHelper::class);
         $landCalculator = app(LandCalculator::class);
-        $buildingsByLandType = collect($buildingHelper->getBuildingTypesByRace($dominion->race));
+        $buildingsByLandType = collect($buildingHelper->getConstructableBuildingTypesByRace($dominion));
 
         return view('pages.dominion.protection.buildings', [
             'buildingHelper' => $buildingHelper,
@@ -39,7 +39,7 @@ class ProtectionController extends AbstractDominionController
         $dominion = $this->getSelectedDominion();
         $buildingHelper = app(BuildingHelper::class);
         $landCalculator = app(LandCalculator::class);
-        $buildingsByLandType = collect($buildingHelper->getBuildingTypesByRace($dominion->race));
+        $buildingsByLandType = collect($buildingHelper->getConstructableBuildingTypesByRace($dominion));
 
         try {
             $this->guardLockedDominion($dominion, true);

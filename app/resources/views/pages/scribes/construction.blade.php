@@ -40,9 +40,12 @@
                         </thead>
                         <tbody>
                             @foreach($buildingTypeWithLandType as $buildingType => $landType)
-                                <tr>
+                                <tr class="{{ $buildingHelper->isDisabledByDefault($buildingType) ? 'text-muted' : null }}">
                                     <td>
                                         {{ $buildingHelper->getBuildingName($buildingType) }}
+                                        @if ($buildingHelper->isDisabledByDefault($buildingType))
+                                            <span class="badge text-bg-secondary">Disabled</span>
+                                        @endif
                                     </td>
                                     <td>
                                         @if ($landType !== NULL)

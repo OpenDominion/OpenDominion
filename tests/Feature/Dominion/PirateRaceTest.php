@@ -47,9 +47,9 @@ class PirateRaceTest extends AbstractTestCase
         $human = Race::where('key', 'human')->firstOrFail();
 
         $this->assertEqualsCanonicalizing(['home', 'barracks'], $buildingHelper->getDisabledBuildingTypes($this->pirate));
-        $this->assertTrue($buildingHelper->isBuildingDisabled('home', $this->pirate));
-        $this->assertTrue($buildingHelper->isBuildingDisabled('barracks', $this->pirate));
-        $this->assertFalse($buildingHelper->isBuildingDisabled('dock', $this->pirate));
+        $this->assertTrue($buildingHelper->isBuildingDisabled('home', $this->dominion));
+        $this->assertTrue($buildingHelper->isBuildingDisabled('barracks', $this->dominion));
+        $this->assertFalse($buildingHelper->isBuildingDisabled('dock', $this->dominion));
         $this->assertSame([], $buildingHelper->getDisabledBuildingTypes($human));
     }
 
@@ -95,22 +95,22 @@ class PirateRaceTest extends AbstractTestCase
         ]);
     }
 
-    public function testConstructionTableDisablesHomeAndBarracksInputs(): void
+    public function testConstructionTableHidesHomeAndBarracksInputs(): void
     {
         $buildingHelper = app(BuildingHelper::class);
 
         $html = view('partials.dominion.construction.table', [
             'selectedDominion' => $this->dominion,
-            'landTypesBuildingTypes' => $buildingHelper->getBuildingTypesByRace($this->pirate),
+            'landTypesBuildingTypes' => $buildingHelper->getConstructableBuildingTypesByRace($this->dominion),
             'buildingHelper' => $buildingHelper,
             'constructionCalculator' => app(\OpenDominion\Calculators\Dominion\Actions\ConstructionCalculator::class),
             'landCalculator' => app(\OpenDominion\Calculators\Dominion\LandCalculator::class),
             'queueService' => app(\OpenDominion\Services\Dominion\QueueService::class),
         ])->render();
 
-        $this->assertMatchesRegularExpression('/name="construct\[building_home\]"[^>]*disabled/', $html);
-        $this->assertMatchesRegularExpression('/name="construct\[building_barracks\]"[^>]*disabled/', $html);
-        $this->assertDoesNotMatchRegularExpression('/name="construct\[building_dock\]"[^>]*disabled/', $html);
+        $this->assertStringNotContainsString('name="construct[building_home]"', $html);
+        $this->assertStringNotContainsString('name="construct[building_barracks]"', $html);
+        $this->assertStringContainsString('name="construct[building_dock]"', $html);
     }
 
     public function testBarrenWaterHousesExtraPopulation(): void

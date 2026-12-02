@@ -2,10 +2,17 @@
 
 namespace OpenDominion\Helpers;
 
+use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Race;
+use OpenDominion\Models\RoundPerk;
 
 class BuildingHelper
 {
+    /**
+     * Buildings that are off unless a round enables them with an `enable_building` round perk.
+     */
+    public const DISABLED_BY_DEFAULT = ['forest_haven'];
+
     public function getBuildingTypes(): array
     {
         return [
@@ -22,7 +29,7 @@ class BuildingHelper
             'diamond_mine',
             'school',
             'lumberyard',
-            //'forest_haven',
+            'forest_haven',
             'factory',
             'guard_tower',
             'shrine',
@@ -60,7 +67,7 @@ class BuildingHelper
             ],
             'forest' => [
                 'lumberyard',
-                //'forest_haven',
+                'forest_haven',
             ],
             'hill' => [
                 'factory',
@@ -95,9 +102,77 @@ class BuildingHelper
         return [];
     }
 
-    public function isBuildingDisabled(string $buildingType, Race $race): bool
+    /**
+     * Whether the dominion cannot construct the building, either because of
+     * its race or because the building is off in its round.
+     */
+    public function isBuildingDisabled(string $buildingType, Dominion $dominion): bool
     {
-        return in_array($buildingType, $this->getDisabledBuildingTypes($race), true);
+        return in_array($buildingType, $this->getDisabledBuildingTypes($dominion->race), true)
+            || $this->isBuildingDisabledInRound($buildingType, $dominion);
+    }
+
+    public function isDisabledByDefault(string $buildingType): bool
+    {
+        return in_array($buildingType, static::DISABLED_BY_DEFAULT, true);
+    }
+
+    /**
+     * Whether the building is off in the dominion's round. Default-off
+     * buildings need an `enable_building` round perk; any building can be
+     * turned off with `disable_building`, which wins over enabling.
+     *
+     * Unlike other round perks these also apply before the round starts, so
+     * they govern starting building selection.
+     */
+    public function isBuildingDisabledInRound(string $buildingType, Dominion $dominion): bool
+    {
+        if (in_array($buildingType, $this->getRoundBuildingToggles($dominion, 'disable_building'), true)) {
+            return true;
+        }
+
+        return $this->isDisabledByDefault($buildingType)
+            && !in_array($buildingType, $this->getRoundBuildingToggles($dominion, 'enable_building'), true);
+    }
+
+    /**
+     * Buildings the dominion can construct, grouped by land type.
+     *
+     * @return array<string, string[]>
+     */
+    public function getConstructableBuildingTypesByRace(Dominion $dominion): array
+    {
+        return array_map(function (array $buildingTypes) use ($dominion) {
+            return array_values(array_filter($buildingTypes, function (string $buildingType) use ($dominion) {
+                return !$this->isBuildingDisabled($buildingType, $dominion);
+            }));
+        }, $this->getBuildingTypesByRace($dominion->race));
+    }
+
+    /**
+     * Building keys named by the dominion's round perks of the given key.
+     *
+     * @return string[]
+     */
+    protected function getRoundBuildingToggles(Dominion $dominion, string $perkKey): array
+    {
+        $round = $dominion->round;
+        if ($round === null) {
+            return [];
+        }
+
+        $day = $round->daysInRound();
+
+        return $round->perks
+            ->filter(function (RoundPerk $perk) use ($perkKey, $dominion, $day) {
+                return $perk->key === $perkKey
+                    && $perk->matchesAlignment($dominion)
+                    && $perk->isActiveOnDay($day);
+            })
+            ->flatMap(function (RoundPerk $perk) {
+                return $perk->getValueParts();
+            })
+            ->all();
     }
 
     public function getBuildingHelpString(string $buildingType): ?string
@@ -116,7 +191,7 @@ class BuildingHelper
             'diamond_mine' => 'Produces 15 gems per hour.',
             'school' => 'Produces (1 - (Schools / Total Land)) research points per hour (minimum of 0.5). Limited to 50% of your total land.',
             'lumberyard' => 'Produces 50 lumber per hour.',
-            //'forest_haven' => 'Produces 25 lumber per hour.<br>Protects 6.25% of your vulnerable peasant population from Fireball per 1% owned, up to a maximum of 50% at 8% owned.',
+            'forest_haven' => 'Produces 25 lumber per hour.<br>Protects 6.25% of your vulnerable peasant population from Fireball per 1% owned, up to a maximum of 50% at 8% owned.',
             'factory' => 'Construction costs reduced by 5% per 1% owned, up to a maximum of 50% at 10% owned.<br>Rezoning costs reduced by 5% per 1% owned, up to a maximum of 50% at 10% owned.',
             'guard_tower' => 'Defensive power increased by 1.6% per 1% owned, up to a maximum of 32% at 20% owned.',
             'shrine' => 'Increases hero experience gain by 40% per 1% owned, up to a maximum of 200% at 5% owned.<br>Increases hero bonus by 40% per 1% owned, up to a maximum of 200% at 5% owned.',
