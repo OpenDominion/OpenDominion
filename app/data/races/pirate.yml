@@ -2,8 +2,8 @@ key: pirate
 name: Pirate
 alignment: evil
 description: >-
-  <p></p>
-  <p></p>
+  <p>Outcasts, deserters, and cutthroats from every corner of the world, Pirates follow the code of the sea and are bound together by the promise of plunder. They live aboard their ships in crowded harbors and on the open sea.</p>
+  <p>The coastline is never safe while their sails are on the horizon. Pirate raiders strike without warning, stripping docks bare of their ships and sailing off with every coin they can carry, long before the defenders can mount a pursuit.</p>
 attacker_difficulty: 2
 explorer_difficulty: 2
 converter_difficulty: 2
