@@ -159,14 +159,14 @@ class PopulationCalculator
         $housingPerConstructingBuilding = 15; // todo: check how many constructing home/barracks houses
 
         // Racial Bonus
-        $housingPerBarrenLand += $dominion->race->getPerkValue('extra_barren_max_population');
+        $housingPerBarrenLand += $dominion->race->getPerkValue('barren_population');
         $housingPerHome += $dominion->race->getPerkValue('home_housing');
 
         // Techs
-        $housingPerBarrenLand += $dominion->getTechPerkValue('extra_barren_max_population');
+        $housingPerBarrenLand += $dominion->getTechPerkValue('barren_population');
 
         // Wonders
-        $housingPerBarrenLand += $dominion->getWonderPerkValue('extra_barren_max_population');
+        $housingPerBarrenLand += $dominion->getWonderPerkValue('barren_population');
 
         // Constructed buildings
         foreach ($this->buildingHelper->getBuildingTypes() as $buildingType) {
@@ -192,6 +192,12 @@ class PopulationCalculator
 
         // Barren land
         $population += ($this->landCalculator->getTotalBarrenLand($dominion) * $housingPerBarrenLand);
+
+        // Racial Bonus: Barren water
+        $housingPerBarrenWater = $dominion->race->getPerkValue('barren_water_population');
+        if ($housingPerBarrenWater != 0) {
+            $population += ($this->landCalculator->getTotalBarrenLandByLandType($dominion, 'water') * $housingPerBarrenWater);
+        }
 
         return $population;
     }

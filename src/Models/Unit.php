@@ -11,6 +11,10 @@ namespace OpenDominion\Models;
  * @property string $name
  * @property int $cost_platinum
  * @property int $cost_ore
+ * @property int $cost_mana
+ * @property int $cost_lumber
+ * @property int $cost_gems
+ * @property float $cost_boats
  * @property float $power_offense
  * @property float $power_defense
  * @property bool $need_boat
@@ -29,6 +33,7 @@ class Unit extends AbstractModel
         'slot' => 'integer',
         'cost_platinum' => 'integer',
         'cost_ore' => 'integer',
+        'cost_boats' => 'float',
         'power_offense' => 'float',
         'power_defense' => 'float',
         'need_boat' => 'boolean',

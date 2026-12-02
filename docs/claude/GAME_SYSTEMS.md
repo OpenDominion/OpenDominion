@@ -56,7 +56,7 @@ Resources are queued with a delivery delay (typically 12 hours).
 | construction | Building types | 12 | Buildings added to dominion |
 | exploration | Land types | 12 | Land added to dominion |
 | training | Unit types, spies, wizards, etc. | 12 (9 for basic) | Units added to military |
-| invasion | Land, units, resources returning | 12 (9-12 by unit perk) | Land/units/resources return |
+| invasion | Land, units, resources returning | 12; units and the plunder/prestige/RP travelling with them: minus unit, spell and wonder `faster_return`; land: minus wonder `faster_return` only (`InvasionService::getResourceReturnHours()`) | Land/units/resources return |
 | operations | Spell/spy operation tracking | varies | NOT auto-dequeued |
 
 Each tick: hours decrement by 1. When hours reach 0, resources are applied and queue row deleted.

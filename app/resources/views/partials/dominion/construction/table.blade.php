@@ -43,7 +43,7 @@
                     </td>
                     <td class="text-center">{{ number_format($queueService->getConstructionQueueTotalByResource($selectedDominion, "building_{$buildingType}")) }}</td>
                     <td class="text-center">
-                        <input type="number" name="construct[building_{{ $buildingType }}]" class="form-control text-center" placeholder="0" min="0" data-max="{{ $constructionCalculator->getMaxAfford($selectedDominion) }}" value="{{ old('construct.' . $buildingType) }}" {{ $selectedDominion->isLocked() ? 'disabled' : null }}>
+                        <input type="number" name="construct[building_{{ $buildingType }}]" class="form-control text-center" placeholder="0" min="0" data-max="{{ $constructionCalculator->getMaxAfford($selectedDominion) }}" value="{{ old('construct.' . $buildingType) }}" {{ ($selectedDominion->isLocked() || $buildingHelper->isBuildingDisabled($buildingType, $selectedDominion->race)) ? 'disabled' : null }}>
                     </td>
                 </tr>
             @endforeach

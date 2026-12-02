@@ -265,6 +265,11 @@
                                         @endif
                                     </p>
                                 @endif
+                                @if (isset($event->data['attacker']['boatsCaptured']))
+                                    <p class="text-center text-green">
+                                        {{ $sourceName }} captured {{ number_format($event->data['attacker']['boatsCaptured']) }} {{ Str::plural('boat', $event->data['attacker']['boatsCaptured']) }}.
+                                    </p>
+                                @endif
                                 @if (isset($event->data['attacker']['salvage']) && array_sum($event->data['attacker']['salvage']) > 0)
                                     <p class="text-center text-green">
                                         @if (isset($event->data['attacker']['salvage']['lumber']) || isset($event->data['attacker']['salvage']['ore']))

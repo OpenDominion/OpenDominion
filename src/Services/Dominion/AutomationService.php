@@ -8,6 +8,7 @@ use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Helpers\AIHelper;
+use OpenDominion\Helpers\BuildingHelper;
 use OpenDominion\Helpers\LandHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Spell;
@@ -195,6 +196,17 @@ class AutomationService
         $totalBuildings = array_sum($data);
         if ($totalBuildings !== $totalLand) {
             throw new GameException('Invalid building count.');
+        }
+
+        $buildingHelper = app(BuildingHelper::class);
+        foreach ($data as $buildingType => $amount) {
+            $buildingKey = str_replace('building_', '', $buildingType);
+            if ($amount > 0 && $buildingHelper->isBuildingDisabled($buildingKey, $dominion->race)) {
+                throw new GameException(sprintf(
+                    'Your race cannot construct %s.',
+                    $buildingHelper->getBuildingName($buildingKey)
+                ));
+            }
         }
 
         $landHelper = app(LandHelper::class);

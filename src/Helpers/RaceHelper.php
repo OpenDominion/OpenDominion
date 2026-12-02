@@ -27,6 +27,20 @@ class RaceHelper
                 $negativeBenefit = false;
                 $description = 'boat capacity';
                 break;
+            case 'boat_production':
+                $negativeBenefit = false;
+                $description = 'boat production';
+                break;
+            case 'boat_protection':
+                $negativeBenefit = false;
+                $description = 'boats protected by docks';
+                break;
+            case 'barren_water_population':
+                $negativeBenefit = false;
+                $description = 'population from barren water';
+                break;
+            case 'housing_disabled':
+                return '<span class="text-red">Cannot build homes or barracks</span>';
             case 'home_housing':
                 $negativeBenefit = false;
                 $description = 'home housing';
@@ -43,7 +57,7 @@ class RaceHelper
                 $negativeBenefit = false;
                 $description = 'defensive power';
                 break;
-            case 'extra_barren_max_population':
+            case 'barren_population':
                 $negativeBenefit = false;
                 $description = 'population from barren land';
                 break;
@@ -211,6 +225,24 @@ class RaceHelper
                 $description = 'Boat capacity';
                 $valueType = '';
                 break;
+            case 'boat_production':
+                $negativeBenefit = false;
+                $description = 'Boat production';
+                break;
+            case 'boat_protection':
+                $negativeBenefit = false;
+                $description = 'Boats protected by docks';
+                break;
+            case 'barren_water_population':
+                $negativeBenefit = false;
+                $description = 'Population from barren water';
+                $valueType = '';
+                break;
+            case 'housing_disabled':
+                return [
+                    'description' => 'Homes and barracks',
+                    'value' => '<span class="text-red">Disabled</span>',
+                ];
             case 'home_housing':
                 $negativeBenefit = false;
                 $description = 'Home housing';
@@ -228,7 +260,7 @@ class RaceHelper
                 $negativeBenefit = false;
                 $description = 'Defensive power';
                 break;
-            case 'extra_barren_max_population':
+            case 'barren_population':
                 $negativeBenefit = false;
                 $description = 'Population from barren land';
                 $valueType = '';

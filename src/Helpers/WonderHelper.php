@@ -42,7 +42,7 @@ class WonderHelper
             'employment' => '%+g%% employment',
             'exchange_bonus' => '%+g%% bank exchange rates',
             'explore_platinum_cost' => '%+g%% exploring platinum cost',
-            'extra_barren_max_population' => '%s population from barren land',
+            'barren_population' => '%s population from barren land',
             'invest_bonus' => '%+g%% castle investment bonus',
             'max_population' => '%+g%% maximum population',
             'rezone_cost' => '%+g%% rezoning platinum cost',

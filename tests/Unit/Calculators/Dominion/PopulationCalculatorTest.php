@@ -115,13 +115,14 @@ class PopulationCalculatorTest extends AbstractBrowserKitTestCase
     {
         // Mock dominion race methods
         $mockRace = m::mock();
-        $mockRace->shouldReceive('getPerkValue')->with('extra_barren_max_population')->andReturn(2);
+        $mockRace->shouldReceive('getPerkValue')->with('barren_population')->andReturn(2);
         $mockRace->shouldReceive('getPerkValue')->with('home_housing')->andReturn(0);
+        $mockRace->shouldReceive('getPerkValue')->with('barren_water_population')->andReturn(0);
         $this->dominion->shouldReceive('getAttribute')->with('race')->andReturn($mockRace);
 
         // Mock dominion tech/wonder methods
-        $this->dominion->shouldReceive('getTechPerkValue')->with('extra_barren_max_population')->andReturn(1);
-        $this->dominion->shouldReceive('getWonderPerkValue')->with('extra_barren_max_population')->andReturn(0);
+        $this->dominion->shouldReceive('getTechPerkValue')->with('barren_population')->andReturn(1);
+        $this->dominion->shouldReceive('getWonderPerkValue')->with('barren_population')->andReturn(0);
 
         // Mock building attributes
         $this->dominion->shouldReceive('getAttribute')->with('building_home')->andReturn(150);

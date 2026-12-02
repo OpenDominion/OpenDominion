@@ -180,6 +180,7 @@ class DataSyncCommand extends Command implements CommandInterface
                     'cost_mana' => object_get($unitData, 'cost.mana', 0),
                     'cost_lumber' => object_get($unitData, 'cost.lumber', 0),
                     'cost_gems' => object_get($unitData, 'cost.gems', 0),
+                    'cost_boats' => object_get($unitData, 'cost.boats', 0),
                     'power_offense' => object_get($unitData, 'power.offense', 0),
                     'power_defense' => object_get($unitData, 'power.defense', 0),
                     'need_boat' => (int)object_get($unitData, 'need_boat', true),

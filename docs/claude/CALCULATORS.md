@@ -69,12 +69,13 @@ Raid scoring, objectives, rewards, leaderboards.
 - **Battle DP**: `getDefensivePowerWithTemples(attacker, target)` - target DP after attacker temples/wonders and `ignore_draftees` (used by invasions and attacker NPDs)
 - **Multiplier sources**: buildings, spells, techs, wonders, improvements, hero, morale, prestige
 - **Ratios**: `getSpyRatio()`, `getWizardRatio()`
-- **Boats**: `getBoatsNeeded()`, `getBoatCapacity()` (UNITS_PER_BOAT = 30, BOATS_PROTECTED_PER_DOCK = 2.25)
+- **Boats**: `getBoatsNeeded()`, `getBoatCapacity()` (UNITS_PER_BOAT = 30, BOATS_PROTECTED_PER_DOCK = 2.25); `getBoatsProtected()` = docks × (2.25 + 0.05/day) × (1 + harbor + racial `boat_protection`)
 - **Land loss**: `getLandLossRatio()` (LAND_LOSS_MULTIPLIER = 0.75)
 - **Deps**: GovernmentService, HeroCalc, ImprovementCalc, LandCalc, QueueService, SpellCalc
 
 ### PopulationCalculator
 - Population: `getPopulation()`, `getMaxPopulation()`, `getPopulationMilitary()`
+- Raw max population: homes 30, other buildings 15 (barracks 0), constructing 15, barren 5 (+ `barren_population`), plus racial `barren_water_population` per barren water acre
 - Birth: `getPopulationBirth()` (raw * multiplier)
 - Employment: `getEmploymentJobs()`, `getEmploymentPercentage()`
 - **Deps**: BuildingHelper, HeroCalc, ImprovementCalc, LandCalc, MilitaryCalc, PrestigeCalc, QueueService, SpellCalc
@@ -88,7 +89,7 @@ Per-resource production with raw + multiplier:
 - Ore: mines (60)
 - Gems: diamond mines (15)
 - Tech: schools (variable)
-- Boats: docks (1 per 20 docks)
+- Boats: docks (1 per 20 docks); multiplier = racial `boat_production` + tech + spell + harbor
 - Net change methods: `getFoodNetChange()`, `getLumberNetChange()`, `getManaNetChange()`
 
 ### SpellCalculator

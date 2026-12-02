@@ -87,6 +87,14 @@ class ConstructActionService
                 throw new GameException('Construction was not completed due to bad input.');
             }
 
+            $buildingKey = str_replace('building_', '', $buildingType);
+            if ($this->buildingHelper->isBuildingDisabled($buildingKey, $dominion->race)) {
+                throw new GameException(sprintf(
+                    'Your race cannot construct %s.',
+                    $this->buildingHelper->getBuildingName($buildingKey)
+                ));
+            }
+
             $landType = $this->landHelper->getLandTypeForBuildingByRace(
                 str_replace('building_', '', $buildingType),
                 $dominion->race

@@ -35,6 +35,26 @@ class InvadeActionService
     protected const BOATS_SUNK_BASE_PERCENTAGE = 5;
 
     /**
+     * @var int Hours of the target's raw platinum production that can be plundered
+     */
+    protected const PLUNDER_HOURS_PLATINUM = 1;
+
+    /**
+     * @var int Hours of the target's raw gem production that can be plundered
+     */
+    protected const PLUNDER_HOURS_GEMS = 6;
+
+    /**
+     * @var int Hours of the target's raw mana production that can be plundered
+     */
+    protected const PLUNDER_HOURS_MANA = 1;
+
+    /**
+     * @var int Hours of the target's raw boat production that can be captured
+     */
+    protected const PLUNDER_HOURS_BOATS = 6;
+
+    /**
      * @var float Base percentage of defensive casualties
      */
     protected const CASUALTIES_DEFENSIVE_BASE_PERCENTAGE = 3.6;
@@ -1114,6 +1134,7 @@ class InvadeActionService
         $plunderPlatinum = 0;
         $plunderGems = 0;
         $plunderMana = 0;
+        $plunderBoats = 0;
         $salvageLumber = 0;
         $salvageOre = 0;
 
@@ -1135,6 +1156,9 @@ class InvadeActionService
             if ($unit->getPerkValue('plunder_mana') != 0) {
                 $plunderMana += $units[$slot] * (int)$unit->getPerkValue('plunder_mana');
             }
+            if ($unit->getPerkValue('plunder_boats') != 0) {
+                $plunderBoats += $units[$slot] * (float)$unit->getPerkValue('plunder_boats');
+            }
             if ($unit->getPerkValue('salvage_lumber') != 0) {
                 $salvageLumber += $units[$slot] * (int)$unit->getPerkValue('salvage_lumber');
             }
@@ -1144,12 +1168,24 @@ class InvadeActionService
         }
 
         // We have a unit with plunder or salvage!
-        if ($plunderPlatinum > 0 || $plunderGems > 0 || $plunderMana > 0 || $salvageLumber > 0 || $salvageOre > 0) {
+        if ($plunderPlatinum > 0 || $plunderGems > 0 || $plunderMana > 0 || $plunderBoats > 0 || $salvageLumber > 0 || $salvageOre > 0) {
             $productionCalculator = app(\OpenDominion\Calculators\Dominion\ProductionCalculator::class);
 
-            $plunderPlatinum = min($plunderPlatinum, (int)rfloor($productionCalculator->getPlatinumProductionRaw($target)));
-            $plunderGems = min($plunderGems, (int)rfloor($productionCalculator->getGemProductionRaw($target)));
-            $plunderMana = min($plunderMana, (int)rfloor($productionCalculator->getManaProductionRaw($target)));
+            $plunderPlatinum = min($plunderPlatinum, (int)rfloor(static::PLUNDER_HOURS_PLATINUM * $productionCalculator->getPlatinumProductionRaw($target)));
+            $plunderGems = min($plunderGems, (int)rfloor(static::PLUNDER_HOURS_GEMS * $productionCalculator->getGemProductionRaw($target)));
+            $plunderMana = min($plunderMana, (int)rfloor(static::PLUNDER_HOURS_MANA * $productionCalculator->getManaProductionRaw($target)));
+
+            // Captured boats are taken from the target's boats at home, ignoring dock protection
+            $plunderBoats = (int)min(
+                rfloor($plunderBoats),
+                rfloor(static::PLUNDER_HOURS_BOATS * $productionCalculator->getBoatProductionRaw($target)),
+                rfloor($target->resource_boats)
+            );
+            if ($plunderBoats > 0) {
+                $target->resource_boats -= $plunderBoats;
+                $this->invasionResult['attacker']['boatsCaptured'] = $plunderBoats;
+                $this->invasionResult['defender']['boatsLost'] = ($this->invasionResult['defender']['boatsLost'] ?? 0) + $plunderBoats;
+            }
 
             if (!isset($this->invasionResult['attacker']['plunder'])) {
                 $this->invasionResult['attacker']['plunder'] = [
@@ -1174,6 +1210,7 @@ class InvadeActionService
                     'resource_platinum' => $plunderPlatinum,
                     'resource_gems' => $plunderGems,
                     'resource_mana' => $plunderMana,
+                    'resource_boats' => $plunderBoats,
                     'resource_lumber' => $salvageLumber,
                     'resource_ore' => $salvageOre,
                 ],

@@ -742,3 +742,15 @@ emperors_ire:
   duration: 20
   perks:
     platinum_production: -25
+blustery_gale:
+  name: Blustery Gale
+  category: self
+  school: evocation
+  cost_mana: 5
+  cost_strength: 5
+  duration: 12
+  races:
+    - pirate
+  perks:
+    faster_return: 3
+    casualties_offense: 10

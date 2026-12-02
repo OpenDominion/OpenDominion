@@ -80,6 +80,26 @@ class BuildingHelper
         return $return;
     }
 
+    /**
+     * Returns the building types a race is not allowed to construct.
+     *
+     * @param Race $race
+     * @return string[]
+     */
+    public function getDisabledBuildingTypes(Race $race): array
+    {
+        if ($race->getPerkValue('housing_disabled')) {
+            return ['home', 'barracks'];
+        }
+
+        return [];
+    }
+
+    public function isBuildingDisabled(string $buildingType, Race $race): bool
+    {
+        return in_array($buildingType, $this->getDisabledBuildingTypes($race), true);
+    }
+
     public function getBuildingHelpString(string $buildingType): ?string
     {
         $helpStrings = [

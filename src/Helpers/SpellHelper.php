@@ -182,6 +182,7 @@ class SpellHelper
             // Military related
             'defense' => '%+g%% defensive power',
             'offense' => '%+g%% offensive power',
+            'faster_return' => 'Units and resources return %g hours faster from battle',
             'offense_from_barren_land' => '+1%% offensive power for every 1%% barren land (max %+g%%)',
             'apply_corruption' => 'Applies Corruption to yourself after attacking',
             'apply_satiated_thirst' => 'Applies Satiated Thirst to yourself after attacking',
@@ -205,9 +206,9 @@ class SpellHelper
             'flying_unit4' => 'Archdemons gain flying (no boats needed)',
 
             // Casualties related
-            'casualties' => '%d%% casualties',
-            'casualties_offense' => '%d%% offensive casualties',
-            'casualties_defense' => '%d%% defensive casualties',
+            'casualties' => '%+d%% casualties',
+            'casualties_offense' => '%+d%% offensive casualties',
+            'casualties_defense' => '%+d%% defensive casualties',
 
             // Info ops
             'clear_sight' => 'Reveal status screen',

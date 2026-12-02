@@ -12,13 +12,13 @@ Every game action has a dedicated service class. All follow the same pattern:
 | Service | Action | Key Validations |
 |---------|--------|-----------------|
 | `ExploreActionService` | Land exploration | Affordability, land type limits, max explore during protection |
-| `ConstructActionService` | Build buildings | Barren land availability, affordability, land type allocation |
+| `ConstructActionService` | Build buildings | Barren land availability, affordability, land type allocation, race-disabled buildings (`BuildingHelper::getDisabledBuildingTypes()`: `housing_disabled` blocks homes/barracks; also enforced for starting buildings) |
 | `DestroyActionService` | Destroy buildings | Owns buildings to destroy |
 | `RezoneActionService` | Convert land types | Barren land of source type available |
 | `ImproveActionService` | Castle improvements | Resource availability (platinum, lumber, ore, gems) |
 | `BankActionService` | Resource exchange | Exchange rates, resource availability |
 | `TechActionService` | Research tech | Tech points available, prerequisites met |
-| `TrainActionService` | Train military | Affordability, barracks capacity, draft rate |
+| `TrainActionService` | Train military | Affordability (incl. unit `cost_boats`, spent from `resource_boats`, not reduced by cost modifiers), barracks capacity, draft rate |
 | `ChangeDraftRateActionService` | Set draft rate | Range 0-90% |
 | `ReleaseActionService` | Release draftees | Has draftees to release |
 | `InvadeActionService` | **Military invasion** | 50% rule, 40% rule, 5:4 ratio, morale >= 80, boats, defense |
@@ -40,6 +40,7 @@ Key invasion rules enforced:
 - **Morale**: Must be >= 80%
 - **Boats**: Water-based units need boats (30 units per boat)
 - Constants: `BOATS_SUNK_BASE` = 5%, attacker casualties 8.5% base, defender 3.6-4.8%
+- **Plunder** (`handleAfterInvasionUnitPerks`, successful hits, surviving units only): caps are hours of target raw production (`PLUNDER_HOURS_*`: platinum 1, mana 1, gems 6, boats 6). Platinum/gems/mana are not taken from the target; `plunder_boats` takes boats from the target's home stockpile (also capped by boats at home, ignores dock protection, added to defender `boatsLost`), so targets without docks lose none. All return with the slowest unit
 
 ## Domain Services (`src/Services/Dominion/`)
 

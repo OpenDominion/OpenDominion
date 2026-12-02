@@ -1179,8 +1179,15 @@ class MilitaryCalculator
         // Docks
         $boatsProtected = $dominion->building_dock * (static::BOATS_PROTECTED_PER_DOCK + (0.05 * $dominion->round->daysInRound()));
 
-        // Habor
-        $boatsProtected *= (1 + $this->improvementCalculator->getImprovementMultiplierBonus($dominion, 'harbor', true));
+        $multiplier = 1;
+
+        // Harbor
+        $multiplier += $this->improvementCalculator->getImprovementMultiplierBonus($dominion, 'harbor', true);
+
+        // Racial Bonus
+        $multiplier += $dominion->race->getPerkMultiplier('boat_protection');
+
+        $boatsProtected *= max(0, $multiplier);
 
         return rceil($boatsProtected);
     }
