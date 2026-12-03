@@ -11,6 +11,7 @@ use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
 use OpenDominion\Calculators\Dominion\PrestigeCalculator;
 use OpenDominion\Calculators\Dominion\RangeCalculator;
+use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\GameEvent;
@@ -34,6 +35,26 @@ class InvadeActionService
      * @var float Base percentage of boats sunk
      */
     protected const BOATS_SUNK_BASE_PERCENTAGE = 5;
+
+    /**
+     * @var int Hours of the target's raw platinum production that can be plundered
+     */
+    protected const PLUNDER_HOURS_PLATINUM = 1;
+
+    /**
+     * @var int Hours of the target's raw gem production that can be plundered
+     */
+    protected const PLUNDER_HOURS_GEMS = 6;
+
+    /**
+     * @var int Hours of the target's raw mana production that can be plundered
+     */
+    protected const PLUNDER_HOURS_MANA = 1;
+
+    /**
+     * @var int Hours of the target's raw boat production that can be captured
+     */
+    protected const PLUNDER_HOURS_BOATS = 6;
 
     /**
      * @var float Base percentage of defensive casualties
@@ -124,6 +145,9 @@ class InvadeActionService
     /** @var int The amount of units lost during the invasion */
     protected $unitsLost = 0;
 
+    /** @var ShipCalculator */
+    protected $shipCalculator;
+
     /**
      * InvadeActionService constructor.
      *
@@ -164,6 +188,7 @@ class InvadeActionService
         $this->protectionService = $protectionService;
         $this->queueService = $queueService;
         $this->rangeCalculator = $rangeCalculator;
+        $this->shipCalculator = app(ShipCalculator::class);
     }
 
     /**
@@ -172,10 +197,12 @@ class InvadeActionService
      * @param Dominion $dominion
      * @param Dominion $target
      * @param array $units
+     * @param int $ships Ships outfitted for war with this attack
+     * @param bool $skirmish Bot-only invasion that succeeds without breaking the target (see isBotInvasion())
      * @return array
      * @throws GameException
      */
-    public function invade(Dominion $dominion, Dominion $target, array $units, bool|null $cancel_leave_range): array
+    public function invade(Dominion $dominion, Dominion $target, array $units, bool|null $cancel_leave_range, int $ships = 0, bool $skirmish = false): array
     {
         $this->invasionResult = static::INITIAL_INVASION_RESULT;
         $this->invasionEvent = null;
@@ -185,9 +212,67 @@ class InvadeActionService
         $this->guardLockedDominion($target);
         $this->guardActionsDuringTick($dominion, 5);
 
-        DB::transaction(function () use ($dominion, $target, $units, $cancel_leave_range) {
+        try {
+            $this->runInvasion($dominion, $target, $units, $cancel_leave_range, $ships, $skirmish);
+        } finally {
+            $dominion->shipsSent = 0;
+        }
+
+        $this->notificationService->sendNotifications($target, 'irregular_dominion');
+
+        // Save Heroes AFTER notifications to prevent race condition
+        if (isset($this->invasionResult['attacker']['xpGain'])) {
+            $dominion->hero->experience += $this->invasionResult['attacker']['xpGain'];
+            $dominion->hero->save();
+        }
+        if (isset($this->invasionResult['defender']['xpLoss'])) {
+            $target->hero->experience -= $this->invasionResult['defender']['xpLoss'];
+            $target->hero->save();
+        }
+
+        if ($this->invasionResult['result']['success']) {
+            $message = sprintf(
+                'Your army fights valiantly, and defeats the forces of %s (#%s), conquering %s new acres of land! During the invasion, your troops also discovered %s acres of land.',
+                $target->name,
+                $target->realm->number,
+                number_format(array_sum($this->invasionResult['attacker']['landConquered'])),
+                number_format(array_sum($this->invasionResult['attacker']['landGenerated']))
+            );
+            $alertType = 'success';
+        } else {
+            $message = sprintf(
+                'Your army fails to defeat the forces of %s (#%s).',
+                $target->name,
+                $target->realm->number
+            );
+            $alertType = 'danger';
+        }
+
+        return [
+            'message' => $message,
+            'alert-type' => $alertType,
+            'redirect' => route('dominion.event', [$this->invasionEvent->id])
+        ];
+    }
+
+    /**
+     * Validates and resolves the invasion inside one transaction.
+     *
+     * @param array<int, int> $units
+     * @throws GameException
+     */
+    protected function runInvasion(Dominion $dominion, Dominion $target, array $units, bool|null $cancel_leave_range, int $ships, bool $skirmish): void
+    {
+        DB::transaction(function () use ($dominion, $target, $units, $cancel_leave_range, $ships, $skirmish) {
             if ($dominion->round->hasOffensiveActionsDisabled()) {
                 throw new GameException('Invasions have been disabled for the remainder of the round');
+            }
+
+            if ($skirmish && !$this->isBotInvasion($dominion, $target)) {
+                throw new GameException('Only non-player dominions in the graveyard can skirmish');
+            }
+            if ($skirmish) {
+                $this->invasionResult['result']['skirmish'] = true;
             }
 
             if ($this->protectionService->isUnderProtection($dominion)) {
@@ -212,6 +297,11 @@ class InvadeActionService
 
             // Sanitize input
             $units = array_map('intval', array_filter($units));
+
+            if ($ships < 0 || $ships > $this->shipCalculator->getShipsAvailable($dominion)) {
+                throw new GameException('You do not have enough ships readied to send this many');
+            }
+            $dominion->shipsSent = $ships;
 
             $this->invasionResult['attacker']['landSize'] = $this->landCalculator->getTotalLand($dominion);
             $this->invasionResult['defender']['landSize'] = $this->landCalculator->getTotalLand($target);
@@ -248,7 +338,7 @@ class InvadeActionService
                 throw new GameException('You need to leave at least the minimum defense at home');
             }
 
-            if (!$this->invasionService->passes50PercentRule($dominion, $target, $units)) {
+            if (!$skirmish && !$this->invasionService->passes50PercentRule($dominion, $target, $units)) {
                 throw new GameException('Your forces are severely outmatched and refuse to fight');
             }
 
@@ -280,6 +370,7 @@ class InvadeActionService
 
             $survivingUnits = $this->handleOffensiveCasualties($dominion, $target, $units);
             $this->handleAfterInvasionUnitPerks($dominion, $target, $survivingUnits);
+            $this->handleShips($dominion);
 
             $convertedUnits = $this->handleConversions($dominion, $target, $units, $survivingUnits);
             $this->handleReturningUnits($dominion, $survivingUnits, $convertedUnits);
@@ -380,44 +471,7 @@ class InvadeActionService
             $dominion->save(['event' => HistoryService::EVENT_ACTION_INVADE]);
             $target->save(['event' => HistoryService::EVENT_ACTION_INVADED]);
         });
-
-        $this->notificationService->sendNotifications($target, 'irregular_dominion');
-
-        // Save Heroes AFTER notifications to prevent race condition
-        if (isset($this->invasionResult['attacker']['xpGain'])) {
-            $dominion->hero->experience += $this->invasionResult['attacker']['xpGain'];
-            $dominion->hero->save();
-        }
-        if (isset($this->invasionResult['defender']['xpLoss'])) {
-            $target->hero->experience -= $this->invasionResult['defender']['xpLoss'];
-            $target->hero->save();
-        }
-
-        if ($this->invasionResult['result']['success']) {
-            $message = sprintf(
-                'Your army fights valiantly, and defeats the forces of %s (#%s), conquering %s new acres of land! During the invasion, your troops also discovered %s acres of land.',
-                $target->name,
-                $target->realm->number,
-                number_format(array_sum($this->invasionResult['attacker']['landConquered'])),
-                number_format(array_sum($this->invasionResult['attacker']['landGenerated']))
-            );
-            $alertType = 'success';
-        } else {
-            $message = sprintf(
-                'Your army fails to defeat the forces of %s (#%s).',
-                $target->name,
-                $target->realm->number
-            );
-            $alertType = 'danger';
-        }
-
-        return [
-            'message' => $message,
-            'alert-type' => $alertType,
-            'redirect' => route('dominion.event', [$this->invasionEvent->id])
-        ];
     }
-
     /**
      * Handles prestige changes for both dominions.
      *
@@ -528,7 +582,7 @@ class InvadeActionService
         $offensiveUnitsLost = [];
         $totalUnitsSent = array_sum($units);
         $averageOPPerUnitSent = ($attackingForceOP / $totalUnitsSent);
-        $unitsNeededToBreakTarget = round($targetDP / $averageOPPerUnitSent);
+        $unitsNeededToBreakTarget = $this->getUnitsNeededToBreakTarget($targetDP, $averageOPPerUnitSent, $totalUnitsSent);
 
         foreach ($units as $slot => $amount) {
             $fixedCasualtiesPerk = $dominion->race->getUnitPerkValueForUnitSlot($slot, 'fixed_casualties');
@@ -740,6 +794,12 @@ class InvadeActionService
         $bonusLandRatio = $this->militaryCalculator::LAND_GEN_RATIO;
 
         $acresLost = $this->militaryCalculator->getLandLost($dominion, $target);
+        if ($this->isBotInvasion($dominion, $target)) {
+            // Bots lose less land to other bots, while the attacker still gains the normal total as generated land
+            $totalLandGained = $acresLost * (1 + $bonusLandRatio);
+            $acresLost = max(1, (int) round($acresLost * MilitaryCalculator::BOT_INVASION_LAND_LOSS_RATIO));
+            $bonusLandRatio = ($totalLandGained / $acresLost) - 1;
+        }
         $landLossRatio = ($acresLost / $this->invasionResult['defender']['landSize']);
         $landAndBuildingsLostPerLandType = $this->landCalculator->getLandLostByLandType($target, $landLossRatio);
 
@@ -784,49 +844,14 @@ class InvadeActionService
                 $landGenerated = 0;
             }
             $landGained = ($landConquered + $landGenerated);
-            $landRezonedConquered = 0;
-            $landRezonedGenerated = 0;
 
-            // Racial Spell: Erosion (Lizardfolk, Merfolk), Verdant Bloom (Sylvan)
-            if ($dominion->getSpellPerkValue('auto_rezone_forest') || $dominion->getSpellPerkValue('auto_rezone_water')) {
-                // todo: needs a more generic solution later
-                if ($dominion->getSpellPerkValue('auto_rezone_forest')) {
-                    $eventName = 'landVerdantBloom';
-                    $landRezoneType = 'forest';
-                    $landRezonePercentage = $dominion->getSpellPerkValue('auto_rezone_forest');
-                } else {
-                    $eventName = 'landErosion';
-                    $landRezoneType = 'water';
-                    $landRezonePercentage = $dominion->getSpellPerkValue('auto_rezone_water');
-                }
-
-                $landRezonedConquered = (int)rceil($landConquered * ($landRezonePercentage / 100));
-                $landRezonedGenerated = (int)round($landRezonedConquered * $bonusLandRatio);
-
-                if (!isset($landGainedPerLandType["land_{$landRezoneType}"])) {
-                    $landGainedPerLandType["land_{$landRezoneType}"] = 0;
-                }
-                $landGainedPerLandType["land_{$landRezoneType}"] += ($landRezonedConquered + $landRezonedGenerated);
-
-                if (!isset($this->invasionResult['attacker']['landGenerated'][$landRezoneType])) {
-                    $this->invasionResult['attacker']['landGenerated'][$landRezoneType] = 0;
-                }
-                $this->invasionResult['attacker']['landGenerated'][$landRezoneType] += $landRezonedGenerated;
-
-                if (!isset($this->invasionResult['attacker'][$eventName])) {
-                    $this->invasionResult['attacker'][$eventName] = 0;
-                }
-                $this->invasionResult['attacker'][$eventName] += ($landRezonedConquered + $landRezonedGenerated);
+            if (!isset($landGainedPerLandType[$landType])) {
+                $landGainedPerLandType[$landType] = 0;
             }
-
-            if (!isset($landGainedPerLandType["land_{$landType}"])) {
-                $landGainedPerLandType["land_{$landType}"] = 0;
-            }
-            $landGainedPerLandType["land_{$landType}"] += $landGained;
-            $landGainedPerLandType["land_{$landType}"] -= ($landRezonedConquered + $landRezonedGenerated);
+            $landGainedPerLandType[$landType] += $landGained;
 
             $this->invasionResult['attacker']['landConquered'][$landType] += $landConquered;
-            $this->invasionResult['attacker']['landGenerated'][$landType] += ($landGenerated - $landRezonedGenerated);
+            $this->invasionResult['attacker']['landGenerated'][$landType] += $landGenerated;
             $this->invasionResult['attacker']['landGained'] += $landConquered;
             $this->invasionResult['attacker']['landGained'] += $landGenerated;
         }
@@ -843,7 +868,10 @@ class InvadeActionService
             }
         }
 
-        $queueData = $landGainedPerLandType;
+        $queueData = [];
+        foreach ($this->rezoneLandGained($dominion, $landGainedPerLandType) as $landType => $landGained) {
+            $queueData["land_{$landType}"] = $landGained;
+        }
 
         // Only gain discounted acres at or above prestige range
         if ($range >= 75) {
@@ -858,6 +886,91 @@ class InvadeActionService
             $queueData,
             $this->invasionService->getResourceReturnHours($dominion)
         );
+    }
+
+    /**
+     * Applies the attacker's land re-zoning spells to the acres gained, keyed by land type.
+     *
+     * Drought re-zones water into the home land type and takes precedence on water: while it
+     * applies, the racial spell (Verdant Bloom, or else Erosion) re-zones every other land type.
+     * Land already of a spell's land type is never counted as re-zoned.
+     *
+     * @param array<string, int> $landGainedPerLandType
+     * @return array<string, int>
+     */
+    protected function rezoneLandGained(Dominion $dominion, array $landGainedPerLandType): array
+    {
+        $homeLandType = $dominion->race->home_land_type;
+        $droughtPercentage = $dominion->getSpellPerkValue('auto_rezone_water_to_home');
+        $droughtApplies = $droughtPercentage && $homeLandType !== 'water';
+
+        if ($droughtApplies) {
+            $landGainedPerLandType = $this->rezoneLand($landGainedPerLandType, ['water'], $homeLandType, $droughtPercentage, 'landDrought');
+        }
+
+        if ($dominion->getSpellPerkValue('auto_rezone_forest')) {
+            $racialRezone = ['landVerdantBloom', 'forest', $dominion->getSpellPerkValue('auto_rezone_forest')];
+        } elseif ($dominion->getSpellPerkValue('auto_rezone_water')) {
+            $racialRezone = ['landErosion', 'water', $dominion->getSpellPerkValue('auto_rezone_water')];
+        }
+
+        if (isset($racialRezone)) {
+            [$eventName, $rezoneLandType, $percentage] = $racialRezone;
+            $sourceLandTypes = array_keys($landGainedPerLandType);
+            if ($droughtApplies) {
+                $sourceLandTypes = array_diff($sourceLandTypes, ['water']);
+            }
+            $landGainedPerLandType = $this->rezoneLand($landGainedPerLandType, $sourceLandTypes, $rezoneLandType, $percentage, $eventName);
+        }
+
+        return $landGainedPerLandType;
+    }
+
+    /**
+     * Re-zones a percentage of the acres gained in the source land types into one land type.
+     *
+     * The total re-zoned is the percentage of all source acres, rounded once, so it is within
+     * half an acre of exact. It is split between the source land types by largest remainder,
+     * so each type is within one acre of its exact share and the parts add up to the total.
+     *
+     * @param array<string, int> $landGainedPerLandType
+     * @param array<int, string> $sourceLandTypes
+     * @return array<string, int>
+     */
+    protected function rezoneLand(array $landGainedPerLandType, array $sourceLandTypes, string $targetLandType, float $percentage, string $eventName): array
+    {
+        $exactShares = [];
+        foreach (array_diff($sourceLandTypes, [$targetLandType]) as $landType) {
+            if (isset($landGainedPerLandType[$landType])) {
+                $exactShares[$landType] = $landGainedPerLandType[$landType] * ($percentage / 100);
+            }
+        }
+
+        $acresToRezone = (int)round(round(array_sum($exactShares), 10));
+        if ($acresToRezone === 0) {
+            return $landGainedPerLandType;
+        }
+
+        $rezonedPerLandType = array_map('rfloor', $exactShares);
+        $remainders = [];
+        foreach ($exactShares as $landType => $exactShare) {
+            $remainders[$landType] = $exactShare - $rezonedPerLandType[$landType];
+        }
+        arsort($remainders);
+
+        $acresLeftOver = $acresToRezone - array_sum($rezonedPerLandType);
+        foreach (array_slice(array_keys($remainders), 0, $acresLeftOver) as $landType) {
+            $rezonedPerLandType[$landType]++;
+        }
+
+        foreach ($rezonedPerLandType as $landType => $acres) {
+            $landGainedPerLandType[$landType] -= $acres;
+        }
+        $landGainedPerLandType[$targetLandType] = ($landGainedPerLandType[$targetLandType] ?? 0) + $acresToRezone;
+
+        $this->invasionResult['attacker'][$eventName] = $acresToRezone;
+
+        return $landGainedPerLandType;
     }
 
     protected function handleOverpopulation(Dominion $target): void
@@ -1025,7 +1138,7 @@ class InvadeActionService
 
                 $totalUnitsSent = array_sum($units);
                 $averageOPPerUnitSent = ($attackingForceOP / $totalUnitsSent);
-                $unitsNeededToBreakTarget = round($targetDP / $averageOPPerUnitSent);
+                $unitsNeededToBreakTarget = $this->getUnitsNeededToBreakTarget($targetDP, $averageOPPerUnitSent, $totalUnitsSent);
                 $slotTotalAmountPercentage = ($units[$unitSlotFrom] / $totalUnitsSent);
                 $unitCount = round($unitsNeededToBreakTarget * $slotTotalAmountPercentage);
 
@@ -1127,6 +1240,7 @@ class InvadeActionService
         $plunderPlatinum = 0;
         $plunderGems = 0;
         $plunderMana = 0;
+        $plunderBoats = 0;
         $salvageLumber = 0;
         $salvageOre = 0;
 
@@ -1148,6 +1262,9 @@ class InvadeActionService
             if ($unit->getPerkValue('plunder_mana') != 0) {
                 $plunderMana += $units[$slot] * (int)$unit->getPerkValue('plunder_mana');
             }
+            if ($unit->getPerkValue('plunder_boats') != 0) {
+                $plunderBoats += $units[$slot] * (float)$unit->getPerkValue('plunder_boats');
+            }
             if ($unit->getPerkValue('salvage_lumber') != 0) {
                 $salvageLumber += $units[$slot] * (int)$unit->getPerkValue('salvage_lumber');
             }
@@ -1157,12 +1274,24 @@ class InvadeActionService
         }
 
         // We have a unit with plunder or salvage!
-        if ($plunderPlatinum > 0 || $plunderGems > 0 || $plunderMana > 0 || $salvageLumber > 0 || $salvageOre > 0) {
+        if ($plunderPlatinum > 0 || $plunderGems > 0 || $plunderMana > 0 || $plunderBoats > 0 || $salvageLumber > 0 || $salvageOre > 0) {
             $productionCalculator = app(\OpenDominion\Calculators\Dominion\ProductionCalculator::class);
 
-            $plunderPlatinum = min($plunderPlatinum, (int)rfloor($productionCalculator->getPlatinumProductionRaw($target)));
-            $plunderGems = min($plunderGems, (int)rfloor($productionCalculator->getGemProductionRaw($target)));
-            $plunderMana = min($plunderMana, (int)rfloor($productionCalculator->getManaProductionRaw($target)));
+            $plunderPlatinum = min($plunderPlatinum, (int)rfloor(static::PLUNDER_HOURS_PLATINUM * $productionCalculator->getPlatinumProductionRaw($target)));
+            $plunderGems = min($plunderGems, (int)rfloor(static::PLUNDER_HOURS_GEMS * $productionCalculator->getGemProductionRaw($target)));
+            $plunderMana = min($plunderMana, (int)rfloor(static::PLUNDER_HOURS_MANA * $productionCalculator->getManaProductionRaw($target)));
+
+            // Captured boats are taken from the target's boats at home, ignoring dock protection
+            $plunderBoats = (int)min(
+                rfloor($plunderBoats),
+                rfloor(static::PLUNDER_HOURS_BOATS * $productionCalculator->getBoatProductionRaw($target)),
+                rfloor($target->resource_boats)
+            );
+            if ($plunderBoats > 0) {
+                $target->resource_boats -= $plunderBoats;
+                $this->invasionResult['attacker']['boatsCaptured'] = $plunderBoats;
+                $this->invasionResult['defender']['boatsLost'] = ($this->invasionResult['defender']['boatsLost'] ?? 0) + $plunderBoats;
+            }
 
             if (!isset($this->invasionResult['attacker']['plunder'])) {
                 $this->invasionResult['attacker']['plunder'] = [
@@ -1187,6 +1316,7 @@ class InvadeActionService
                     'resource_platinum' => $plunderPlatinum,
                     'resource_gems' => $plunderGems,
                     'resource_mana' => $plunderMana,
+                    'resource_boats' => $plunderBoats,
                     'resource_lumber' => $salvageLumber,
                     'resource_ore' => $salvageOre,
                 ],
@@ -1260,6 +1390,37 @@ class InvadeActionService
      * @param Dominion $target
      * @param array $units
      */
+    /**
+     * Ships outfitted for war are used up: they leave now and are retired when they return,
+     * bringing their cargo back with them from a successful invasion.
+     */
+    protected function handleShips(Dominion $dominion): void
+    {
+        $ships = $dominion->shipsSent;
+        if ($ships <= 0) {
+            return;
+        }
+
+        $returnHours = $this->shipCalculator->getReturnHours($dominion);
+        $returning = ['resource_ships' => $ships];
+
+        $this->invasionResult['attacker']['shipsSent'] = $ships;
+        $this->invasionResult['attacker']['shipsOffense'] = round(
+            $this->shipCalculator->getOffensivePowerMultiplier($dominion, $ships) * 100,
+            2
+        );
+
+        if ($this->invasionResult['result']['success']) {
+            $cargo = $this->shipCalculator->getCargo($ships);
+            $returning += $cargo;
+            $this->invasionResult['attacker']['shipsCargo'] = $cargo;
+        }
+
+        $dominion->resource_ships -= $ships;
+
+        $this->queueService->queueResources('invasion', $dominion, $returning, $returnHours);
+    }
+
     protected function handleBoats(Dominion $dominion, Dominion $target, array $units): void
     {
         $unitsTotal = 0;
@@ -1355,7 +1516,37 @@ class InvadeActionService
         $targetDP = $this->militaryCalculator->getDefensivePowerWithTemples($dominion, $target);
         $this->invasionResult['attacker']['op'] = $attackingForceOP;
         $this->invasionResult['defender']['dp'] = $targetDP;
-        $this->invasionResult['result']['success'] = ($attackingForceOP > $targetDP);
+        $this->invasionResult['result']['success'] = $this->isSkirmish() || ($attackingForceOP > $targetDP);
+    }
+
+    /**
+     * Whether both dominions are non-player dominions in the graveyard, where bots invade each other.
+     */
+    public function isBotInvasion(Dominion $dominion, Dominion $target): bool
+    {
+        return $dominion->user_id === null
+            && $target->user_id === null
+            && $dominion->realm->number == 0
+            && $target->realm->number == 0;
+    }
+
+    protected function isSkirmish(): bool
+    {
+        return $this->invasionResult['result']['skirmish'] ?? false;
+    }
+
+    /**
+     * Returns the units it takes to break the target, capped at the units sent for skirmishes,
+     * which win without breaking the target.
+     */
+    protected function getUnitsNeededToBreakTarget(float $targetDP, float $averageOPPerUnitSent, int $totalUnitsSent): float
+    {
+        $unitsNeeded = round($targetDP / $averageOPPerUnitSent);
+        if ($this->isSkirmish()) {
+            return min($unitsNeeded, $totalUnitsSent);
+        }
+
+        return $unitsNeeded;
     }
 
     /**

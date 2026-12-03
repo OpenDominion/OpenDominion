@@ -57,6 +57,10 @@ class UnitHelper
                     $labelParts[] = "{$value} wizard";
                     break;
 
+                case 'boats':
+                    $labelParts[] = $value . ' ' . Str::plural('boat', $value);
+                    break;
+
                 default:
                     $labelParts[] = "{$value} {$costType}";
                     break;
@@ -88,6 +92,10 @@ class UnitHelper
 
         if ($unit->cost_gems > 0) {
             $unitCosts['gems'] = $unit->cost_gems;
+        }
+
+        if ($unit->cost_boats > 0) {
+            $unitCosts['boats'] = $unit->cost_boats;
         }
 
         return $this->getUnitCostStringFromArray($unitCosts);
@@ -128,8 +136,8 @@ class UnitHelper
             'defense_from_building' => 'Defense increased by 1 for every %2$g%% %1$ss (max +%3$g).',
             'offense_from_building' => 'Offense increased by 1 for every %2$g%% %1$ss (max +%3$g).',
 
-            'defense_from_land' => 'Defense increased by 1 for every %2$g%% %1$ss (max +%3$g).',
-            'offense_from_land' => 'Offense increased by 1 for every %2$g%% %1$ss (max +%3$g).',
+            'defense_from_land' => 'Defense increased by 1 for every %2$g%% %1$s (max +%3$g).',
+            'offense_from_land' => 'Offense increased by 1 for every %2$g%% %1$s (max +%3$g).',
 
             'defense_from_pairing' => 'Defense increased by %3$g when paired with %2$g %1$s at home.',
             'offense_from_pairing' => 'Offense increased by %3$g when paired with %2$g %1$s on attack.',
@@ -178,11 +186,12 @@ class UnitHelper
             'rebirth' => 'Reborn %g hours after death.',
 
             // Resource related
-            'lumber_from_land' => 'Each unit produces 1 lumber per hour for every %2$g%% %1$ss (max +%3$g).',
+            'lumber_from_land' => 'Each unit produces 1 lumber per hour for every %2$g%% %1$s (max +%3$g).',
             'ore_production' => 'Each unit produces %g units of ore per hour.',
             'plunder_platinum' => 'Each unit plunders %g platinum on attack (max 1 hour of target\'s raw production).',
-            'plunder_gems' => 'Each unit plunders %g gems on attack (max 1 hour of target\'s raw production).',
+            'plunder_gems' => 'Each unit plunders %g gems on attack (max 6 hours of target\'s raw production).',
             'plunder_mana' => 'Each unit plunders %g mana on attack (max 1 hour of target\'s raw production).',
+            'plunder_boats' => 'Each unit captures %g boats from the target on attack (max 6 hours of target\'s raw production).',
             'salvage_lumber' => 'Each unit salvages %g lumber from the battlefield on attack.',
             'salvage_ore' => 'Each unit salvages %g ore from the battlefield on attack.',
             'sink_boats_defense' => 'Sinks boats when defending.',

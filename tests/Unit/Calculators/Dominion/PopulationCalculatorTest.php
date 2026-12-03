@@ -115,13 +115,14 @@ class PopulationCalculatorTest extends AbstractBrowserKitTestCase
     {
         // Mock dominion race methods
         $mockRace = m::mock();
-        $mockRace->shouldReceive('getPerkValue')->with('extra_barren_max_population')->andReturn(2);
+        $mockRace->shouldReceive('getPerkValue')->with('barren_population')->andReturn(2);
         $mockRace->shouldReceive('getPerkValue')->with('home_housing')->andReturn(0);
+        $mockRace->shouldReceive('getPerkValue')->with('barren_water_population')->andReturn(0);
         $this->dominion->shouldReceive('getAttribute')->with('race')->andReturn($mockRace);
 
         // Mock dominion tech/wonder methods
-        $this->dominion->shouldReceive('getTechPerkValue')->with('extra_barren_max_population')->andReturn(1);
-        $this->dominion->shouldReceive('getWonderPerkValue')->with('extra_barren_max_population')->andReturn(0);
+        $this->dominion->shouldReceive('getTechPerkValue')->with('barren_population')->andReturn(1);
+        $this->dominion->shouldReceive('getWonderPerkValue')->with('barren_population')->andReturn(0);
 
         // Mock building attributes
         $this->dominion->shouldReceive('getAttribute')->with('building_home')->andReturn(150);
@@ -132,7 +133,7 @@ class PopulationCalculatorTest extends AbstractBrowserKitTestCase
         $this->dominion->shouldReceive('getAttribute')->with('building_masonry')->andReturn(0);
         // Mock other building types as 0 for simplicity
         foreach (['ore_mine', 'gryphon_nest', 'tower', 'wizard_guild', 'temple', 'diamond_mine',
-                  'school', 'lumberyard', 'forest_haven', 'factory', 'guard_tower', 'shrine', 'dock'] as $building) {
+                  'school', 'lumberyard', 'forest_haven', 'factory', 'guard_tower', 'shrine', 'dock', 'shipyard'] as $building) {
             $this->dominion->shouldReceive('getAttribute')->with("building_{$building}")->andReturn(0);
         }
 
@@ -323,7 +324,7 @@ class PopulationCalculatorTest extends AbstractBrowserKitTestCase
         $buildings = [
             'alchemy', 'farm', 'smithy', 'masonry', 'ore_mine', 'gryphon_nest', 'tower',
             'wizard_guild', 'temple', 'diamond_mine', 'school', 'lumberyard', 'forest_haven',
-            'factory', 'guard_tower', 'shrine', 'dock'
+            'factory', 'guard_tower', 'shrine', 'dock', 'shipyard'
         ];
 
         $totalRegularBuildings = 0;

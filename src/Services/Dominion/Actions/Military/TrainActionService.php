@@ -68,6 +68,7 @@ class TrainActionService
             'mana' => 0,
             'lumber' => 0,
             'gems' => 0,
+            'boats' => 0,
             'draftees' => 0,
             'spies' => 0,
             'wizards' => 0,
@@ -115,6 +116,10 @@ class TrainActionService
             throw new GameException('Training aborted due to lack of economical resources');
         }
 
+        if ($totalCosts['boats'] > $dominion->resource_boats) {
+            throw new GameException('Training aborted due to lack of boats');
+        }
+
         if ($totalCosts['draftees'] > $dominion->military_draftees) {
             throw new GameException('Training aborted due to lack of draftees');
         }
@@ -142,6 +147,7 @@ class TrainActionService
             $dominion->resource_mana -= $totalCosts['mana'];
             $dominion->resource_lumber -= $totalCosts['lumber'];
             $dominion->resource_gems -= $totalCosts['gems'];
+            $dominion->resource_boats -= $totalCosts['boats'];
             $dominion->military_draftees -= $totalCosts['draftees'];
             $dominion->military_spies -= $totalCosts['spies'];
             $dominion->military_wizards -= $totalCosts['wizards'];

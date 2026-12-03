@@ -9,6 +9,7 @@ use OpenDominion\Factories\DominionFactory;
 use OpenDominion\Helpers\AIHelper;
 use OpenDominion\Models\Race;
 use OpenDominion\Models\Round;
+use OpenDominion\Services\Dominion\AIService;
 use OpenDominion\Services\Dominion\QueueService;
 use OpenDominion\Services\Dominion\TickService;
 use RuntimeException;
@@ -33,6 +34,7 @@ class AISpawnCommand extends Command implements CommandInterface
     public function handle(): void
     {
         $aiHelper = app(AIHelper::class);
+        $aiService = app(AIService::class);
         $dominionFactory = app(DominionFactory::class);
         $queueService = app(QueueService::class);
         $tickService = app(TickService::class);
@@ -64,15 +66,11 @@ class AISpawnCommand extends Command implements CommandInterface
             throw new RuntimeException('Prestige must be at least 0');
         }
 
-        $race = Race::query()
-            ->where('playable', true)
-            ->where(function ($query) use ($raceName) {
-                $query->where('name', $raceName)->orWhere('key', $raceName);
-            })
-            ->first();
+        // Bots may use races players can't pick; names win over keys, since retired races keep the plain keys
+        $race = Race::where('name', $raceName)->first() ?? Race::where('key', $raceName)->first();
 
         if ($race === null) {
-            throw new RuntimeException(sprintf('No playable race found for "%s"', $raceName));
+            throw new RuntimeException(sprintf('No race found for "%s"', $raceName));
         }
 
         if ($type === AIHelper::STRATEGY_ATTACKER && !$aiHelper->isAttackerRace($race)) {
@@ -133,9 +131,13 @@ class AISpawnCommand extends Command implements CommandInterface
 
             $dominion->refresh();
             $dominion->ai_enabled = true;
-            $dominion->ai_config = $type === AIHelper::STRATEGY_ATTACKER
-                ? $aiHelper->generateAttackerConfig($race)
-                : $aiHelper->generateConfig($race);
+            if ($type === AIHelper::STRATEGY_ATTACKER) {
+                $config = $aiHelper->generateAttackerConfig($race);
+                $config['next_attack_at'] = $aiService->addAttackInterval(now(), null)->timestamp;
+                $dominion->ai_config = $config;
+            } else {
+                $dominion->ai_config = $aiHelper->generateConfig($race);
+            }
             $dominion->save();
 
             $spawned++;

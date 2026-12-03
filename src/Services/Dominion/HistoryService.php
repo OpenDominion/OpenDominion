@@ -12,6 +12,7 @@ class HistoryService
     public const EVENT_TICK = 'tick';
     public const EVENT_ACTION_DAILY_BONUS = 'daily bonus';
     public const EVENT_ACTION_EXPLORE = 'explore';
+    public const EVENT_ACTION_SHIP_EXPEDITION = 'ship expedition';
     public const EVENT_ACTION_CONSTRUCT = 'construct';
     public const EVENT_ACTION_DESTROY = 'destroy';
     public const EVENT_ACTION_REZONE = 'rezone';

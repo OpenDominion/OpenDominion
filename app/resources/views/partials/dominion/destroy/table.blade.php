@@ -27,6 +27,9 @@
 
         <tbody>
             @foreach ($buildingTypes as $buildingType)
+                @if ($selectedDominion->{'building_' . $buildingType} === 0 && $buildingHelper->isBuildingDisabled($buildingType, $selectedDominion))
+                    @continue
+                @endif
                 <tr>
                     <td>
                         <span data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $buildingHelper->getBuildingHelpString($buildingType) }}">

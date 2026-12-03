@@ -50,6 +50,7 @@ use OpenDominion\Services\Dominion\SelectorService;
  * @property int $resource_gems
  * @property int $resource_tech
  * @property float $resource_boats
+ * @property float $resource_ships
  * @property int $improvement_science
  * @property int $improvement_keep
  * @property int $improvement_spires
@@ -92,6 +93,7 @@ use OpenDominion\Services\Dominion\SelectorService;
  * @property int $building_shrine
  * @property int $building_barracks
  * @property int $building_dock
+ * @property int $building_shipyard
  * @property int $highest_land_achieved
  * @property int $calculated_networth
  * @property \Illuminate\Support\Carbon|null $council_last_read
@@ -165,6 +167,7 @@ class Dominion extends AbstractModel
         'resource_gems' => 'integer',
         'resource_tech' => 'integer',
         'resource_boats' => 'float',
+        'resource_ships' => 'float',
         'improvement_science' => 'integer',
         'improvement_keep' => 'integer',
         'improvement_spires' => 'integer',
@@ -206,6 +209,7 @@ class Dominion extends AbstractModel
         'building_shrine' => 'integer',
         'building_barracks' => 'integer',
         'building_dock' => 'integer',
+        'building_shipyard' => 'integer',
         'highest_land_achieved' => 'integer',
         'calculated_networth' => 'integer',
         'council_last_read' => 'datetime',
@@ -239,6 +243,12 @@ class Dominion extends AbstractModel
     // Transient properties
 
     public $calc = null;
+
+    /**
+     * Ships outfitted for war with the attack being made or previewed. Not a column:
+     * set by InvadeActionService and InvadeCalculationService, read by MilitaryCalculator.
+     */
+    public int $shipsSent = 0;
 
     // Relations
 

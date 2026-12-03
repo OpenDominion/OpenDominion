@@ -107,6 +107,7 @@ class TrainingCalculator
                     $mana = $units[$unitSlot]->cost_mana;
                     $lumber = $units[$unitSlot]->cost_lumber;
                     $gems = $units[$unitSlot]->cost_gems;
+                    $boats = $units[$unitSlot]->cost_boats;
                     list($type, $proficiency) = explode('_', $units[$unitSlot]->type);
 
                     if ($platinum > 0) {
@@ -131,6 +132,11 @@ class TrainingCalculator
 
                     if ($gems > 0) {
                         $cost['gems'] = (int)rceil($gems * $this->getSpecialistEliteCostMultiplier($dominion, $proficiency));
+                    }
+
+                    // Boat costs are not reduced by military cost modifiers
+                    if ($boats > 0) {
+                        $cost['boats'] = $boats;
                     }
 
                     $cost['draftees'] = 1;
@@ -160,6 +166,7 @@ class TrainingCalculator
             'mana' => 'resource_mana',
             'lumber' => 'resource_lumber',
             'gems' => 'resource_gems',
+            'boats' => 'resource_boats',
             'draftees' => 'military_draftees',
             'spies' => 'military_spies',
             'wizards' => 'military_wizards',

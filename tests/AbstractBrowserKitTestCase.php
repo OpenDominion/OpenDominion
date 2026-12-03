@@ -2,6 +2,7 @@
 
 namespace OpenDominion\Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Laravel\BrowserKitTesting\TestCase;
 use Mockery;
 use Notification;
@@ -12,6 +13,13 @@ abstract class AbstractBrowserKitTestCase extends TestCase
 {
     use CreatesApplication;
     use CreatesData;
+
+    /**
+     * Roll back everything each test writes, matching AbstractTestCase, so
+     * subclasses can't leave rounds, users and dominions behind by forgetting
+     * to add the trait themselves.
+     */
+    use DatabaseTransactions;
 
     /**
      * The base URL of the application.

@@ -128,6 +128,7 @@ $router->group(['middleware' => 'auth'], static function (Router $router) {
             // Exploration
             $router->get('explore')->uses('Dominion\ExplorationController@getExplore')->name('explore');
             $router->post('explore')->uses('Dominion\ExplorationController@postExplore');
+            $router->post('explore/expedition')->uses('Dominion\ExplorationController@postExpedition')->name('explore.expedition');
 
             // Construction
             $router->get('construct')->uses('Dominion\ConstructionController@getConstruction')->name('construct');

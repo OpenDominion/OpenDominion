@@ -15,6 +15,7 @@ use OpenDominion\Calculators\Dominion\OpsCalculator;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
 use OpenDominion\Calculators\Dominion\ProductionCalculator;
 use OpenDominion\Calculators\Dominion\RelicCalculator;
+use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Calculators\Dominion\SpellCalculator;
 use OpenDominion\Calculators\NetworthCalculator;
 use OpenDominion\Helpers\RankingsHelper;
@@ -78,6 +79,9 @@ class TickService
     /** @var QueueService */
     protected $queueService;
 
+    /** @var ShipCalculator */
+    protected $shipCalculator;
+
     /** @var RankingsHelper */
     protected $rankingsHelper;
 
@@ -111,6 +115,7 @@ class TickService
         $this->notificationService = app(NotificationService::class);
         $this->opsCalculator = app(OpsCalculator::class);
         $this->populationCalculator = app(PopulationCalculator::class);
+        $this->shipCalculator = app(ShipCalculator::class);
         $this->productionCalculator = app(ProductionCalculator::class);
         $this->queueService = app(QueueService::class);
         $this->rankingsHelper = app(RankingsHelper::class);
@@ -251,6 +256,7 @@ class TickService
                     'dominions.resource_gems' => DB::raw('dominions.resource_gems + dominion_tick.resource_gems'),
                     'dominions.resource_tech' => DB::raw('dominions.resource_tech + dominion_tick.resource_tech'),
                     'dominions.resource_boats' => DB::raw('dominions.resource_boats + dominion_tick.resource_boats'),
+                    'dominions.resource_ships' => DB::raw('dominions.resource_ships + dominion_tick.resource_ships'),
                     'dominions.improvement_science' => DB::raw('dominions.improvement_science + dominion_tick.improvement_science'),
                     'dominions.improvement_keep' => DB::raw('dominions.improvement_keep + dominion_tick.improvement_keep'),
                     'dominions.improvement_forges' => DB::raw('dominions.improvement_forges + dominion_tick.improvement_forges'),
@@ -291,6 +297,7 @@ class TickService
                     'dominions.building_shrine' => DB::raw('dominions.building_shrine + dominion_tick.building_shrine'),
                     'dominions.building_barracks' => DB::raw('dominions.building_barracks + dominion_tick.building_barracks'),
                     'dominions.building_dock' => DB::raw('dominions.building_dock + dominion_tick.building_dock'),
+                    'dominions.building_shipyard' => DB::raw('dominions.building_shipyard + dominion_tick.building_shipyard'),
                     'dominions.stat_total_platinum_production' => DB::raw('dominions.stat_total_platinum_production + dominion_tick.resource_platinum'),
                     'dominions.stat_total_food_production' => DB::raw('dominions.stat_total_food_production + dominion_tick.resource_food_production'),
                     'dominions.stat_total_lumber_production' => DB::raw('dominions.stat_total_lumber_production + dominion_tick.resource_lumber_production'),
@@ -299,6 +306,7 @@ class TickService
                     'dominions.stat_total_gem_production' => DB::raw('dominions.stat_total_gem_production + dominion_tick.resource_gems'),
                     'dominions.stat_total_tech_production' => DB::raw('dominions.stat_total_tech_production + dominion_tick.resource_tech'),
                     'dominions.stat_total_boat_production' => DB::raw('dominions.stat_total_boat_production + dominion_tick.resource_boat_production'),
+                    'dominions.stat_total_ship_production' => DB::raw('dominions.stat_total_ship_production + dominion_tick.resource_ship_production'),
                     'dominions.stat_total_food_decay' => DB::raw('dominions.stat_total_food_decay + dominion_tick.resource_food_decay'),
                     'dominions.stat_total_lumber_decay' => DB::raw('dominions.stat_total_lumber_decay + dominion_tick.resource_lumber_decay'),
                     'dominions.stat_total_mana_decay' => DB::raw('dominions.stat_total_mana_decay + dominion_tick.resource_mana_decay'),
@@ -569,6 +577,7 @@ class TickService
                             'resource_gems' => 'stat_total_gem_production',
                             'resource_tech' => 'stat_total_tech_production',
                             'resource_boat_production' => 'stat_total_boat_production',
+                            'resource_ship_production' => 'stat_total_ship_production',
                             'resource_food_decay' => 'stat_total_food_decay',
                             'resource_lumber_decay' => 'stat_total_lumber_decay',
                             'resource_mana_decay' => 'stat_total_mana_decay'
@@ -1047,6 +1056,9 @@ class TickService
             ->where('hours', '=', 1)
             ->get();
 
+        // Ships returning from an expedition or war are retired, not delivered
+        $incomingQueue = $incomingQueue->reject(fn ($row) => $row->resource === 'resource_ships');
+
         foreach ($incomingQueue as $row) {
             $tick->{$row->resource} += $row->amount;
             // Temporarily add next hour's resources for accurate calculations
@@ -1081,6 +1093,9 @@ class TickService
         $tick->resource_tech += $this->productionCalculator->getTechProduction($dominion);
         $tick->resource_boats += $this->productionCalculator->getBoatProduction($dominion);
         $tick->resource_boat_production += $this->productionCalculator->getBoatProduction($dominion);
+        $shipsReadied = $this->shipCalculator->getShipsReadiedPerHour($dominion);
+        $tick->resource_ships += $shipsReadied;
+        $tick->resource_ship_production += $shipsReadied;
         $tick->resource_food_production += $this->productionCalculator->getFoodProduction($dominion);
         $tick->resource_food_decay += $this->productionCalculator->getFoodDecay($dominion);
         // Special case for Alchemist Flame

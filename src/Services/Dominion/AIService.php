@@ -21,6 +21,7 @@ use OpenDominion\Calculators\Dominion\RangeCalculator;
 use OpenDominion\Calculators\Dominion\SpellCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Helpers\AIHelper;
+use OpenDominion\Helpers\BuildingHelper;
 use OpenDominion\Helpers\LandHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\GameEvent;
@@ -43,7 +44,7 @@ use RuntimeException;
 class AIService
 {
     /**
-     * Bot defense goals include troops still in training, so the pre-invasion check compares
+     * Bot defense goals include troops still in training, so the pre-invasion break check compares
      * against the goal from this many hours ago to approximate defense actually at home.
      */
     protected const INVASION_CHECK_HOURS_BEHIND = 12;
@@ -81,20 +82,48 @@ class AIService
     public const ARMY_OUT_SPELLS_DEFENSIVE_OFFENSE_LIMIT = 1000;
 
     /**
-     * Hours without invading after which an attacker also looks for targets down to STALLED_MIN_RANGE.
+     * Bounds, in hours, of the longest an attacker goes without a hit before it skirmishes (wins without breaking).
      */
-    public const STALLED_INVASION_HOURS = 48;
+    public const ATTACK_INTERVAL_MIN_HOURS = 24;
+
+    public const ATTACK_INTERVAL_MAX_HOURS = 72;
 
     /**
-     * Minimum range for attackers that haven't invaded within STALLED_INVASION_HOURS.
+     * How strongly the next attack interval swings back from the last gap between hits:
+     * 0 ignores the last gap, 1 makes each pair of intervals average the midpoint.
      */
-    public const STALLED_MIN_RANGE = 60;
+    public const ATTACK_INTERVAL_REVERSION = 0.75;
+
+    /**
+     * Range band, in percent, attackers pick targets from.
+     */
+    public const TARGET_RANGE_MIN = 75;
+
+    public const TARGET_RANGE_MAX = 80;
+
+    /**
+     * Highest range, in percent, attackers look up to when no bot is available within the target range band.
+     */
+    public const TARGET_RANGE_FALLBACK_MAX = 100;
+
+    /**
+     * Hours during which a target that was invaded is only picked when no fresher target is in range.
+     */
+    protected const TARGET_RECENTLY_INVADED_HOURS = 24;
+
+    /**
+     * Peasants employed by each non-home building, used when releasing barren land for job buildings.
+     */
+    protected const JOBS_PER_BUILDING = 20;
 
     /** @var Carbon */
     protected $now;
 
     /** @var AIHelper */
     protected $aiHelper;
+
+    /** @var BuildingHelper */
+    protected $buildingHelper;
 
     /** @var BuildingCalculator */
     protected $buildingCalculator;
@@ -192,6 +221,7 @@ class AIService
 
         // Helpers
         $this->aiHelper = app(AIHelper::class);
+        $this->buildingHelper = app(BuildingHelper::class);
 
         // Services
         $this->invasionService = app(InvasionService::class);
@@ -564,36 +594,51 @@ class AIService
         $maxAfford = $this->constructionCalculator->getMaxAfford($dominion);
         $barrenLand = $this->landCalculator->getBarrenLandByLandType($dominion);
         foreach ($config['build'] as $command) {
-            if ($maxAfford > 0) {
-                $buildingCount = (
-                    $dominion->{'building_' . $command['building']}
-                    + $this->queueService->getConstructionQueueTotalByResource($dominion, 'building_' . $command['building'])
-                );
-                $buildingPercentage = $buildingCount / $totalLand;
-
-                if ($barrenLand[$command['land_type']] > 0) {
-                    if ($command['amount'] == -1) {
-                        // Unlimited
-                        if ($command['building'] == 'home' && $this->populationCalculator->getEmploymentPercentage($dominion) < 100) {
-                            // Check employment
-                            continue;
-                        }
-                        $buildingsToConstruct['building_' . $command['building']] = min($maxAfford, $barrenLand[$command['land_type']]);
-                    } elseif ($command['amount'] < 1 && $buildingPercentage < $command['amount']) {
-                        // Percentage based
-                        $buildingsToConstruct['building_' . $command['building']] = min($maxAfford, $barrenLand[$command['land_type']], rceil(($command['amount'] - $buildingPercentage) * $totalLand));
-                    } else {
-                        // Limited
-                        if ($buildingCount < $command['amount']) {
-                            $buildingsToConstruct['building_' . $command['building']] = min($maxAfford, $barrenLand[$command['land_type']], $command['amount'] - $buildingCount);
-                        } else {
-                            continue;
-                        }
-                    }
-                    $maxAfford -= $buildingsToConstruct['building_' . $command['building']];
-                    $barrenLand[$command['land_type']] -= $buildingsToConstruct['building_' . $command['building']];
-                }
+            if ($maxAfford <= 0 || $barrenLand[$command['land_type']] <= 0 || $this->isBuildCommandDisabled($dominion, $command)) {
+                continue;
             }
+
+            if ($command['building'] === AIHelper::BARREN) {
+                // Keep barren land out of reach of later instructions
+                $barrenLand[$command['land_type']] -= min(
+                    $barrenLand[$command['land_type']],
+                    $this->getBarrenLandToKeep($dominion, $command, $totalLand, $buildingsToConstruct)
+                );
+                continue;
+            }
+
+            $key = 'building_' . $command['building'];
+            $buildingCount = (
+                $dominion->{$key}
+                + $this->queueService->getConstructionQueueTotalByResource($dominion, $key)
+                + ($buildingsToConstruct[$key] ?? 0)
+            );
+            $buildingPercentage = $buildingCount / $totalLand;
+
+            if ($command['amount'] == -1) {
+                // Unlimited
+                if ($command['building'] == 'home' && $this->populationCalculator->getEmploymentPercentage($dominion) < 100) {
+                    // Check employment
+                    continue;
+                }
+                $amount = min($maxAfford, $barrenLand[$command['land_type']]);
+            } elseif ($command['amount'] < 1) {
+                // Percentage based
+                if ($buildingPercentage >= $command['amount']) {
+                    continue;
+                }
+                $amount = min($maxAfford, $barrenLand[$command['land_type']], rceil(($command['amount'] - $buildingPercentage) * $totalLand));
+            } else {
+                // Limited
+                if ($buildingCount >= $command['amount']) {
+                    continue;
+                }
+                $amount = min($maxAfford, $barrenLand[$command['land_type']], $command['amount'] - $buildingCount);
+            }
+
+            $buildingsToConstruct[$key] = ($buildingsToConstruct[$key] ?? 0) + $amount;
+            $maxAfford -= $amount;
+            $barrenLand[$command['land_type']] -= $amount;
         }
 
         if (!empty($buildingsToConstruct)) {
@@ -601,16 +646,85 @@ class AIService
         }
     }
 
+    /**
+     * Whether a build instruction is for a building the dominion can't construct, by race or in its round.
+     */
+    protected function isBuildCommandDisabled(Dominion $dominion, array $command): bool
+    {
+        return $command['building'] !== AIHelper::BARREN
+            && $this->buildingHelper->isBuildingDisabled($command['building'], $dominion);
+    }
+
+    /**
+     * Returns the number of buildings on a land type, including those under construction and planned this run.
+     *
+     * @param array<string, int> $plannedBuildings
+     */
+    protected function getBuildingsOnLandType(Dominion $dominion, string $landType, array $plannedBuildings = []): int
+    {
+        $total = 0;
+        foreach ($this->landHelper->getLandTypesByBuildingType($dominion->race) as $building => $buildingLandType) {
+            if ($buildingLandType !== $landType) {
+                continue;
+            }
+
+            $total += $dominion->{"building_{$building}"}
+                + $this->queueService->getConstructionQueueTotalByResource($dominion, "building_{$building}")
+                + ($plannedBuildings["building_{$building}"] ?? 0);
+        }
+
+        return $total;
+    }
+
+    /**
+     * Returns how much barren land a barren instruction keeps: its land type's share of total land, less buildings on it.
+     *
+     * While peasants are unemployed, enough of it is released for job buildings to employ them.
+     *
+     * @param array<string, int> $plannedBuildings
+     */
+    public function getBarrenLandToKeep(Dominion $dominion, array $command, int $totalLand, array $plannedBuildings = []): int
+    {
+        $keep = rceil($command['amount'] * $totalLand) - $this->getBuildingsOnLandType($dominion, $command['land_type'], $plannedBuildings);
+
+        $jobBuildingsComing = $this->queueService->getConstructionQueueTotal($dominion) + array_sum($plannedBuildings);
+        foreach (['building_home', 'building_barracks'] as $housing) {
+            $jobBuildingsComing -= $this->queueService->getConstructionQueueTotalByResource($dominion, $housing)
+                + ($plannedBuildings[$housing] ?? 0);
+        }
+        $jobsComing = static::JOBS_PER_BUILDING * $jobBuildingsComing;
+        $unemployed = $dominion->peasants - $this->populationCalculator->getEmploymentJobs($dominion) - $jobsComing;
+        if ($unemployed > 0) {
+            $keep -= rceil($unemployed / static::JOBS_PER_BUILDING);
+        }
+
+        return max(0, $keep);
+    }
+
     public function exploreLand(Dominion $dominion, array $config, int $totalLand) {
         // TODO: calcuate actual percentages needed for farms, towers, etc
         $landToExplore = [];
         $maxAfford = min($this->explorationCalculator->getMaxAfford($dominion), 24);
         foreach ($config['build'] as $command) {
-            if ($maxAfford > 0) {
+            if ($maxAfford <= 0 || $this->isBuildCommandDisabled($dominion, $command)) {
+                continue;
+            }
+
+            $key = 'land_' . $command['land_type'];
+            $incomingLand = $this->queueService->getExplorationQueueTotalByResource($dominion, $key);
+
+            if ($command['building'] === AIHelper::BARREN) {
+                // Explore the land type itself up to its share of total land, counting land planned this run
+                $landPercentage = ($dominion->{$key} + $incomingLand + ($landToExplore[$key] ?? 0)) / $totalLand;
+                if ($landPercentage >= $command['amount']) {
+                    continue;
+                }
+                $amount = min($maxAfford, rceil(($command['amount'] - $landPercentage) * $totalLand));
+            } else {
                 $buildingCount = (
                     $dominion->{'building_' . $command['building']}
                     + $this->queueService->getConstructionQueueTotalByResource($dominion, 'building_' . $command['building'])
-                    + $this->queueService->getExplorationQueueTotalByResource($dominion, 'land_' . $command['land_type'])
+                    + $incomingLand
                 );
                 $buildingPercentage = $buildingCount / $totalLand;
 
@@ -620,20 +734,24 @@ class AIService
                         // Check employment
                         continue;
                     }
-                    $landToExplore['land_' . $command['land_type']] = $maxAfford;
-                } elseif ($command['amount'] < 1 && $buildingPercentage < $command['amount']) {
+                    $amount = $maxAfford;
+                } elseif ($command['amount'] < 1) {
                     // Percentage based
-                    $landToExplore['land_' . $command['land_type']] = min($maxAfford, rceil(($command['amount'] - $buildingPercentage) * $totalLand));
-                } else {
-                    // Limited
-                    if ($buildingCount < $command['amount']) {
-                        $landToExplore['land_' . $command['land_type']] = min($maxAfford, $command['amount'] - $buildingCount);
-                    } else {
+                    if ($buildingPercentage >= $command['amount']) {
                         continue;
                     }
+                    $amount = min($maxAfford, rceil(($command['amount'] - $buildingPercentage) * $totalLand));
+                } else {
+                    // Limited
+                    if ($buildingCount >= $command['amount']) {
+                        continue;
+                    }
+                    $amount = min($maxAfford, $command['amount'] - $buildingCount);
                 }
-                $maxAfford -= $landToExplore['land_' . $command['land_type']];
             }
+
+            $landToExplore[$key] = ($landToExplore[$key] ?? 0) + $amount;
+            $maxAfford -= $amount;
         }
 
         if (!empty($landToExplore)) {
@@ -814,6 +932,7 @@ class AIService
      * Spends platinum on offensive units by their mix shares, training them in mix order.
      *
      * Earlier units train first, so draftee shortages fall on later units; the last unit takes whatever is left.
+     * Units that cost boats only use boats that offensive units needing boats won't need to sail.
      *
      * @param string|array<string, float> $offense
      */
@@ -822,20 +941,53 @@ class AIService
         $mix = $this->aiHelper->getOffenseMix($offense);
         $platinum = $dominion->resource_platinum;
         $lastUnit = array_key_last($mix);
+        $spareBoats = null;
 
         foreach ($mix as $unit => $share) {
             $amount = $this->trainingCalculator->getMaxTrainable($dominion)[$unit];
+            $costs = $this->trainingCalculator->getTrainingCostsPerUnit($dominion)[$unit];
             if ($unit !== $lastUnit) {
-                $platinumCost = $this->trainingCalculator->getTrainingCostsPerUnit($dominion)[$unit]['platinum'] ?? 0;
+                $platinumCost = $costs['platinum'] ?? 0;
                 if ($platinumCost > 0) {
                     $amount = min($amount, (int) floor($platinum * $share / $platinumCost));
                 }
+            }
+
+            $boatCost = $costs['boats'] ?? 0;
+            if ($boatCost > 0) {
+                $spareBoats ??= $this->getSpareBoats($dominion);
+                $amount = min($amount, (int) floor($spareBoats / $boatCost));
+                $spareBoats -= max(0, $amount) * $boatCost;
             }
 
             if ($amount > 0) {
                 $this->trainActionService->train($dominion, ['military_' . $unit => $amount]);
             }
         }
+    }
+
+    /**
+     * Returns boats at home that the attacker's offensive units needing boats won't need to sail.
+     *
+     * Those units are counted at home, returning and in training; boats returning from invasions cover them first.
+     */
+    public function getSpareBoats(Dominion $dominion): int
+    {
+        $unitsNeedingBoats = 0;
+        foreach ($this->aiHelper->getAttackerOffensiveSlots($dominion->race) as $slot) {
+            $unit = $dominion->race->units->firstWhere('slot', $slot);
+            if ($unit === null || !$this->militaryCalculator->getUnitNeedBoats($dominion, $unit)) {
+                continue;
+            }
+
+            $unitsNeedingBoats += $this->militaryCalculator->getTotalUnitsForSlot($dominion, $slot)
+                + $this->queueService->getTrainingQueueTotalByResource($dominion, "military_unit{$slot}");
+        }
+
+        $boatsNeeded = rceil($unitsNeedingBoats / $this->militaryCalculator->getBoatCapacity($dominion));
+        $boatsReturning = $this->queueService->getInvasionQueueTotalByResource($dominion, 'resource_boats');
+
+        return max(0, rfloor($dominion->resource_boats) - max(0, $boatsNeeded - $boatsReturning));
     }
 
     /**
@@ -867,7 +1019,10 @@ class AIService
     }
 
     /**
-     * Invades the largest bot in range that can be broken, sending the entire available offense.
+     * Invades a random bot in the target range band that the attacker can break. Once the attacker's
+     * scheduled attack is due without a hit, it skirmishes instead: a bot-only invasion that wins without
+     * breaking the target. Every hit schedules the next attack.
+     *
      * Bots that invaded within the grace period are skipped, leaving them open to players.
      *
      * @return bool Whether an invasion was made
@@ -897,44 +1052,107 @@ class AIService
             return false;
         }
 
-        // Don't look at real targets until we could break a typical bot at minimum range
-        // Skipped on day 1, when freshly spawned bots are far below the defense formula
-        $minRange = $this->getMinRange($dominion, $config);
-        if ($dominion->round->daysInRound() > 1) {
-            $expectedDefense = $this->aiHelper->getDefenseForNonPlayer(
-                $dominion->round,
-                (int) floor($totalLand * $minRange / 100),
-                now()->subHours(static::INVASION_CHECK_HOURS_BEHIND)
-            );
-            $maxOffense = $this->militaryCalculator->getOffensivePower($dominion, null, $minRange / 100, $availableUnits);
-            if ($maxOffense <= $expectedDefense) {
-                return false;
-            }
+        $config = $this->ensureAttackSchedule($dominion, $config);
+        $isDue = now()->timestamp >= $config['next_attack_at'];
+        $canBreak = $this->canBreakTypicalTarget($dominion, $totalLand, $availableUnits);
+        if (!$isDue && !$canBreak) {
+            return false;
         }
 
-        $targets = $this->rangeCalculator->getDominionsInRange($dominion, false, true)
-            ->filter(function (Dominion $target) use ($dominion, $minRange) {
-                return $target->user_id === null
-                    && $target->realm_id === $dominion->realm_id
-                    && $this->rangeCalculator->getDominionRange($dominion, $target) >= $minRange;
-            });
-
-        $recentAttackerIds = $this->getRecentAttackerIds($targets->pluck('id')->all());
-        $targets = $targets->reject(function (Dominion $target) use ($recentAttackerIds) {
-            return in_array($target->id, $recentAttackerIds);
-        });
-
+        $targets = $this->getTargetCandidates($dominion);
         if ($targets->isEmpty()) {
             return false;
         }
 
         $this->castAttackSpells($dominion, $config);
 
+        $invaded = ($canBreak && $this->invadeFirstTarget($dominion, $targets, false))
+            || ($isDue && $this->invadeFirstTarget($dominion, $targets, true));
+        if (!$invaded) {
+            return false;
+        }
+
+        $this->castArmyOutSpells($dominion, $config);
+        $this->recordAttack($dominion, $config);
+
+        return true;
+    }
+
+    /**
+     * Whether the attacker's offense could break a typical bot at the bottom of the target range,
+     * a cheap check before loading real targets. Skipped on day 1, when freshly spawned bots are far
+     * below the defense formula.
+     *
+     * @param array<int, int> $availableUnits
+     */
+    protected function canBreakTypicalTarget(Dominion $dominion, int $totalLand, array $availableUnits): bool
+    {
+        if ($dominion->round->daysInRound() <= 1) {
+            return true;
+        }
+
+        $expectedDefense = $this->aiHelper->getDefenseForNonPlayer(
+            $dominion->round,
+            (int) floor($totalLand * static::TARGET_RANGE_MIN / 100),
+            now()->subHours(static::INVASION_CHECK_HOURS_BEHIND)
+        );
+        $maxOffense = $this->militaryCalculator->getOffensivePower($dominion, null, static::TARGET_RANGE_MIN / 100, $availableUnits);
+
+        return $maxOffense > $expectedDefense;
+    }
+
+    /**
+     * Returns graveyard bots in the order they are tried. Bots that invaded within the grace period are left out.
+     *
+     * Within the target range band, targets not invaded within TARGET_RECENTLY_INVADED_HOURS come first,
+     * each group shuffled. When no bot is available in the band, bots above it up to TARGET_RANGE_FALLBACK_MAX
+     * are used instead, smallest first.
+     *
+     * @return Collection<int, Dominion>
+     */
+    public function getTargetCandidates(Dominion $dominion): Collection
+    {
+        $ranges = [];
+        $targets = $this->rangeCalculator->getDominionsInRange($dominion, false, true)
+            ->filter(function (Dominion $target) use ($dominion, &$ranges) {
+                $ranges[$target->id] = $this->rangeCalculator->getDominionRange($dominion, $target);
+
+                return $target->user_id === null
+                    && $target->realm_id === $dominion->realm_id
+                    && $ranges[$target->id] >= static::TARGET_RANGE_MIN
+                    && $ranges[$target->id] <= static::TARGET_RANGE_FALLBACK_MAX;
+            });
+
+        $recentAttackerIds = $this->getRecentAttackerIds($targets->pluck('id')->all());
+        [$inBand, $aboveBand] = $targets
+            ->reject(fn (Dominion $target) => in_array($target->id, $recentAttackerIds))
+            ->partition(fn (Dominion $target) => $ranges[$target->id] <= static::TARGET_RANGE_MAX);
+
+        if ($inBand->isEmpty()) {
+            return $aboveBand->sortBy(fn (Dominion $target) => $ranges[$target->id])->values();
+        }
+
+        [$recentlyInvaded, $fresh] = $inBand->partition(
+            fn (Dominion $target) => $this->militaryCalculator->getRecentlyInvadedCount($target, static::TARGET_RECENTLY_INVADED_HOURS) > 0
+        );
+
+        return $fresh->shuffle()->concat($recentlyInvaded->shuffle())->values();
+    }
+
+    /**
+     * Invades the first target the attacker can send against, breaking it unless skirmishing.
+     *
+     * @param Collection<int, Dominion> $targets
+     */
+    protected function invadeFirstTarget(Dominion $dominion, Collection $targets, bool $skirmish): bool
+    {
+        $availableUnits = $this->getAvailableOffensiveUnits($dominion);
+
         foreach ($targets as $target) {
             $landRatio = $this->rangeCalculator->getDominionRange($dominion, $target) / 100;
             $targetDefense = $this->militaryCalculator->getDefensivePowerWithTemples($dominion, $target);
 
-            $units = $this->getUnitsToSend($dominion, $target, $landRatio, $availableUnits, $targetDefense);
+            $units = $this->getUnitsToSend($dominion, $target, $landRatio, $availableUnits, $targetDefense, !$skirmish);
             if ($units === null) {
                 continue;
             }
@@ -948,9 +1166,7 @@ class AIService
             }
 
             try {
-                // Only cancel on leaving 75% range when aiming for a 75%+ target; stalled attackers go lower on purpose
-                app(InvadeActionService::class)->invade($dominion, $target, $units, $landRatio >= 0.75);
-                $this->castArmyOutSpells($dominion, $config);
+                app(InvadeActionService::class)->invade($dominion, $target, $units, true, 0, $skirmish);
                 return true;
             } catch (GameException $e) {
                 $dominion->refresh();
@@ -962,29 +1178,92 @@ class AIService
     }
 
     /**
-     * Returns the minimum target range, lowered to STALLED_MIN_RANGE once an attacker hasn't invaded
-     * (or spawned) within STALLED_INVASION_HOURS.
+     * Gives an attacker without a scheduled attack one, anchored to its last invasion (or spawn).
+     * Attackers whose anchored schedule has already passed are spread over the next
+     * ATTACK_INTERVAL_MIN_HOURS so they don't all skirmish at once.
      */
-    public function getMinRange(Dominion $dominion, array $config): int
+    public function ensureAttackSchedule(Dominion $dominion, array $config): array
     {
-        $minRange = $config['min_range'] ?? 75;
-        if ($minRange <= static::STALLED_MIN_RANGE) {
-            return $minRange;
+        if (isset($config['next_attack_at'])) {
+            return $config;
         }
 
-        $stalledSince = now()->subHours(static::STALLED_INVASION_HOURS);
-        if ($dominion->created_at > $stalledSince) {
-            return $minRange;
+        if (!isset($config['last_attack_at'])) {
+            $lastInvasion = GameEvent::query()
+                ->where('type', 'invasion')
+                ->where('source_type', Dominion::class)
+                ->where('source_id', $dominion->id)
+                ->latest()
+                ->first();
+            if ($lastInvasion !== null) {
+                $config['last_attack_at'] = $lastInvasion->created_at->timestamp;
+            }
         }
 
-        $hasInvadedRecently = GameEvent::query()
-            ->where('type', 'invasion')
-            ->where('source_type', Dominion::class)
-            ->where('source_id', $dominion->id)
-            ->where('created_at', '>', $stalledSince)
-            ->exists();
+        $anchor = isset($config['last_attack_at'])
+            ? Carbon::createFromTimestamp($config['last_attack_at'])
+            : $dominion->created_at;
+        $nextAttackAt = $this->addAttackInterval($anchor, null);
+        if ($nextAttackAt <= now()) {
+            $nextAttackAt = now()->addMinutes(mt_rand(0, static::ATTACK_INTERVAL_MIN_HOURS * 60));
+        }
 
-        return $hasInvadedRecently ? $minRange : static::STALLED_MIN_RANGE;
+        $config['next_attack_at'] = $nextAttackAt->timestamp;
+        $dominion->ai_config = $config;
+        $dominion->save();
+
+        return $config;
+    }
+
+    /**
+     * Records a hit and schedules the next attack, swinging the interval back from the gap since the last hit.
+     */
+    public function recordAttack(Dominion $dominion, array $config): void
+    {
+        $now = now();
+        $previousHours = isset($config['last_attack_at'])
+            ? ($now->timestamp - $config['last_attack_at']) / 3600
+            : null;
+
+        $config['last_attack_at'] = $now->timestamp;
+        $config['next_attack_at'] = $this->addAttackInterval($now, $previousHours)->timestamp;
+
+        $dominion->ai_config = $config;
+        $dominion->save();
+    }
+
+    /**
+     * Returns the given time plus a rolled attack interval.
+     */
+    public function addAttackInterval(Carbon $from, ?float $previousHours): Carbon
+    {
+        return $from->copy()->addMinutes((int) round($this->rollAttackInterval($previousHours) * 60));
+    }
+
+    /**
+     * Rolls hours until an attacker's next scheduled attack, from a triangular distribution between
+     * ATTACK_INTERVAL_MIN_HOURS and ATTACK_INTERVAL_MAX_HOURS. Its peak starts at the midpoint and swings
+     * away from the previous gap by ATTACK_INTERVAL_REVERSION, so a quick hit makes a long wait likely next.
+     */
+    public function rollAttackInterval(?float $previousHours = null): float
+    {
+        $min = static::ATTACK_INTERVAL_MIN_HOURS;
+        $max = static::ATTACK_INTERVAL_MAX_HOURS;
+        $midpoint = ($min + $max) / 2;
+
+        $mode = $midpoint;
+        if ($previousHours !== null) {
+            $previousHours = clamp($previousHours, $min, $max);
+            $mode = clamp($midpoint - static::ATTACK_INTERVAL_REVERSION * ($previousHours - $midpoint), $min, $max);
+        }
+
+        $roll = mt_rand() / mt_getrandmax();
+        $modeShare = ($mode - $min) / ($max - $min);
+        if ($roll < $modeShare) {
+            return $min + sqrt($roll * ($max - $min) * ($mode - $min));
+        }
+
+        return $max - sqrt((1 - $roll) * ($max - $min) * ($max - $mode));
     }
 
     /**
@@ -1048,7 +1327,8 @@ class AIService
     }
 
     /**
-     * Returns the entire available offense, or null if it can't break the target.
+     * Returns the entire available offense, or null if nothing can be sent or, when it must break,
+     * it can't break the target.
      *
      * Sending everything keeps only the home guard at home, so defense matches the bot defense formula.
      * When the full force would break the 5:4 rule, units that contribute the most defense per point
@@ -1057,7 +1337,7 @@ class AIService
      * @param array<int, int> $availableUnits
      * @return array<int, int>|null
      */
-    public function getUnitsToSend(Dominion $dominion, Dominion $target, float $landRatio, array $availableUnits, float $targetDefense): ?array
+    public function getUnitsToSend(Dominion $dominion, Dominion $target, float $landRatio, array $availableUnits, float $targetDefense, bool $mustBreak = true): ?array
     {
         $units = array_filter($availableUnits);
         if (empty($units)) {
@@ -1094,7 +1374,11 @@ class AIService
         }
 
         $units = array_filter($units);
-        if (empty($units) || $this->militaryCalculator->getOffensivePower($dominion, $target, $landRatio, $units) <= $targetDefense) {
+        if (empty($units)) {
+            return null;
+        }
+
+        if ($mustBreak && $this->militaryCalculator->getOffensivePower($dominion, $target, $landRatio, $units) <= $targetDefense) {
             return null;
         }
 
@@ -1111,7 +1395,22 @@ class AIService
         $unlimitedLandTypes = [];
         $overflowLandType = null;
 
+        $barrenTargets = [];
+
         foreach ($config['build'] as $command) {
+            if ($this->isBuildCommandDisabled($dominion, $command)) {
+                continue;
+            }
+
+            if ($command['building'] === AIHelper::BARREN) {
+                // Barren land up to the land type's share, counting land the type's buildings still need
+                $barrenTargets[$command['land_type']] = max(
+                    $barrenTargets[$command['land_type']] ?? 0,
+                    rceil($command['amount'] * $totalLand) - $this->getBuildingsOnLandType($dominion, $command['land_type'])
+                );
+                continue;
+            }
+
             if ($command['amount'] == -1) {
                 // Unlimited buildings absorb any leftover land, homes only while fully employed
                 $unlimitedLandTypes[] = $command['land_type'];
@@ -1127,6 +1426,10 @@ class AIService
             );
             $buildingTarget = $command['amount'] < 1 ? rceil($command['amount'] * $totalLand) : $command['amount'];
             $landNeeded[$command['land_type']] += max(0, $buildingTarget - $buildingCount);
+        }
+
+        foreach ($barrenTargets as $landType => $barrenTarget) {
+            $landNeeded[$landType] = max($landNeeded[$landType], $barrenTarget);
         }
 
         $surplus = [];

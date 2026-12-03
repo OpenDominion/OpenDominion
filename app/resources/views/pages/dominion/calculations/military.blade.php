@@ -899,6 +899,23 @@
                             </div>
                         </div>
 
+                        @if (app(\OpenDominion\Calculators\Dominion\ShipCalculator::class)->isEnabled($selectedDominion))
+                            <div class="mb-3 row">
+                                <div class="col-9 text-end">
+                                    Warships (% of land)
+                                </div>
+                                <div class="col-3 text-start">
+                                    <input type="number"
+                                            step="any"
+                                            name="calc[ships_percent]"
+                                            class="form-control text-center"
+                                            placeholder="0"
+                                            min="0"
+                                            value="{{ ($targetDominion !== null && $targetInfoOps->has('survey_dominion')) ? round(array_get($targetInfoOps['survey_dominion']->data, "constructed.shipyard", 0) * \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_PER_SHIPYARD / array_get($targetInfoOps['survey_dominion']->data, "total_land") * 100, 6) : null }}" />
+                                </div>
+                            </div>
+                        @endif
+
                         <div class="row">
                             <div class="col-9 text-end">
                                 &nbsp;

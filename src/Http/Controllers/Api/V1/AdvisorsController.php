@@ -7,6 +7,7 @@ use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
 use OpenDominion\Calculators\Dominion\ProductionCalculator;
+use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Helpers\BuildingHelper;
 use OpenDominion\Helpers\LandHelper;
 use OpenDominion\Http\Controllers\AbstractController;
@@ -35,7 +36,8 @@ class AdvisorsController extends AbstractController
         private LandCalculator $landCalculator,
         private MilitaryCalculator $militaryCalculator,
         private PopulationCalculator $populationCalculator,
-        private ProductionCalculator $productionCalculator
+        private ProductionCalculator $productionCalculator,
+        private ShipCalculator $shipCalculator
     ) {
     }
 
@@ -109,6 +111,7 @@ class AdvisorsController extends AbstractController
             'gems' => $dominion->resource_gems,
             'tech' => $dominion->resource_tech,
             'boats' => round($dominion->resource_boats, 2),
+            'ships' => round($dominion->resource_ships, 2),
         ];
     }
 
@@ -211,6 +214,7 @@ class AdvisorsController extends AbstractController
                 'gems' => $this->productionCalculator->getGemProduction($dominion),
                 'tech' => $this->productionCalculator->getTechProduction($dominion),
                 'boats' => round($this->productionCalculator->getBoatProduction($dominion), 2),
+                'ships' => round($this->shipCalculator->getShipsReadiedPerHour($dominion), 3),
             ],
             'consumption' => [
                 'food' => (int) round($this->productionCalculator->getFoodConsumption($dominion)),

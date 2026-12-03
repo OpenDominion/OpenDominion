@@ -4,6 +4,7 @@ namespace OpenDominion\Calculators\Dominion\Actions;
 
 use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
+use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Services\Dominion\GuardMembershipService;
 
@@ -18,22 +19,28 @@ class ExplorationCalculator
     /** @var GuardMembershipService */
     protected $guardMembershipService;
 
+    /** @var ShipCalculator */
+    protected $shipCalculator;
+
     /**
      * ExplorationCalculator constructor.
      *
      * @param HeroCalculator $heroCalculator
      * @param LandCalculator $landCalculator
      * @param GuardMembershipService $guardMembershipService
+     * @param ShipCalculator $shipCalculator
      */
     public function __construct(
         HeroCalculator $heroCalculator,
         LandCalculator $landCalculator,
-        GuardMembershipService $guardMembershipService
+        GuardMembershipService $guardMembershipService,
+        ShipCalculator $shipCalculator
     )
     {
         $this->heroCalculator = $heroCalculator;
         $this->landCalculator = $landCalculator;
         $this->guardMembershipService = $guardMembershipService;
+        $this->shipCalculator = $shipCalculator;
     }
 
     /**
@@ -94,6 +101,9 @@ class ExplorationCalculator
         if ($masteryPerk) {
             $multiplier -= min(1000, $dominion->wizard_mastery) / $masteryPerk / 100;
         }
+
+        // Ships outfitted for exploration
+        $multiplier -= $this->shipCalculator->getExplorePlatinumCostReduction($dominion);
 
         return $multiplier;
     }

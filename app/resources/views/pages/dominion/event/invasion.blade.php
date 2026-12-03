@@ -256,6 +256,11 @@
                                         Additionally, {{ number_format($event->data['attacker']['landErosion']) }} acres will be converted to water due to Erosion.
                                     </p>
                                 @endif
+                                @if (isset($event->data['attacker']['landDrought']))
+                                    <p class="text-center text-green">
+                                        Additionally, {{ number_format($event->data['attacker']['landDrought']) }} acres of water will be converted to {{ $event->source->race->home_land_type }} due to Drought.
+                                    </p>
+                                @endif
                                 @if (isset($event->data['attacker']['plunder']) && array_sum($event->data['attacker']['plunder']) > 0)
                                     <p class="text-center text-green">
                                         @if (isset($event->data['attacker']['plunder']['mana']) && $event->data['attacker']['plunder']['mana'] > 0)
@@ -265,11 +270,26 @@
                                         @endif
                                     </p>
                                 @endif
+                                @if (isset($event->data['attacker']['boatsCaptured']))
+                                    <p class="text-center text-green">
+                                        {{ $sourceName }} captured {{ number_format($event->data['attacker']['boatsCaptured']) }} {{ Str::plural('boat', $event->data['attacker']['boatsCaptured']) }}.
+                                    </p>
+                                @endif
                                 @if (isset($event->data['attacker']['salvage']) && array_sum($event->data['attacker']['salvage']) > 0)
                                     <p class="text-center text-green">
                                         @if (isset($event->data['attacker']['salvage']['lumber']) || isset($event->data['attacker']['salvage']['ore']))
                                             {{ $sourceName }} salvaged {{ number_format($event->data['attacker']['salvage']['lumber']) }} lumber and {{ number_format($event->data['attacker']['salvage']['ore']) }} ore.
                                         @endif
+                                    </p>
+                                @endif
+                                @if (isset($event->data['attacker']['shipsSent']))
+                                    <p class="text-center">
+                                        {{ number_format($event->data['attacker']['shipsSent']) }} {{ Str::plural('ship', $event->data['attacker']['shipsSent']) }} outfitted for war added {{ number_format($event->data['attacker']['shipsOffense'], 2) }}% offensive power.
+                                    </p>
+                                @endif
+                                @if (isset($event->data['attacker']['shipsCargo']))
+                                    <p class="text-center text-green">
+                                        Their cargo holds {{ number_format($event->data['attacker']['shipsCargo']['resource_ore']) }} ore, {{ number_format($event->data['attacker']['shipsCargo']['resource_lumber']) }} lumber and {{ number_format($event->data['attacker']['shipsCargo']['resource_gems']) }} gems.
                                     </p>
                                 @endif
                                 @if (isset($event->data['attacker']['conversion']))

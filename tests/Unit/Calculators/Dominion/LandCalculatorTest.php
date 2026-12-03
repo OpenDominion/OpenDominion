@@ -111,7 +111,7 @@ class LandCalculatorTest extends AbstractBrowserKitTestCase
             ],
             'forest' => [
                 'lumberyard',
-                //'forest_haven',
+                'forest_haven',
             ],
             'hill' => [
                 'factory',
@@ -121,6 +121,7 @@ class LandCalculatorTest extends AbstractBrowserKitTestCase
             ],
             'water' => [
                 'dock',
+                'shipyard',
             ],
         ];
 

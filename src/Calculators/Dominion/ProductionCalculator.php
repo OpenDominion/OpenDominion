@@ -888,6 +888,9 @@ class ProductionCalculator
      * Returns the Dominions's boat production multiplier.
      *
      * Boat production is modified by:
+     * - Racial Bonus
+     * - Tech
+     * - Spell
      * - Improvement: Harbor
      *
      * @param Dominion $dominion
@@ -896,6 +899,9 @@ class ProductionCalculator
     public function getBoatProductionMultiplier(Dominion $dominion): float
     {
         $multiplier = 1;
+
+        // Racial Bonus
+        $multiplier += $dominion->race->getPerkMultiplier('boat_production');
 
         // Techs
         $multiplier += $dominion->getTechPerkMultiplier('boat_production');

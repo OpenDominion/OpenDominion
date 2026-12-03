@@ -243,6 +243,9 @@ class InvasionService
             $hours -= (int)$unit->getPerkValue('faster_return');
         }
 
+        // Spells
+        $hours -= (int)$dominion->getSpellPerkValue('faster_return');
+
         // Wonders
         $hours -= $dominion->getWonderPerkValue('faster_return');
 
@@ -284,7 +287,11 @@ class InvasionService
     }
 
     /**
-     * Gets the amount of hours for land and other resources to return home.
+     * Gets the amount of hours for conquered land to return home.
+     *
+     * Only the wonder faster_return perk shortens this. Unit and spell
+     * faster_return perks speed up units and the resources that travel with
+     * them (plunder, prestige, research points), but not land.
      *
      * @param Dominion $dominion
      * @return int

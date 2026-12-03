@@ -155,6 +155,33 @@ class InvadeActionServiceTest extends AbstractBrowserKitTestCase
         $this->assertEquals(9, $returningUnits->hours);
     }
 
+    public function testPlunderedGemsAreCappedAtSixHoursOfTargetProduction()
+    {
+        // Arrange
+        $this->dominion->race_id = Race::where('key', 'goblin')->firstOrFail()->id;
+        $this->dominion->load('race');
+        $this->dominion->military_unit2 = 50000;
+        $this->dominion->military_unit3 = 20000;
+        $this->dominion->resource_boats = 1000;
+        $this->target->military_draftees = 0;
+        $this->target->building_diamond_mine = 10;
+
+        $productionCalculator = app(\OpenDominion\Calculators\Dominion\ProductionCalculator::class);
+        $maxGems = (int)rfloor(6 * $productionCalculator->getGemProductionRaw($this->target));
+
+        // Act
+        $this->invadeActionService->invade($this->dominion, $this->target, [3 => 20000], false);
+
+        // Get results
+        $resultProperty = new \ReflectionProperty($this->invadeActionService, 'invasionResult');
+        $invasionResult = $resultProperty->getValue($this->invadeActionService);
+
+        // Assert
+        $this->assertTrue($invasionResult['result']['success']);
+        $this->assertGreaterThan(0, $maxGems);
+        $this->assertEquals($maxGems, $invasionResult['attacker']['plunder']['gems']);
+    }
+
     public function testOverpopCasualties()
     {
         // Arrange

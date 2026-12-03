@@ -192,6 +192,15 @@ amplify_magic:
     self_spell_cost: 100
     self_spell_duration: 50
     invalid_protection: 1
+drought:
+  name: Drought
+  category: self
+  school: transmutation
+  cost_mana: 2.5
+  cost_strength: 5
+  duration: 12
+  perks:
+    auto_rezone_water_to_home: 80
 crusade:
   name: Crusade
   category: self
@@ -742,3 +751,15 @@ emperors_ire:
   duration: 20
   perks:
     platinum_production: -25
+blustery_gale:
+  name: Blustery Gale
+  category: self
+  school: evocation
+  cost_mana: 5
+  cost_strength: 5
+  duration: 12
+  races:
+    - pirate
+  perks:
+    faster_return: 3
+    casualties_offense: 10
