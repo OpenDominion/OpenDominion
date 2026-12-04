@@ -768,8 +768,11 @@ class AIService
 
     /**
      * Returns defensive power from units that never leave on invasions, including those in training.
+     *
+     * The home guard defends alone while the army is out, when the configured army out spells are cast,
+     * so their defense counts even while they aren't active.
      */
-    public function getHomeGuardDefense(Dominion $dominion): float
+    public function getHomeGuardDefense(Dominion $dominion, array $config = []): float
     {
         $offensiveSlots = $this->aiHelper->getAttackerOffensiveSlots($dominion->race);
 
@@ -784,7 +787,28 @@ class AIService
                 + $this->queueService->getTrainingQueueTotalByResource($dominion, "military_unit{$slot}");
         }
 
-        return $this->militaryCalculator->getDefensivePower($dominion, null, null, $units, 0, false, true);
+        $missingSpellMultiplier = max(
+            0,
+            $this->getArmyOutSpellDefenseMultiplier($config) - $this->militaryCalculator->getDefensivePowerMultiplierFromSpells($dominion)
+        );
+
+        return $this->militaryCalculator->getDefensivePower($dominion, null, null, $units, -$missingSpellMultiplier, false, true);
+    }
+
+    /**
+     * Returns the highest defense multiplier among the configured army out spells (spell perks don't stack).
+     */
+    public function getArmyOutSpellDefenseMultiplier(array $config): float
+    {
+        $multiplier = 0;
+        foreach (array_intersect($config['spells'] ?? [], static::ARMY_OUT_SPELLS) as $spellKey) {
+            $spell = Spell::firstWhere('key', $spellKey);
+            if ($spell !== null) {
+                $multiplier = max($multiplier, $spell->getPerkValue('defense') / 100);
+            }
+        }
+
+        return $multiplier;
     }
 
     /**
@@ -797,7 +821,7 @@ class AIService
         foreach ($config['military'] as $index => $command) {
             if (in_array($command['unit'], ['spies', 'wizards'])) {
                 $amount = $this->getOperativesToTrain($dominion, $command);
-            } elseif ($index === 0 && $this->getHomeGuardDefense($dominion) >= $defenseRequired) {
+            } elseif ($index === 0 && $this->getHomeGuardDefense($dominion, $config) >= $defenseRequired) {
                 $this->trainOffense($dominion, $config['offense']);
                 continue;
             } else {
