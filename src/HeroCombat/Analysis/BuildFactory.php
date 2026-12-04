@@ -4,7 +4,7 @@ namespace OpenDominion\HeroCombat\Analysis;
 
 use InvalidArgumentException;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
-use OpenDominion\HeroCombat\Content\Loadouts\HeroClassLoadouts;
+use OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts;
 use OpenDominion\HeroCombat\Content\Loadouts\LoadoutOption;
 use OpenDominion\HeroCombat\Content\Loadouts\LoadoutSlot;
 use OpenDominion\HeroCombat\Engine\Battle;
@@ -18,7 +18,7 @@ use OpenDominion\HeroCombat\Registry\CombatRegistry;
  *
  * Spec format: "level=9;technique=backstab;ability=shadow_strike;gear=greatsword,plate_armor"
  *
- * A build's level stands in for every class level, so any class signature is open at level 5.
+ * A build's level stands in for every skill level, so any skill signature is open at level 5.
  */
 class BuildFactory
 {
@@ -105,7 +105,7 @@ class BuildFactory
             team: $team,
             baseStats: $stats,
             currentHealth: $stats[Stat::Health->value],
-            abilities: (new HeroClassLoadouts())->withGrants(HeroClassLoadouts::BASIC_ABILITIES, $grants),
+            abilities: (new HeroSkillLoadouts())->withGrants(HeroSkillLoadouts::BASIC_ABILITIES, $grants),
             ai: $strategy,
             heroId: $id,
             dominionId: $id,

@@ -40,10 +40,9 @@ class HeroRelicGearTest extends AbstractBrowserKitTestCase
     {
         $dominion = $this->createDominionWithLegacyStats($this->createUser(), $this->round);
 
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $dominion->id,
             'name' => 'Relic Hero',
-            'class' => 'blacksmith',
             'experience' => $experience,
         ]);
 

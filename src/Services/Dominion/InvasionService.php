@@ -112,6 +112,15 @@ class InvasionService
     }
 
     /**
+     * Whether anything forbids the dominion from invading at all, such as a Scion hero's
+     * Disarmament.
+     */
+    public function canInvade(Dominion $dominion): bool
+    {
+        return !($dominion->hero !== null && $dominion->hero->getPerkValue('cannot_invade'));
+    }
+
+    /**
      * Check if dominion has enough morale to initiate an invasion.
      *
      */

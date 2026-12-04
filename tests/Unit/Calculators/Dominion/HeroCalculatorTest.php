@@ -36,131 +36,96 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         $this->heroCalculator = $this->app->make(HeroCalculator::class);
     }
 
-    public function testGetPassiveBonus_ActiveClass_FullBonus()
+    public function testGetPassiveBonus_IsCoefficientTimesRank()
     {
-        // Arrange - Create hero with alchemist class at level 4
-        $hero = Hero::create([
-            'dominion_id' => $this->dominion->id,
-            'name' => 'Test Hero',
-            'class' => 'alchemist',
-            'experience' => 1750, // Level 4
-            'class_data' => []
-        ]);
+        $hero = $this->heroWithSkills(4, ['alchemist' => 4]);
 
-        // Act - Get bonus for active class (alchemist = platinum_production)
-        $bonus = $this->heroCalculator->getPassiveBonus($hero, 'platinum_production');
-
-        // Assert - Should get full bonus (level 4 * coefficient)
-        // Alchemist coefficient is 0.3, so level 4 = 1.2%
-        $this->assertGreaterThan(0, $bonus);
-        $this->assertEquals(1.2, $bonus, 'Active class should get full bonus', 0.01);
+        // Alchemist coefficient is 0.3
+        $this->assertEqualsWithDelta(1.2, $this->heroCalculator->getPassiveBonus($hero, 'platinum_production'), 0.0001);
     }
 
-    public function testGetPassiveBonus_InactiveClass_HalfBonus()
+    public function testGetPassiveBonus_EverySkillGivesItsFullBonus()
     {
-        // Arrange - Create hero with previous alchemist experience, now blacksmith
-        $hero = Hero::create([
-            'dominion_id' => $this->dominion->id,
-            'name' => 'Test Hero',
-            'class' => 'blacksmith',
-            'experience' => 750, // Current class level
-            'class_data' => [
-                'alchemist' => [
-                    'key' => 'alchemist',
-                    'experience' => 1750, // Level 4
-                    'perk_type' => 'platinum_production'
-                ]
-            ]
-        ]);
+        $hero = $this->heroWithSkills(5, ['engineer' => 4, 'alchemist' => 5, 'farmer' => 3]);
 
-        // Act - Get bonus for inactive class (alchemist)
-        $bonus = $this->heroCalculator->getPassiveBonus($hero, 'platinum_production');
-
-        // Assert - Should get half bonus (level 4 * coefficient * 0.5)
-        // Alchemist coefficient is 0.3, so level 4 * 0.5 = 0.6%
-        $this->assertGreaterThan(0, $bonus);
-        $this->assertEquals(0.6, $bonus, 'Inactive class should get half bonus', 0.01);
+        $this->assertEqualsWithDelta(2.0, $this->heroCalculator->getPassiveBonus($hero, 'invest_bonus'), 0.0001);
+        $this->assertEqualsWithDelta(1.5, $this->heroCalculator->getPassiveBonus($hero, 'platinum_production'), 0.0001);
+        $this->assertEqualsWithDelta(4.5, $this->heroCalculator->getPassiveBonus($hero, 'food_production'), 0.0001);
     }
 
-    public function testGetPassiveBonus_NoExperienceInClass_ZeroBonus()
+    public function testGetPassiveBonus_UnrankedSkillGivesNothing()
     {
-        // Arrange - Create hero with no experience in target class
-        $hero = Hero::create([
-            'dominion_id' => $this->dominion->id,
-            'name' => 'Test Hero',
-            'class' => 'blacksmith',
-            'experience' => 1500,
-            'class_data' => []
-        ]);
+        $hero = $this->heroWithSkills(6, ['blacksmith' => 3]);
 
-        // Act - Get bonus for class hero never had (alchemist = platinum_production)
-        $bonus = $this->heroCalculator->getPassiveBonus($hero, 'platinum_production');
-
-        // Assert - Should get zero bonus
-        $this->assertEquals(0, $bonus);
+        $this->assertEquals(0, $this->heroCalculator->getPassiveBonus($hero, 'platinum_production'));
     }
 
-    public function testGetPassiveBonus_MultipleInactiveClasses_CorrectBonuses()
+    public function testGetPassiveBonus_IgnoresTheLegacyActiveSkill()
     {
-        // Arrange - Create hero with experience in multiple classes
-        $hero = Hero::create([
-            'dominion_id' => $this->dominion->id,
-            'name' => 'Test Hero',
-            'class' => 'engineer', // Current class
-            'experience' => 1750, // Level 4
-            'class_data' => [
-                'alchemist' => [
-                    'key' => 'alchemist',
-                    'experience' => 2500, // Level 5
-                    'perk_type' => 'platinum_production'
-                ],
-                'farmer' => [
-                    'key' => 'farmer',
-                    'experience' => 1250, // Level 3
-                    'perk_type' => 'food_production'
-                ]
-            ]
-        ]);
+        $hero = $this->heroAtExperience(1750, 'alchemist');
 
-        // Act & Assert - Test active class (full bonus)
-        $engineerBonus = $this->heroCalculator->getPassiveBonus($hero, 'invest_bonus');
-        $this->assertGreaterThan(0, $engineerBonus);
-        // Level 4 engineer (coefficient 0.5) = 2.0%
-        $this->assertEquals(2.0, $engineerBonus, 'Active engineer should get full bonus');
-
-        // Act & Assert - Test inactive alchemist (half bonus)
-        $alchemistBonus = $this->heroCalculator->getPassiveBonus($hero, 'platinum_production');
-        $this->assertGreaterThan(0, $alchemistBonus);
-        // Level 5 alchemist (coefficient 0.3) * 0.5 = 0.75%
-        $this->assertEquals(0.75, $alchemistBonus, 'Inactive alchemist should get half bonus');
-
-        // Act & Assert - Test inactive farmer (half bonus)
-        $farmerBonus = $this->heroCalculator->getPassiveBonus($hero, 'food_production');
-        $this->assertGreaterThan(0, $farmerBonus);
-        // Level 3 farmer (coefficient 1.5) * 0.5 = 2.25%
-        $this->assertEquals(2.25, $farmerBonus, 'Inactive farmer should get half bonus');
+        $this->assertEquals(0, $this->heroCalculator->getPassiveBonus($hero, 'platinum_production'));
     }
 
-    public function testGetHeroPerkMultiplier_CombinesActiveAndInactiveBonuses()
+    public function testGetHeroPerkMultiplier_UsesRankedSkills()
     {
-        // Arrange - Create hero with alchemist class
-        $hero = Hero::create([
-            'dominion_id' => $this->dominion->id,
-            'name' => 'Test Hero',
-            'class' => 'alchemist', // Active class
-            'experience' => 2500, // Level 4
-            'class_data' => []
-        ]);
+        $this->heroWithSkills(4, ['alchemist' => 4]);
+        $this->dominion->load('hero');
 
-        // Act - Get the total perk multiplier for platinum production
-        $multiplier = $this->heroCalculator->getHeroPerkMultiplier($this->dominion, 'platinum_production');
+        $this->assertEqualsWithDelta(0.012, $this->heroCalculator->getHeroPerkMultiplier($this->dominion, 'platinum_production'), 0.0001);
+    }
 
-        // Assert - Should include active bonus plus any shrine/racial bonuses
-        $this->assertGreaterThan(0, $multiplier);
+    public function testRenownComesFromLevelsAndShrinesLessRanksBought()
+    {
+        $hero = $this->heroWithSkills(4, ['alchemist' => 2, 'farmer' => 1]);
+        $this->dominion->hero_renown = 250.5;
 
-        // The base bonus should be level 4 * 0.2% = 0.8%, converted to multiplier = 0.008
-        // Plus potential shrine bonuses (at least 100% base)
-        $this->assertGreaterThanOrEqual(0.008, $multiplier);
+        $this->assertEquals(4000, $this->heroCalculator->getLevelRenown($hero));
+        $this->assertEquals(3000, $this->heroCalculator->getSpentRenown($hero));
+        $this->assertEqualsWithDelta(1250.5, $this->heroCalculator->getAvailableRenown($hero), 0.0001);
+    }
+
+    public function testMaxSkillRankFollowsLevelUpToTen()
+    {
+        $this->assertEquals(0, $this->heroCalculator->getMaxSkillRank($this->heroWithSkills(0)));
+        $this->assertEquals(4, $this->heroCalculator->getMaxSkillRank($this->heroWithSkills(4)));
+
+        $maxLevel = $this->heroCalculator->getExperienceLevels()->max('level');
+        $this->assertGreaterThan(HeroCalculator::MAX_SKILL_RANK, $maxLevel);
+        $this->assertEquals(HeroCalculator::MAX_SKILL_RANK, $this->heroCalculator->getMaxSkillRank($this->heroWithSkills($maxLevel)));
+    }
+
+    public function testCanRankUpSkill()
+    {
+        $hero = $this->heroWithSkills(2, ['alchemist' => 2]);
+
+        $this->assertFalse($this->heroCalculator->canRankUpSkill($hero, 'alchemist'), 'At the rank cap for level 2');
+        $this->assertFalse($this->heroCalculator->canRankUpSkill($hero, 'farmer'), 'No Renown left');
+        $this->assertFalse($this->heroCalculator->canRankUpAnySkill($hero));
+
+        $this->dominion->hero_renown = 1000;
+
+        $this->assertTrue($this->heroCalculator->canRankUpSkill($hero, 'farmer'));
+        $this->assertFalse($this->heroCalculator->canRankUpSkill($hero, 'steward'), 'Disabled');
+        $this->assertFalse($this->heroCalculator->canRankUpSkill($hero, 'scholar'), 'Not a skill');
+        $this->assertTrue($this->heroCalculator->canRankUpAnySkill($hero));
+    }
+
+    public function testShrineRenownGrowsWithShrinesUpToTheCap()
+    {
+        $totalLand = app(\OpenDominion\Calculators\Dominion\LandCalculator::class)->getTotalLand($this->dominion);
+
+        $this->dominion->building_shrine = 0;
+        $this->assertEquals(0, $this->heroCalculator->getShrineRenownPerHour($this->dominion));
+
+        $this->dominion->building_shrine = (int) round($totalLand * 0.025);
+        $this->assertEqualsWithDelta(HeroCalculator::SHRINE_RENOWN_PER_HOUR / 2, $this->heroCalculator->getShrineRenownPerHour($this->dominion), HeroCalculator::SHRINE_RENOWN_PER_HOUR * 20 / $totalLand);
+
+        $this->dominion->building_shrine = (int) ceil($totalLand * HeroCalculator::SHRINE_RENOWN_MAX_RATIO);
+        $this->assertEquals(HeroCalculator::SHRINE_RENOWN_PER_HOUR, $this->heroCalculator->getShrineRenownPerHour($this->dominion));
+
+        $this->dominion->building_shrine = (int) round($totalLand * 0.2);
+        $this->assertEquals(HeroCalculator::SHRINE_RENOWN_PER_HOUR, $this->heroCalculator->getShrineRenownPerHour($this->dominion), 'Capped');
     }
 
     public function testCalculatePassiveBonus_DifferentLevels()
@@ -212,12 +177,10 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
 
         foreach ($testCases as $testCase) {
             // Arrange
-            $hero = Hero::create([
+            $hero = Hero::factory()->create([
                 'dominion_id' => $this->dominion->id,
                 'name' => 'Test Hero',
-                'class' => 'alchemist',
                 'experience' => $testCase['xp'],
-                'class_data' => []
             ]);
 
             // Act
@@ -232,101 +195,90 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         }
     }
 
-    public function testGetRawExperienceGain_SpyCoefficient()
+    public function testRawExperienceComesFromTheClassCoefficient()
     {
-        Hero::create([
-            'dominion_id' => $this->dominion->id,
-            'name' => 'Test Hero',
-            'class' => 'alchemist',
-            'experience' => 0,
-            'class_data' => []
-        ]);
+        $this->heroOfClass('vanguard');
 
-        // spy coefficient is 0.5 — raw = 0.5 * value
-        $this->assertEquals(2.5, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'spy'));
-        $this->assertEquals(1.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 2, 'spy'));
-    }
-
-    public function testGetRawExperienceGain_MagicCoefficient()
-    {
-        Hero::create([
-            'dominion_id' => $this->dominion->id,
-            'name' => 'Test Hero',
-            'class' => 'alchemist',
-            'experience' => 0,
-            'class_data' => []
-        ]);
-
-        // magic coefficient is 1.0 — raw = 1.0 * value
+        $this->assertEquals(10.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'invasion'));
+        $this->assertEquals(8.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'exploration'));
+        $this->assertEquals(2.5, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'spy'), 'Vanguards earn ops experience at the lesser rate');
         $this->assertEquals(5.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'magic'));
-        $this->assertEquals(2.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 2, 'magic'));
+        $this->assertEquals(0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'wonder'), 'No class earns from wonders');
     }
 
-    public function testGetRawExperienceGain_ExplorationCoefficient()
+    public function testShadowsEarnFullyFromOpsAndLessFromLand()
     {
-        Hero::create([
-            'dominion_id' => $this->dominion->id,
-            'name' => 'Test Hero',
-            'class' => 'alchemist',
-            'experience' => 0,
-            'class_data' => []
-        ]);
+        $this->heroOfClass('shadow');
 
-        // exploration coefficient is 0.8 — raw = 0.8 * value
-        $this->assertEquals(4.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'exploration'));
-        $this->assertEquals(1.6, $this->heroCalculator->getRawExperienceGain($this->dominion, 2, 'exploration'));
-    }
-
-    public function testGetRawExperienceGain_InvasionCoefficient()
-    {
-        Hero::create([
-            'dominion_id' => $this->dominion->id,
-            'name' => 'Test Hero',
-            'class' => 'alchemist',
-            'experience' => 0,
-            'class_data' => []
-        ]);
-
-        // invasion coefficient is 1.0 — raw = 1.0 * value
+        $this->assertEquals(5.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'spy'));
+        $this->assertEquals(10.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'magic'));
         $this->assertEquals(5.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'invasion'));
-        $this->assertEquals(2.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 2, 'invasion'));
+        $this->assertEquals(4.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'exploration'));
     }
 
-    public function testGetRawExperienceGain_IgnoresShrineMultiplier()
+    public function testScionsEarnFromExplorationAndOpsButNotInvasion()
     {
-        Hero::create([
-            'dominion_id' => $this->dominion->id,
-            'name' => 'Test Hero',
-            'class' => 'alchemist',
-            'experience' => 0,
-            'class_data' => []
-        ]);
+        $this->heroOfClass('scion');
 
-        $rawWithoutShrines = $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'spy');
+        $this->assertEquals(8.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'exploration'));
+        $this->assertEquals(5.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'spy'));
+        $this->assertEquals(10.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'magic'));
+        $this->assertEquals(0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'invasion'));
+        $this->assertEquals(0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'raid'));
+    }
 
-        // Stack heavy shrine investment (drives getExperienceMultiplier toward its +200% cap)
-        $this->dominion->building_shrine = 10000;
-        $rawWithShrines = $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'spy');
+    public function testDoctrinesNoLongerChangeExperience()
+    {
+        $hero = $this->heroOfClass('vanguard');
+        $this->unlock($hero, 'lead_from_the_front');
+        $this->dominion->load('hero');
 
-        $this->assertEquals($rawWithoutShrines, $rawWithShrines);
+        $this->assertEquals(10.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'invasion'));
+    }
 
-        // Confirm getExperienceMultiplier *does* change so we know the test is meaningful
+    public function testNoExperienceWithoutAHero()
+    {
+        $this->assertEquals(0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'invasion'));
+        $this->assertEquals(0, $this->heroCalculator->getDailyOpsXpCap(null));
+    }
+
+    public function testDailyOpsCapComesFromTheClass()
+    {
+        $this->assertEquals(120, $this->heroCalculator->getDailyOpsXpCap($this->heroOfClass('shadow')));
+        $this->assertEquals(120, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('scion')->make()));
+        $this->assertEquals(30, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('vanguard')->make()));
+        $this->assertEquals(30, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('champion')->make()));
+        $this->assertEquals(0, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('scholar')->make()), 'A removed class earns nothing');
+    }
+
+    public function testOnlyChampionsEarnBattleAndTournamentExperience()
+    {
+        $champion = Hero::factory()->ofClass('champion')->make();
+
+        $this->assertEquals(100, $this->heroCalculator->getDailyBattleExperience($champion));
+        $this->assertEquals(500, $this->heroCalculator->getTournamentWinExperience($champion));
+        foreach (['vanguard', 'shadow', 'scion'] as $class) {
+            $hero = Hero::factory()->ofClass($class)->make();
+            $this->assertEquals(0, $this->heroCalculator->getDailyBattleExperience($hero), $class);
+            $this->assertEquals(0, $this->heroCalculator->getTournamentWinExperience($hero), $class);
+        }
+        $this->assertEquals(0, $this->heroCalculator->getDailyBattleExperience(null));
+    }
+
+    public function testShrinesNoLongerBoostExperience()
+    {
+        $this->heroOfClass('vanguard');
+
         $this->dominion->building_shrine = 0;
-        $multiplierWithoutShrines = $this->heroCalculator->getExperienceMultiplier($this->dominion);
+        $withoutShrines = $this->heroCalculator->getExperienceMultiplier($this->dominion);
         $this->dominion->building_shrine = 10000;
-        $multiplierWithShrines = $this->heroCalculator->getExperienceMultiplier($this->dominion);
-        $this->assertGreaterThan($multiplierWithoutShrines, $multiplierWithShrines);
+
+        $this->assertEquals($withoutShrines, $this->heroCalculator->getExperienceMultiplier($this->dominion));
     }
 
     public function testGetExperienceGain_EqualsRawTimesMultiplier()
     {
-        Hero::create([
-            'dominion_id' => $this->dominion->id,
-            'name' => 'Test Hero',
-            'class' => 'alchemist',
-            'experience' => 0,
-            'class_data' => []
-        ]);
+        $this->heroOfClass('scion');
 
         foreach (['spy', 'magic', 'invasion', 'exploration'] as $source) {
             $raw = $this->heroCalculator->getRawExperienceGain($this->dominion, 5, $source);
@@ -348,12 +300,10 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
 
         foreach ($testCases as $testCase) {
             // Arrange
-            $hero = Hero::create([
+            $hero = Hero::factory()->create([
                 'dominion_id' => $this->dominion->id,
                 'name' => 'Test Hero',
-                'class' => 'alchemist',
                 'experience' => $testCase['xp'],
-                'class_data' => []
             ]);
 
             // Act
@@ -368,15 +318,22 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         }
     }
 
-    protected function heroAtExperience(float $experience, string $class = 'alchemist'): Hero
+    protected function heroAtExperience(float $experience, string $class = 'vanguard'): Hero
     {
-        return Hero::create([
+        return Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
             'class' => $class,
             'experience' => $experience,
-            'class_data' => [],
         ]);
+    }
+
+    protected function heroOfClass(string $class): Hero
+    {
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass($class)->create();
+        $this->dominion->load('hero');
+
+        return $hero;
     }
 
     protected function unlock(Hero $hero, string $key): void
@@ -392,30 +349,33 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
     {
         $hero = $this->heroAtExperience(10000); // Level 12
 
-        $this->assertEquals([1, 2, 4, 6], array_keys($this->heroCalculator->getUpgradeSlots($hero)));
+        $this->assertEquals([2, 4, 6], array_keys($this->heroCalculator->getUpgradeSlots($hero)), 'The level 1 doctrine slot is gone');
     }
 
-    public function testScionHasALevelZeroSlot()
+    public function testOldDoctrinePicksDoNotShowAsASlot()
+    {
+        $hero = $this->heroAtExperience(10000);
+        $this->unlock($hero, 'lead_from_the_front');
+
+        $this->assertEquals([2, 4, 6], array_keys($this->heroCalculator->getUpgradeSlots($hero)));
+        $this->assertFalse($this->heroCalculator->canUnlockUpgrade($hero, HeroUpgrade::where('key', 'lead_from_the_shadows')->firstOrFail()), 'Doctrines are inactive');
+    }
+
+    public function testLevelZeroClassUpgradesAreNeverSlots()
     {
         $hero = $this->heroAtExperience(0, 'scion');
 
-        $this->assertArrayHasKey(0, $this->heroCalculator->getUpgradeSlots($hero));
-        $this->assertEquals(1, $this->heroCalculator->getUnlockableUpgradeCount($hero));
-    }
-
-    public function testDirectivesDoNotCreateSlots()
-    {
-        $hero = $this->heroAtExperience(0, 'scholar');
-
         $this->assertArrayNotHasKey(0, $this->heroCalculator->getUpgradeSlots($hero));
+        $this->assertEquals(0, $this->heroCalculator->getUnlockableUpgradeCount($hero));
+        $this->assertFalse($this->heroCalculator->canUnlockUpgrade($hero, HeroUpgrade::where('key', 'revised_strategy')->firstOrFail()), 'Only offered with the class change');
     }
 
     public function testUnlockableCountGrowsWithLevel()
     {
         $this->assertEquals(0, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience(0)));
-        $this->assertEquals(1, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience(200)), 'Level 1: doctrine');
-        $this->assertEquals(2, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience(1200)), 'Level 3: doctrine, 2');
-        $this->assertEquals(4, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience(5000)), 'Level 9: doctrine, 2, 4, 6');
+        $this->assertEquals(0, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience(200)), 'Level 1');
+        $this->assertEquals(1, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience(1200)), 'Level 3: 2');
+        $this->assertEquals(3, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience(5000)), 'Level 9: 2, 4, 6');
     }
 
     public function testOnePickPerLevel()
@@ -445,15 +405,21 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         $this->assertEquals($base, $this->heroCalculator->getHeroCombatStats($hero));
     }
 
-    public function testCombatLevelIsTheHighestLevelInAnyClass()
+    public function testCombatLevelIsTheHeroLevel()
     {
-        $hero = $this->heroAtExperience(1200); // Level 3
+        $hero = $this->heroWithSkills(3, ['farmer' => 3]);
 
         $this->assertEquals(3, $this->heroCalculator->getCombatLevel($hero));
+    }
 
-        $hero->class_data = ['farmer' => ['key' => 'farmer', 'level' => 9, 'experience' => 5000]];
+    /**
+     * @param array<string, int> $skills
+     */
+    protected function heroWithSkills(int $level, array $skills = []): Hero
+    {
+        $hero = Hero::factory()->ownedBy($this->dominion)->atLevel($level)->withSkills($skills)->create();
+        $hero->setRelation('dominion', $this->dominion);
 
-        $this->assertEquals(9, $this->heroCalculator->getCombatLevel($hero));
-        $this->assertEquals(3, $this->heroCalculator->getHeroLevel($hero));
+        return $hero;
     }
 }

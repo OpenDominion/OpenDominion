@@ -3,6 +3,7 @@
 namespace OpenDominion\Calculators;
 
 use Illuminate\Support\Collection;
+use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\OpsCalculator;
 use OpenDominion\Models\DailyRanking;
@@ -71,7 +72,7 @@ class RaidCalculator
             $typeMultiplier = $this->opsCalculator->getMagicScoreMultiplier($dominion);
         }
 
-        // Apply tactic-specific bonuses (race, hero_class, alignment, daily_ranking)
+        // Apply tactic-specific bonuses (race, hero_skill, hero_class, alignment, daily_ranking)
         $bonusMultiplier = $this->getTacticBonusMultiplier($dominion, $tactic);
 
         return $basePoints * $typeMultiplier * $bonusMultiplier;
@@ -79,7 +80,7 @@ class RaidCalculator
 
     /**
      * Get the bonus multiplier for a tactic based on dominion attributes.
-     * Supports race, hero_class, alignment, tech, and daily_ranking bonuses.
+     * Supports race, hero_skill, hero_class, alignment, tech, and daily_ranking bonuses.
      * Only the highest applicable bonus is applied (bonuses do not stack).
      */
     public function getTacticBonusMultiplier(Dominion $dominion, RaidObjectiveTactic $tactic): float
@@ -99,10 +100,19 @@ class RaidCalculator
             }
         }
 
-        // Hero class bonus
+        // Hero skill bonus: any skill the hero has ranked
+        if (isset($bonuses['hero_skill']) && $dominion->hero !== null) {
+            foreach (app(HeroCalculator::class)->getReachedSkills($dominion->hero) as $skill) {
+                if (isset($bonuses['hero_skill'][$skill])) {
+                    $applicableMultipliers[] = (float) $bonuses['hero_skill'][$skill];
+                }
+            }
+        }
+
+        // Hero class bonus: the hero's current class
         if (isset($bonuses['hero_class']) && $dominion->hero !== null) {
             $heroClass = $dominion->hero->class;
-            if (isset($bonuses['hero_class'][$heroClass])) {
+            if ($heroClass !== null && isset($bonuses['hero_class'][$heroClass])) {
                 $applicableMultipliers[] = (float) $bonuses['hero_class'][$heroClass];
             }
         }

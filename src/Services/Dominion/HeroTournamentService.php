@@ -3,6 +3,7 @@
 namespace OpenDominion\Services\Dominion;
 
 use Illuminate\Support\Collection;
+use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\HeroTournament;
@@ -20,6 +21,9 @@ class HeroTournamentService
     /** @var AchievementService */
     protected $achievementService;
 
+    /** @var HeroCalculator */
+    protected $heroCalculator;
+
     /**
      * HeroTournamentService constructor.
      */
@@ -27,6 +31,7 @@ class HeroTournamentService
     {
         $this->heroBattleService = app(HeroBattleService::class);
         $this->achievementService = app(AchievementService::class);
+        $this->heroCalculator = app(HeroCalculator::class);
     }
 
     protected const DEFAULT_NAME = 'The Grand Tournament';
@@ -125,10 +130,27 @@ class HeroTournamentService
             $tournament->winner_dominion_id = $winner->hero->dominion_id;
             $tournament->save();
 
+            $this->grantTournamentWinExperience($winner);
+
             $this->awardTournamentAchievements($tournament);
         }
 
         return $tournament->finished;
+    }
+
+    /**
+     * The winner's class may earn flat experience (no multipliers) for the win; only Champions do.
+     */
+    protected function grantTournamentWinExperience(HeroTournamentParticipant $winner): void
+    {
+        $hero = $winner->hero;
+        $experience = $this->heroCalculator->getTournamentWinExperience($hero);
+        if ($experience <= 0) {
+            return;
+        }
+
+        $hero->experience += $experience;
+        $hero->save();
     }
 
     public function awardTournamentAchievements(HeroTournament $tournament): void

@@ -31,7 +31,7 @@
                                         <select name="class" class="form-select">
                                             @foreach ($heroHelper->getBasicClasses() as $class)
                                                 <option value="{{ $class['key'] }}">
-                                                    {{ $class['name'] }} - {{ str_replace('_', ' ', $class['perk_type']) }}
+                                                    {{ $class['name'] }} - experience from {{ $heroHelper->getClassExperienceSourcesDisplay($class) }}
                                                 </option>
                                             @endforeach
                                         </select>
@@ -47,30 +47,26 @@
 
                 <div class="card">
                     <div class="card-header">
-                        <span class="card-title">Level Bonuses</span>
+                        <span class="card-title">Skill Bonuses</span>
                     </div>
                     <div class="card-body table-responsive">
                             <table class="table">
                                 <thead>
                                     <tr>
-                                        <th>Level</th>
-                                        <th>XP</th>
-                                        @foreach ($heroHelper->getClasses() as $class)
-                                            <th>{{ $class['name'] }}</th>
+                                        <th>Rank</th>
+                                        @foreach ($heroHelper->getEnabledSkills() as $skill)
+                                            <th>{{ $skill['name'] }}</th>
                                         @endforeach
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach ($heroCalculator->getExperienceLevels() as $level)
-                                        @if ($level['level'] !== 0)
-                                            <tr>
-                                                <td>{{ $level['level'] }}</td>
-                                                <td>{{ $level['xp'] }}</td>
-                                                @foreach ($heroHelper->getClasses() as $class)
-                                                    <th>{{ number_format($heroCalculator->calculatePassiveBonus($class['perk_type'], $level['level']), 2) }}%</th>
-                                                @endforeach
-                                            </tr>
-                                        @endif
+                                    @foreach (range(1, \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK) as $rank)
+                                        <tr>
+                                            <td>{{ $rank }}</td>
+                                            @foreach ($heroHelper->getEnabledSkills() as $skill)
+                                                <td>{{ number_format($heroCalculator->calculatePassiveBonus($skill['perk_type'], $rank), 2) }}%</td>
+                                            @endforeach
+                                        </tr>
                                     @endforeach
                                 </tbody>
                             </table>
@@ -87,10 +83,6 @@
                             $heroLevel = $heroCalculator->getHeroLevel($hero);
                             $unlockedUpgrades = $hero->upgrades->pluck('key')->all();
                             $upgradeTypesByLevel = $heroHelper->getUpgradeTypesByLevel($hero->class);
-                            $currentLevelXp = $heroCalculator->getCurrentLevelXP($hero);
-                            $nextLevelXp = $heroCalculator->getNextLevelXP($hero);
-                            $isMaxLevel = $heroLevel >= $heroCalculator->getExperienceLevels()->max('level');
-                            $levelProgress = $isMaxLevel ? 100 : min(100, max(0, ($hero->experience - $currentLevelXp) / ($nextLevelXp - $currentLevelXp) * 100));
                             $dominionSlots = [];
                             foreach ($heroCalculator->getUpgradeSlots($hero) as $level => $upgrade) {
                                 $dominionSlots[$level] = ['upgrade' => $upgrade, 'types' => $upgradeTypesByLevel[$level] ?? []];
@@ -114,51 +106,40 @@
                                 }
                             }
                             $passiveBonusMultiplier = $heroCalculator->getPassiveBonusMultiplier($selectedDominion);
-                            $playedClasses = [];
-                            $unplayedClasses = [];
-                            foreach ($heroHelper->getClasses() as $class) {
-                                $isActiveClass = $hero->class == $class['key'];
-                                $data = array_get($heroClassData, $class['key'], []);
-                                $experience = $isActiveClass ? $hero->experience : array_get($data, 'experience', 0);
+                            $availableRenown = $heroCalculator->getAvailableRenown($hero);
+                            $maxSkillRank = $heroCalculator->getMaxSkillRank($hero);
+                            $shrineRenownPerHour = $heroCalculator->getShrineRenownPerHour($selectedDominion);
+                            $rankedSkills = [];
+                            $unrankedSkills = [];
+                            foreach ($heroHelper->getSkills() as $skill) {
+                                $rank = $heroCalculator->getSkillRank($hero, $skill['key']);
+                                if (!$skill['enabled'] && $rank === 0) {
+                                    continue;
+                                }
                                 $row = [
-                                    'class' => $class,
-                                    'active' => $isActiveClass,
-                                    'level' => $isActiveClass ? $heroLevel : (array_get($data, 'level') ?? $heroCalculator->getExperienceLevel($experience)),
-                                    'description' => $heroCalculator->getPassiveDescription($hero, $class['perk_type']),
-                                    'baseBonus' => $passiveBonusMultiplier > 1 ? $heroCalculator->getPassiveBonus($hero, $class['perk_type']) : 0,
+                                    'skill' => $skill,
+                                    'rank' => $rank,
+                                    'description' => $heroCalculator->getPassiveDescription($hero, $skill['perk_type']),
+                                    'baseBonus' => $passiveBonusMultiplier > 1 ? $heroCalculator->getPassiveBonus($hero, $skill['perk_type']) : 0,
+                                    'canRankUp' => $heroCalculator->canRankUpSkill($hero, $skill['key']),
+                                    'blocker' => $heroCalculator->getRankUpBlocker($hero, $skill['key']),
+                                    'atMaxRank' => $rank >= \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK,
+                                    'atLevelCap' => $rank >= $maxSkillRank,
                                 ];
-                                if ($isActiveClass || $experience > 0) {
-                                    $playedClasses[] = $row;
+                                if ($rank > 0) {
+                                    $rankedSkills[] = $row;
                                 } else {
-                                    $unplayedClasses[] = $row;
+                                    $unrankedSkills[] = $row;
                                 }
                             }
                         @endphp
-                        <div class="hero-banner">
-                            <div class="hero-medallion" title="Class: {{ $heroHelper->getClassDisplayName($hero->class) }}" data-bs-toggle="tooltip">
-                                <i class="ra {{ $heroHelper->getClassIcon($hero->class) }}"></i>
-                            </div>
-                            <div class="hero-identity">
-                                <div class="hero-title">
-                                    <span class="hero-name">{{ $hero->name }}</span>
-                                    <span class="hero-subtitle">Level {{ $heroLevel }} {{ $heroHelper->getClassDisplayName($hero->class) }}</span>
-                                </div>
-                                <div class="hero-xp-bar"><div style="width: {{ round($levelProgress, 1) }}%"></div></div>
-                                <div class="hero-xp-text">
-                                    @if ($isMaxLevel)
-                                        {{ number_format(rfloor($hero->experience)) }} XP · Max level
-                                    @else
-                                        {{ number_format(rfloor($hero->experience)) }} / {{ number_format($nextLevelXp) }} XP · {{ number_format(ceil($nextLevelXp - $hero->experience)) }} to level {{ $heroLevel + 1 }}
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
+                        @include('partials.dominion.hero-banner')
 
                         <div class="row g-4 mt-0">
                             <div class="col-xl-6">
                                 <div class="hero-section-head"><i class="ra ra-tower"></i> Dominion Bonuses</div>
                                 <div class="hero-tiles">
-                                    @foreach ($hero->upgrades->where('type', 'directive') as $upgrade)
+                                    @foreach ($hero->upgrades->filter(fn ($upgrade) => $upgrade->type === 'directive' || (int) $upgrade->level === 0) as $upgrade)
                                         @include('partials.dominion.hero-upgrade-tile', ['upgrade' => $upgrade, 'level' => $upgrade->level, 'types' => [$upgrade->type]])
                                     @endforeach
                                     @foreach ($dominionSlots as $level => $slot)
@@ -166,28 +147,39 @@
                                     @endforeach
                                 </div>
 
-                                <div class="hero-sub-label">Class bonuses</div>
+                                <div class="hero-sub-label">
+                                    Skills
+                                    <span class="float-end hero-renown" data-hero-renown="{{ floor($availableRenown) }}">
+                                        <b>{{ number_format(floor($availableRenown)) }}</b> Renown
+                                        @if ($shrineRenownPerHour > 0)
+                                            · +{{ number_format($shrineRenownPerHour, 1) }}/hr from shrines
+                                        @endif
+                                    </span>
+                                </div>
                                 <div class="hero-classes">
-                                    @foreach ($playedClasses as $row)
-                                        @include('partials.dominion.hero-class-row', ['row' => $row])
+                                    @foreach ($rankedSkills as $row)
+                                        @include('partials.dominion.hero-skill-row', ['row' => $row])
                                     @endforeach
-                                    @if ($unplayedClasses)
-                                        <div class="collapse" id="hero-unplayed-classes">
-                                            @foreach ($unplayedClasses as $row)
-                                                @include('partials.dominion.hero-class-row', ['row' => $row])
+                                    @if ($unrankedSkills)
+                                        <div class="collapse{{ $rankedSkills ? '' : ' show' }}" id="hero-unranked-skills">
+                                            @foreach ($unrankedSkills as $row)
+                                                @include('partials.dominion.hero-skill-row', ['row' => $row])
                                             @endforeach
                                         </div>
-                                        <button type="button" class="hero-classes-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#hero-unplayed-classes" aria-expanded="false" aria-controls="hero-unplayed-classes">
-                                            <span class="when-collapsed">Show {{ count($unplayedClasses) }} more classes</span>
-                                            <span class="when-expanded">Show fewer classes</span>
-                                        </button>
+                                        @if ($rankedSkills)
+                                            <button type="button" class="hero-classes-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#hero-unranked-skills" aria-expanded="false" aria-controls="hero-unranked-skills">
+                                                <span class="when-collapsed">Show {{ count($unrankedSkills) }} more skills</span>
+                                                <span class="when-expanded">Show fewer skills</span>
+                                            </button>
+                                        @endif
                                     @endif
                                 </div>
-                                @if ($passiveBonusMultiplier > 1)
-                                    <div class="hero-classes-note">
-                                        Your hero bonuses are being increased by {{ number_format(($passiveBonusMultiplier - 1) * 100, 2) }}%
-                                    </div>
-                                @endif
+                                <div class="hero-classes-note">
+                                    Each rank costs {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_RANK) }} Renown and can't exceed your hero's level ({{ $maxSkillRank }}).
+                                    @if ($passiveBonusMultiplier > 1)
+                                        Your hero bonuses are being increased by {{ number_format(($passiveBonusMultiplier - 1) * 100, 2) }}%.
+                                    @endif
+                                </div>
                             </div>
 
                             <div class="col-xl-6">
@@ -242,7 +234,7 @@
                                     </tr>
                                 </thead>
                                 @foreach ($dominionUpgrades as $upgrade)
-                                    <tr class="hero-upgrade {{ $heroCalculator->canUnlockUpgrade($hero, $upgrade) ? 'text-default' : 'text-muted' }}" data-level="{{ $upgrade->type === 'directive' ? '--' : $upgrade->level }}">
+                                    <tr class="hero-upgrade {{ $heroCalculator->canUnlockUpgrade($hero, $upgrade) ? 'text-default' : 'text-muted' }}" data-level="{{ $upgrade->type === 'directive' || (int) $upgrade->level === 0 ? '--' : $upgrade->level }}">
                                         <td class="text-center{{ in_array($upgrade->key, $unlockedUpgrades) ? ' text-green' : null }}">
                                             @if (in_array($upgrade->key, $unlockedUpgrades))
                                                 <i class="fa fa-check"></i>
@@ -259,7 +251,7 @@
                                             </label>
                                         </td>
                                         <td>
-                                            {{ $upgrade->type === 'directive' ? '--' : $upgrade->level }}
+                                            {{ $upgrade->type === 'directive' || (int) $upgrade->level === 0 ? '--' : $upgrade->level }}
                                         </td>
                                         <td>
                                             <label for="upgrade_{{ $upgrade->key }}" style="font-weight: normal;">
@@ -350,7 +342,7 @@
                                                 <label for="loadout_{{ $option->key }}" style="font-weight: normal;">
                                                     {{ $heroHelper->getLoadoutOptionDescription($option) }}
                                                     @include('partials.dominion.hero-rules-tooltip', ['option' => $option])
-                                                    @if (!$isAvailable || $heroHelper->isClassLoadoutOption($option))
+                                                    @if (!$isAvailable || $heroHelper->isSignatureLoadoutOption($option))
                                                         <br/><small class="text-muted">{{ $heroHelper->getLoadoutOptionRequirement($option) }}</small>
                                                     @endif
                                                 </label>
@@ -374,47 +366,69 @@
                     <span class="card-title">Information</span>
                 </div>
                 <div class="card-body">
-                    <p>Your hero gains experience and levels up, increasing its class bonuses and unlocking new upgrades.</p>
-                    <p>Your hero gains 1 XP per acre gained from invasion (against dominions at least 75% of your size), 0.8 XP per acre explored, 0.5 XP per spy strength spent on successful espionage operations (excluding theft), and 1 XP per wizard strength spent on successful magic operations.</p>
-                    <p>Your hero loses 1 XP per acre lost from invasion, however this loss cannot exceed the XP required to maintain its current level.</p>
-                    <p>You can change your hero class at any time, but you'll pay a penalty of {{ \OpenDominion\Calculators\Dominion\HeroCalculator::CLASS_CHANGE_XP_PENALTY }} XP. Any bonuses you've acquired from other classes will be halved while inactive.</p>
-                    <p>Advanced hero classes have special requirements to select and unlock additional upgrades on first use. All hero upgrades are <b>permanent</b>, but your combat loadout can be changed at any time.</p>
-                    <p>There is a {{ \OpenDominion\Calculators\Dominion\HeroCalculator::CLASS_CHANGE_COOLDOWN_HOURS }} hour cooldown between class changes.</p>
-                    @if ($hero && !$heroCalculator->canChangeClass($hero))
-                        <p>You cannot change your hero class for another {{ $heroCalculator->hoursUntilClassChange($hero) }} hours.</p>
+                    @php($heroClass = $hero?->class === null ? null : $heroHelper->getClasses()->get($hero->class))
+                    @if ($heroClass !== null)
+                        <p>As a {{ $heroClass['name'] }}, your hero gains:</p>
+                        <ul data-hero-experience-rates>
+                            @foreach ($heroHelper->getClassExperienceRates($heroClass) as $rate)
+                                <li>{{ $rate }}</li>
+                            @endforeach
+                            @if ($heroCalculator->getClassOpsXpCap($heroClass) > 0)
+                                <li>up to {{ number_format($heroCalculator->getClassOpsXpCap($heroClass)) }} XP a day from operations and spells</li>
+                            @endif
+                            <li>10 XP per bounty</li>
+                        </ul>
+                    @else
+                        <p>Your hero's class decides where it gains experience:</p>
+                        <ul>
+                            @foreach ($heroHelper->getBasicClasses() as $class)
+                                <li><b>{{ $class['name'] }}</b>: {{ $heroHelper->getClassExperienceSourcesDisplay($class) }}</li>
+                            @endforeach
+                        </ul>
                     @endif
+                    <p>Each hero level is worth {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_LEVEL) }} Renown, and shrines generate more over time. Spend {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_RANK) }} Renown to raise a skill one rank. A skill's rank can't exceed your hero's level, up to rank {{ \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK }}. Every skill gives its full bonus, and rank {{ \OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts::SIGNATURE_RANK }} unlocks its signature for your combat loadout. Ranks are <b>permanent</b>.</p>
+                    <p>Before the round starts you can change class freely. After that, your hero can change class once: it drops to half its level, upgrades above that level are cleared, and every skill rank is refunded. A Scion cannot invade or change class again.</p>
+                    @if ($hero !== null)
+                        <p id="hero-class-change">
+                            @if ($heroCalculator->getAvailableClassChanges($hero)->isNotEmpty())
+                                <a href="{{ route('dominion.heroes.class') }}" class="btn btn-secondary btn-sm">Change class</a>
+                            @elseif ($hero->class === 'scion')
+                                <i>A Scion cannot change class.</i>
+                            @elseif ($heroCalculator->hasChangedClass($hero))
+                                <i>Your hero has changed class this round.</i>
+                            @else
+                                <i>There is no class your hero can change to right now.</i>
+                            @endif
+                        </p>
+                    @endif
+                    <p>All hero upgrades are <b>permanent</b>, but your combat loadout can be changed at any time.</p>
                 </div>
             </div>
 
-            @if ($hero)
-                <div class="card">
-                    <div class="card-header">
-                        <span class="card-title">Level Bonuses</span>
-                    </div>
-                    <div class="card-body table-responsive">
-                        <table class="table table-sm table-striped">
-                            <thead>
-                                <tr>
-                                    <th>Level</th>
-                                    <th>XP</th>
-                                    <th>{{ $heroHelper->getClassDisplayName($hero->class) }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($heroCalculator->getExperienceLevels() as $level)
-                                    @if ($level['level'] !== 0)
-                                        <tr class="{{ $heroCalculator->getHeroLevel($hero) == $level['level'] ? 'table-active' : null }}">
-                                            <td>{{ $level['level'] }}</td>
-                                            <td>{{ number_format($level['xp']) }}</td>
-                                            <td>{{ number_format($heroCalculator->calculatePassiveBonus($heroHelper->getPassivePerkType($hero->class), $level['level']), 2) }}%</td>
-                                        </tr>
-                                    @endif
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Levels</span>
                 </div>
-            @endif
+                <div class="card-body">
+                    <table class="table table-sm table-striped mb-0" id="hero-levels">
+                        <thead>
+                            <tr>
+                                <th>Level</th>
+                                <th class="text-end">XP</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($heroCalculator->getExperienceLevels()->where('level', '>', 0) as $level)
+                                <tr @class(['table-active fw-bold' => $hero !== null && $level['level'] == $heroCalculator->getHeroLevel($hero)]) data-level="{{ $level['level'] }}">
+                                    <td>{{ $level['level'] }}</td>
+                                    <td class="text-end">{{ number_format($level['xp']) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
         </div>
 
     </div>

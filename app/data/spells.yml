@@ -701,6 +701,7 @@ feast_of_blood:
 martyrdom:
   name: Martyrdom
   category: effect
+  active: false
   school: null
   cost_mana: 0
   cost_strength: 0

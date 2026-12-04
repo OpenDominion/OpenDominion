@@ -622,6 +622,7 @@ class DominionFactory
             'military_archmages' => 0,
 
             'discounted_land' => 0,
+            'hero_renown' => 0,
             'highest_land_achieved' => 350,
             'royal_guard_active_at' => null,
             'elite_guard_active_at' => null,

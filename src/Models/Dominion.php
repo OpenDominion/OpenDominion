@@ -39,6 +39,7 @@ use OpenDominion\Services\Dominion\SelectorService;
  * @property int $fireball_meter
  * @property int $lightning_bolt_meter
  * @property float $relic_search_meter
+ * @property float $hero_renown Renown earned from shrines; level Renown and Renown spent on skill ranks are derived
  * @property bool $daily_platinum
  * @property bool $daily_land
  * @property int $daily_actions
@@ -152,6 +153,7 @@ class Dominion extends AbstractModel
         'spy_strength' => 'float',
         'wizard_strength' => 'float',
         'relic_search_meter' => 'float',
+        'hero_renown' => 'float',
         'spy_mastery' => 'integer',
         'wizard_mastery' => 'integer',
         'resilience' => 'integer',

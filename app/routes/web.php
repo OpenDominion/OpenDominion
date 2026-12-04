@@ -159,8 +159,9 @@ $router->group(['middleware' => 'auth'], static function (Router $router) {
             $router->post('heroes')->uses('Dominion\HeroController@postHeroes');
             $router->post('heroes/create')->uses('Dominion\HeroController@postCreateHero')->name('heroes.create');
             $router->post('heroes/loadout')->uses('Dominion\HeroController@postLoadout')->name('heroes.loadout');
-            $router->get('heroes/class/{class}')->uses('Dominion\HeroController@getChangeClass')->name('heroes.change-class');
-            $router->post('heroes/class/{class}')->uses('Dominion\HeroController@postChangeClass');
+            $router->post('heroes/skills')->uses('Dominion\HeroController@postSkills')->name('heroes.skills');
+            $router->get('heroes/class')->uses('Dominion\HeroController@getClass')->name('heroes.class');
+            $router->post('heroes/class')->uses('Dominion\HeroController@postClass');
             $router->get('heroes/battles')->uses('Dominion\HeroController@getBattles')->name('heroes.battles');
             $router->post('heroes/battles')->uses('Dominion\HeroController@postBattles');
             $router->get('heroes/battles/action/delete')->uses('Dominion\HeroController@getDeleteCombatAction')->name('heroes.battles.action.delete');

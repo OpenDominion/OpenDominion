@@ -437,6 +437,16 @@ body:not(.layout-top-nav) .app-header {
   color: var(--hero-banner-muted);
 }
 
+.hero-banner-badge {
+  align-self: center;
+  padding: 1px 7px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, .3);
+}
+
 .hero-section-head {
   display: flex;
   align-items: center;
@@ -604,7 +614,7 @@ body:not(.layout-top-nav) .app-header {
     box-shadow: inset 3px 0 0 var(--bs-info);
   }
 
-  &.unplayed {
+  &.unplayed > :not(form) {
     opacity: .6;
   }
 

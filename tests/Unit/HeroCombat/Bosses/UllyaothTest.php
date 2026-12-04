@@ -362,7 +362,7 @@ class UllyaothTest extends TestCase
 
         $this->assertEquals(2, $encounter->minPartySize());
         $this->assertEquals(2, $encounter->maxPartySize());
-        $this->assertEquals(['titan_spear'], $encounter->playerGrants($this->named($this->battle, 'Alice'), []));
+        $this->assertEquals(['titan_spear'], $encounter->playerGrants($this->named($this->battle, 'Alice'), [], null));
         $this->assertTrue($this->battle->effects->has($this->champion(), 'undying'));
     }
 }

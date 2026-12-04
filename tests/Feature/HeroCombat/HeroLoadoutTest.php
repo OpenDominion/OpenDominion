@@ -6,8 +6,9 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Notification;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Exceptions\GameException;
+use OpenDominion\Helpers\HeroHelper;
 use OpenDominion\Helpers\NotificationHelper;
-use OpenDominion\HeroCombat\Content\Loadouts\HeroClassLoadouts;
+use OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts;
 use OpenDominion\HeroCombat\Content\Loadouts\LoadoutOption;
 use OpenDominion\HeroCombat\Content\Loadouts\LoadoutSlot;
 use OpenDominion\Models\Dominion;
@@ -43,16 +44,22 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
     /**
      * @param array<string, array<string, mixed>> $classData
      */
-    protected function dominionWithHero(float $experience, string $class = 'blacksmith', array $classData = []): Dominion
+    /**
+     * A hero at this experience. Without explicit skill ranks, the given skill is ranked as high
+     * as the hero's level allows.
+     *
+     * @param array<string, int>|null $skills
+     */
+    protected function dominionWithHero(float $experience, string $skill = 'blacksmith', ?array $skills = null): Dominion
     {
         $dominion = $this->createDominionWithLegacyStats($this->createUser(), $this->round, Race::where('name', 'Human')->firstOrFail());
 
-        Hero::create([
-            'dominion_id' => $dominion->id,
+        $level = (int) $this->heroCalculator->getExperienceLevel($experience);
+        $skills ??= $level > 0 ? [$skill => min($level, HeroCalculator::MAX_SKILL_RANK)] : [];
+
+        Hero::factory()->ownedBy($dominion)->withSkills($skills)->create([
             'name' => 'Loadout Hero',
-            'class' => $class,
             'experience' => $experience,
-            'class_data' => $classData,
         ]);
 
         return $dominion->refresh();
@@ -115,7 +122,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testEveryClassCanEquipBladeFlurryAndWhirlwindAtLevelFive(): void
     {
-        foreach (array_keys(HeroClassLoadouts::SIGNATURES) as $class) {
+        foreach (array_keys(HeroSkillLoadouts::SIGNATURES) as $class) {
             $this->assertSame([], $this->availableKeys($this->dominionWithHero(1750, $class)->hero, LoadoutSlot::Ability), "{$class} at level 4");
 
             $available = $this->availableKeys($this->dominionWithHero(2300, $class)->hero, LoadoutSlot::Ability);
@@ -124,27 +131,24 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
         }
     }
 
-    public function testClassAbilitiesIncludeInactiveClassesAtLevelFive(): void
+    public function testSignaturesOpenForEverySkillAtRankFive(): void
     {
-        $hero = $this->dominionWithHero(2300, 'blacksmith', [
-            'farmer' => ['key' => 'farmer', 'level' => 5, 'experience' => 2300],
-            'alchemist' => ['key' => 'alchemist', 'level' => 4, 'experience' => 1750],
-        ])->hero;
+        $hero = $this->dominionWithHero(5000, 'blacksmith', ['blacksmith' => 5, 'farmer' => 5, 'alchemist' => 4])->hero;
 
         $this->assertEqualsCanonicalizing(['forge', 'blade_flurry', 'whirlwind'], $this->availableKeys($hero, LoadoutSlot::Ability));
-        $this->assertContains('hardiness', $this->availableKeys($hero, LoadoutSlot::Technique), 'Farmer level 5, inactive');
-        $this->assertNotContains('volatile_mixture', $this->availableKeys($hero, LoadoutSlot::Ability), 'Alchemist level 4');
+        $this->assertContains('hardiness', $this->availableKeys($hero, LoadoutSlot::Technique), 'Farmer rank 5');
+        $this->assertNotContains('volatile_mixture', $this->availableKeys($hero, LoadoutSlot::Ability), 'Alchemist rank 4');
     }
 
-    public function testChangingClassKeepsAccessAndTheLoadout(): void
+    public function testRankingUpASkillKeepsTheLoadout(): void
     {
         $dominion = $this->dominionWithHero(10000);
         $this->heroActionService->updateLoadout($dominion, 'riposte', 'forge', ['greatsword', 'hooded_cloak']);
 
-        $this->heroActionService->changeClass($dominion->refresh(), 'farmer');
+        $this->heroActionService->rankUpSkill($dominion->refresh(), 'farmer');
 
         $hero = $dominion->refresh()->hero;
-        $this->assertEquals(0, $this->heroCalculator->getHeroLevel($hero));
+        $this->assertEquals(1, $hero->skills['farmer']);
         $this->assertEquals(['riposte'], $this->equippedKeys($hero, LoadoutSlot::Technique));
         $this->assertEquals(['forge'], $this->equippedKeys($hero, LoadoutSlot::Ability));
         $this->assertEquals(['greatsword', 'hooded_cloak'], $this->equippedKeys($hero, LoadoutSlot::Gear));
@@ -355,13 +359,13 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
         $this->assertSame([], $this->heroCalculator->getNewLoadoutSlots($hero, 1200));
     }
 
-    public function testReachingClassLevelFiveOnAHighLevelHeroCountsAsNew(): void
+    public function testSignaturesNeedRankFiveEvenOnAHighLevelHero(): void
     {
-        $hero = $this->dominionWithHero(2300, 'alchemist', [
-            'blacksmith' => ['key' => 'blacksmith', 'level' => 9, 'experience' => 5000],
-        ])->hero;
+        $hero = $this->dominionWithHero(5000, 'alchemist', ['alchemist' => 4, 'blacksmith' => 5])->hero;
 
-        $this->assertEquals(['ability'], $this->heroCalculator->getNewLoadoutSlots($hero, 1750));
+        $abilities = $this->availableKeys($hero, LoadoutSlot::Ability);
+        $this->assertContains('forge', $abilities);
+        $this->assertNotContains('volatile_mixture', $abilities);
     }
 
     public function testLevelUpNotificationMentionsNewCombatOptions(): void
@@ -373,10 +377,11 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
         $hero->save();
 
         Notification::assertSentTo($dominion, WebNotification::class, function (WebNotification $notification) use ($dominion) {
-            $data = $notification->toArray($dominion);
+            $data = $notification->toArray($dominion)['data'];
 
-            return $data['data']['unlocks'] === ['technique', 'gear']
-                && $data['message'] === 'Your hero reached level 3. New techniques and gear available for your combat loadout.';
+            return $data['level'] == 3
+                && $data['renown'] == HeroCalculator::RENOWN_PER_LEVEL
+                && $data['unlocks'] === ['technique', 'gear'];
         });
     }
 
@@ -389,22 +394,47 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
         $hero->save();
 
         Notification::assertSentTo($dominion, WebNotification::class, function (WebNotification $notification) use ($dominion) {
-            return $notification->toArray($dominion)['message'] === 'Your hero reached level 4.';
+            return $notification->toArray($dominion)['data']['unlocks'] === [];
         });
+    }
+
+    public function testLevelUpNotificationCountsEveryLevelGained(): void
+    {
+        $dominion = $this->dominionWithHero(700);
+        $hero = $dominion->hero;
+
+        $hero->experience = 1750;
+        $hero->save();
+
+        Notification::assertSentTo($dominion, WebNotification::class, function (WebNotification $notification) use ($dominion) {
+            $data = $notification->toArray($dominion)['data'];
+
+            return $data['level'] == 4 && $data['renown'] == 2 * HeroCalculator::RENOWN_PER_LEVEL;
+        });
+    }
+
+    public function testLosingExperienceSendsNoLevelNotification(): void
+    {
+        $dominion = $this->dominionWithHero(1750);
+        $hero = $dominion->hero;
+
+        $hero->experience = 1200;
+        $hero->save();
+
+        Notification::assertNothingSent();
     }
 
     public function testNotificationMessagesHandleOldAndCombinedData(): void
     {
         $helper = $this->app->make(NotificationHelper::class);
 
-        $this->assertEquals(
-            'Your hero reached level 4.',
-            $helper->getNotificationMessage('irregular_dominion', 'hero_level', ['level' => 4]),
-            'Notifications stored before loadouts have no unlocks'
-        );
-        $this->assertEquals(
-            'Your hero reached level 9. New techniques, abilities and gear available for your combat loadout.',
-            $helper->getNotificationMessage('irregular_dominion', 'hero_level', ['level' => 9, 'unlocks' => ['technique', 'ability', 'gear']])
-        );
+        $legacy = $helper->getNotificationMessage('irregular_dominion', 'hero_level', ['level' => 4]);
+        $this->assertStringContainsString('4', $legacy, 'Notifications stored before loadouts have no unlocks');
+        $this->assertStringNotContainsString('Renown', $legacy, 'Notifications stored before Renown leave it out');
+
+        $unlocks = ['technique', 'ability', 'gear'];
+        $combined = $helper->getNotificationMessage('irregular_dominion', 'hero_level', ['level' => 9, 'renown' => 2000, 'unlocks' => $unlocks]);
+        $this->assertStringContainsString('2,000', $combined);
+        $this->assertStringContainsString($this->app->make(HeroHelper::class)->getLoadoutSlotPhrase($unlocks), $combined);
     }
 }

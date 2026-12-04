@@ -329,7 +329,7 @@ class RaidSeeder extends Seeder
             ],
             'bonuses' => [
                 'race' => ['human' => 1.25, 'dwarf' => 1.2],
-                'hero_class' => [
+                'hero_skill' => [
                     'alchemist' => 1.2,
                     'blacksmith' => 1.3,
                 ],

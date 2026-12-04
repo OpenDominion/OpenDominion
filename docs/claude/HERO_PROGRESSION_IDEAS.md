@@ -23,7 +23,7 @@ Balance numbers come from `php artisan hero-combat:simulate`: Tactician vs Tacti
 | Simultaneous resolution | Damage and healing land together before anyone is defeated; the order of combatant ids decides nothing | `feature/hero-progression` |
 | Borrowed heroes | Pilot a realmmate's hero in party-enabled encounters, live or practice; no owner reward | `feature/hero-progression` |
 | Tactician + simulator | Game-theory AI and `hero-combat:simulate` for PvP balance. Analysis only, not in the game. | `feature/hero-progression` |
-| Release gating | `app/config/heroes.php`: `loadout_slots` (gear only for release 1; techniques and abilities show as coming soon) and `daily_pvp_experience` (off) | `feature/hero-progression` |
+| Release gating | `app/config/heroes.php`: `loadout_slots` (gear only for release 1; techniques and abilities show as coming soon) and `daily_pvp_experience` (off; removed in the classes rework, where daily PvP experience became the Champion class's reward) | `feature/hero-progression` |
 | 2v2 PvP queue | Queue for 1v1 or 2v2. A 2v2 is two players, each piloting their hero plus an identical templated Sellsword (base stats at the lower hero's level, no credit). The battles page shows whether someone is waiting and polls for changes for 2 minutes | `feature/hero-progression` |
 
 Class abilities and passives reach heroes only through the loadout; `HeroClassLoadouts` no longer grants them by active class. Some are also used by PvE enemies (Shadow Strike; the old Hardiness lives on for enemies as Cling to Life).

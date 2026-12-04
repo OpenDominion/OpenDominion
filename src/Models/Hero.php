@@ -2,6 +2,8 @@
 
 namespace OpenDominion\Models;
 
+use Database\Factories\HeroFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Services\NotificationService;
 
@@ -11,11 +13,11 @@ use OpenDominion\Services\NotificationService;
  * @property int $id
  * @property int $dominion_id
  * @property string $name
- * @property string $class
+ * @property string|null $class playstyle class key (vanguard, shadow, champion, scion)
  * @property int $experience
- * @property array $class_data
+ * @property array<string, int>|null $skills skill key => rank
  * @property array{technique?: string|null, ability?: string|null, gear?: string[]}|null $loadout equipped combat option keys by slot
- * @property \Illuminate\Support\Carbon|null $last_class_change_at
+ * @property \Illuminate\Support\Carbon|null $class_changed_at when the hero used its one class change after round start
  * @property \Illuminate\Support\Carbon|null $last_pvp_reward_at when the hero last earned its daily PvP battle experience
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
@@ -28,24 +30,31 @@ use OpenDominion\Services\NotificationService;
  */
 class Hero extends AbstractModel
 {
+    use HasFactory;
+
     protected $fillable = [
         'dominion_id',
         'name',
         'class',
         'experience',
-        'class_data',
+        'skills',
         'loadout',
-        'last_class_change_at',
+        'class_changed_at',
     ];
 
     protected $casts = [
-        'class_data' => 'array',
+        'skills' => 'array',
         'loadout' => 'array',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
-        'last_class_change_at' => 'datetime',
+        'class_changed_at' => 'datetime',
         'last_pvp_reward_at' => 'datetime',
     ];
+
+    protected static function newFactory(): HeroFactory
+    {
+        return HeroFactory::new();
+    }
 
     public function dominion()
     {
@@ -139,11 +148,11 @@ class Hero extends AbstractModel
 
             $previousLevel = $heroCalculator->getExperienceLevel($original['experience']);
             $currentLevel = $heroCalculator->getHeroLevel($this);
-            if ($previousLevel != $currentLevel) {
-                // TODO: Update class_data array?
+            if ($currentLevel > $previousLevel) {
                 $notificationService = app(NotificationService::class);
                 $notificationService->queueNotification('hero_level', [
                     'level' => $currentLevel,
+                    'renown' => ($currentLevel - $previousLevel) * HeroCalculator::RENOWN_PER_LEVEL,
                     'unlocks' => $heroCalculator->getNewLoadoutSlots($this, $original['experience']),
                 ])->sendNotifications($this->dominion, 'irregular_dominion');
             }

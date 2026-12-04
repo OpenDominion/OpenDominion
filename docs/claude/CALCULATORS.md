@@ -122,9 +122,17 @@ Castle improvement effectiveness.
 
 ### HeroCalculator
 Hero XP and perk computation. (Battle stats and damage live in the hero combat engine: `HeroCombat/Engine/Stats/StatCalculator` and `Damage/DamageResolver`.)
-- `getExperienceGain()` from invasions, exploration, spying, magic
-- `getHeroPerkMultiplier()`, `getPassiveBonus()`
-- `INACTIVE_CLASS_PENALTY` = 0.5, `CLASS_CHANGE_COOLDOWN_HOURS` = 96
+- `getRawExperienceGain()` = value × the hero class's `xp` coefficient for the source (`getExperienceCoefficient()`; 0 if the class doesn't list it). `getExperienceGain()` multiplies by `getExperienceMultiplier()` (racial, wonder and round perk `hero_experience`; shrines no longer count)
+- `getDailyOpsXpCap()`: the class's `ops_xp_cap` (30 Vanguard/Champion, 120 Shadow/Scion), else `DEFAULT_OPS_XP_CAP` (60) for a class with ops coefficients, else 0 (also 0 for a removed class)
+- `getCappedRawOpsExperience(dominion, value, source)`: raw spy/magic XP limited to what's left of the daily cap (raid ops tactics use it)
+- Class change: `getClassChangeBlocker()`/`canChangeClass()`/`getAvailableClassChanges()`, `getLevelAfterClassChange()` (halved after round start), `hasChangedClass()`. `getClassChangePreview(hero, class)` returns the new level and XP, cleared/kept/granted upgrades, optional upgrades (the class's non-directive level-0 upgrades, e.g. Revised Strategy), refunded ranks, Renown and max rank afterwards, and loadout options lost; the class change page shows it and `HeroActionService::changeClass()` applies it
+- `getClassOpsXpCap(class)`: a class definition's daily ops XP cap (`getDailyOpsXpCap()` uses it for the hero's class)
+- `getDailyBattleExperience(hero)` / `getTournamentWinExperience(hero)`: the class's flat `daily_battle_xp` / `tournament_win_xp` (Champion only; 0 otherwise)
+- Upgrades: `getUpgradeSlots()`/`canUnlockUpgrade()` key on `heroes.class`; inactive upgrades (the old doctrines, Martyrdom) and level-0 upgrades (class change only) can't be picked. `getTechRefund(dominion, upgrade)`: research points a `tech_refund` upgrade returns
+- `getHeroPerkMultiplier()`, `getPassiveBonus()` (skill coefficient × rank; every ranked skill gives its full bonus), `getPassiveBonusMultiplier()` (shrines)
+- Skills and Renown: `getSkillRank()`, `getReachedSkills()` (rank ≥ 1), `getMaxSkillRank()` (min(level, `MAX_SKILL_RANK` = 10)), `getLevelRenown()` (`RENOWN_PER_LEVEL` = 1000 × level), `getSpentRenown()` (`RENOWN_PER_RANK` = 1000 × Σ ranks), `getAvailableRenown()` (level + `dominions.hero_renown` − spent), `getShrineRenownPerHour()` (`SHRINE_RENOWN_PER_HOUR` = 20 at `SHRINE_RENOWN_MAX_RATIO` = 5% shrines, linear below), `canRankUpSkill()`/`canRankUpAnySkill()`/`getRankUpBlocker()`
+- `getShrineRatio()` feeds both the shrine multipliers and shrine Renown
+- `getCombatLevel()` = hero level
 - `getAvailableLoadoutOptions()` merges `getRelicLoadoutOptions()` (held, unlisted equipment relics as gear keyed `relic_{id}`) into the gear slot
 
 ### RelicCalculator

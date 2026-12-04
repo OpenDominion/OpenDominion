@@ -68,12 +68,10 @@ class BorrowedHeroTest extends AbstractBrowserKitTestCase
     protected function dominionWithHero(string $heroName, ?Realm $realm = null): Dominion
     {
         $dominion = $this->createDominionWithLegacyStats($this->createUser(), $this->round, Race::where('name', 'Human')->firstOrFail(), $realm ?? $this->realm);
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $dominion->id,
             'name' => $heroName,
-            'class' => 'blacksmith',
             'experience' => 2000,
-            'class_data' => [],
         ]);
 
         return $dominion->refresh();
@@ -134,7 +132,7 @@ class BorrowedHeroTest extends AbstractBrowserKitTestCase
         $pilot = $this->dominionWithHero('Pilot');
         $owner = $this->dominionWithHero('Lender');
         $pilot->hero->update(['experience' => 5000, 'loadout' => ['technique' => 'feint']]);
-        $owner->hero->update(['experience' => 5000, 'loadout' => ['technique' => 'backstab', 'ability' => 'forge', 'gear' => ['greatsword']]]);
+        $owner->hero->update(['experience' => 5000, 'skills' => ['blacksmith' => 5], 'loadout' => ['technique' => 'backstab', 'ability' => 'forge', 'gear' => ['greatsword']]]);
 
         $battle = $this->heroBattleService->createPracticeBattle($pilot->fresh(), 'test_party', [$owner->hero->fresh()]);
         $borrowed = $this->combatantOfHero($battle, $owner->hero);
@@ -165,7 +163,7 @@ class BorrowedHeroTest extends AbstractBrowserKitTestCase
         $pilot = $this->dominionWithHero('Pilot');
         $equipped = $this->dominionWithHero('Lender');
         $unequipped = $this->dominionWithHero('Idle');
-        $equipped->hero->update(['experience' => 5000, 'loadout' => ['technique' => 'backstab', 'ability' => 'forge', 'gear' => ['greatsword']]]);
+        $equipped->hero->update(['experience' => 5000, 'skills' => ['blacksmith' => 5], 'loadout' => ['technique' => 'backstab', 'ability' => 'forge', 'gear' => ['greatsword']]]);
         $this->actingAs($pilot->user);
         $this->selectDominion($pilot);
 

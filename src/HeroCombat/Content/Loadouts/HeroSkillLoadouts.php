@@ -3,17 +3,18 @@
 namespace OpenDominion\HeroCombat\Content\Loadouts;
 
 /**
- * The basic actions every hero brings to battle, and each class's signature: the ability or
- * technique a hero can equip once that class reaches UNLOCK_CLASS_LEVEL.
+ * The basic actions every hero brings to battle, and the signatures: the ability or technique
+ * a hero can equip once a skill reaches SIGNATURE_RANK, or a class's at that hero level.
  */
-class HeroClassLoadouts
+class HeroSkillLoadouts
 {
     public const BASIC_ABILITIES = ['attack', 'defend', 'focus', 'counter', 'recover'];
 
     /**
-     * Class level (active or not) needed before its signature can be equipped.
+     * Skill rank needed before its signature can be equipped. A class signature needs this
+     * hero level instead.
      */
-    public const UNLOCK_CLASS_LEVEL = 5;
+    public const SIGNATURE_RANK = 5;
 
     /**
      * Abilities that replace a basic ability when granted.
@@ -24,8 +25,7 @@ class HeroClassLoadouts
     ];
 
     /**
-     * Each class's signature ability or technique. The Scion has none until its replacement
-     * for Last Stand is designed.
+     * Each skill's signature ability or technique.
      *
      * @var array<string, string>
      */
@@ -38,15 +38,33 @@ class HeroClassLoadouts
         'healer' => 'mending',
         'infiltrator' => 'shadow_strike',
         'sorcerer' => 'channeling',
+    ];
+
+    /**
+     * Each class's signature, open to a hero of that class.
+     *
+     * @var array<string, string>
+     */
+    public const CLASS_SIGNATURES = [
         'scholar' => 'combat_analysis',
     ];
+
+    /**
+     * The skill whose signature this is, or null if it isn't tied to a skill.
+     */
+    public function skillFor(string $key): ?string
+    {
+        $skill = array_search($key, self::SIGNATURES, true);
+
+        return $skill === false ? null : $skill;
+    }
 
     /**
      * The class whose signature this is, or null if it isn't tied to a class.
      */
     public function classFor(string $key): ?string
     {
-        $class = array_search($key, self::SIGNATURES, true);
+        $class = array_search($key, self::CLASS_SIGNATURES, true);
 
         return $class === false ? null : $class;
     }

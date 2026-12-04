@@ -975,13 +975,13 @@ class RaidCalculatorTest extends AbstractBrowserKitTestCase
         $this->assertEquals(1.0, $multiplier);
     }
 
-    public function testGetTacticBonusMultiplier_WithMatchingHeroClassBonus_ReturnsHeroClassMultiplier()
+    public function testGetTacticBonusMultiplier_WithMatchingHeroSkillBonus_ReturnsHeroSkillMultiplier()
     {
         // Arrange - Create a hero for the dominion
-        $hero = Hero::create([
+        $hero = Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'infiltrator',
+            'skills' => ['infiltrator' => 1],
             'experience' => 0,
         ]);
         $this->dominion->setRelation('hero', $hero);
@@ -991,7 +991,7 @@ class RaidCalculatorTest extends AbstractBrowserKitTestCase
             'type' => 'investment',
             'name' => 'Test Tactic',
             'attributes' => ['points_awarded' => 100],
-            'bonuses' => ['hero_class' => ['infiltrator' => 1.3]],
+            'bonuses' => ['hero_skill' => ['infiltrator' => 1.3]],
         ]);
 
         // Act
@@ -1001,7 +1001,77 @@ class RaidCalculatorTest extends AbstractBrowserKitTestCase
         $this->assertEquals(1.3, $multiplier);
     }
 
-    public function testGetTacticBonusMultiplier_WithNoHero_IgnoresHeroClassBonus()
+    public function testGetTacticBonusMultiplier_UnrankedSkillGetsNoBonus()
+    {
+        $hero = Hero::factory()->ownedBy($this->dominion)->withSkills(['farmer' => 3])->create();
+        $this->dominion->setRelation('hero', $hero);
+
+        $tactic = RaidObjectiveTactic::create([
+            'raid_objective_id' => $this->objective->id,
+            'type' => 'investment',
+            'name' => 'Test Tactic',
+            'attributes' => ['points_awarded' => 100],
+            'bonuses' => ['hero_skill' => ['infiltrator' => 1.3]],
+        ]);
+
+        $this->assertEquals(1.0, $this->calculator->getTacticBonusMultiplier($this->dominion, $tactic));
+    }
+
+    public function testGetTacticBonusMultiplier_ClassBonusIgnoresSkillsAndSkillBonusIgnoresTheClass()
+    {
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('shadow')->withSkills(['infiltrator' => 2])->create();
+        $this->dominion->setRelation('hero', $hero);
+
+        $tactic = RaidObjectiveTactic::create([
+            'raid_objective_id' => $this->objective->id,
+            'type' => 'investment',
+            'name' => 'Test Tactic',
+            'attributes' => ['points_awarded' => 100],
+            'bonuses' => [
+                'hero_class' => ['infiltrator' => 1.3],
+                'hero_skill' => ['shadow' => 1.4],
+            ],
+        ]);
+
+        $this->assertEquals(1.0, $this->calculator->getTacticBonusMultiplier($this->dominion, $tactic));
+    }
+
+    public function testGetTacticBonusMultiplier_SkillAndClassBonusesDoNotStack()
+    {
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('shadow')->withSkills(['infiltrator' => 2])->create();
+        $this->dominion->setRelation('hero', $hero);
+
+        $tactic = RaidObjectiveTactic::create([
+            'raid_objective_id' => $this->objective->id,
+            'type' => 'investment',
+            'name' => 'Test Tactic',
+            'attributes' => ['points_awarded' => 100],
+            'bonuses' => [
+                'hero_skill' => ['infiltrator' => 1.2],
+                'hero_class' => ['shadow' => 1.3],
+            ],
+        ]);
+
+        $this->assertEquals(1.3, $this->calculator->getTacticBonusMultiplier($this->dominion, $tactic));
+    }
+
+    public function testGetTacticBonusMultiplier_MatchesTheHeroClass()
+    {
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('scion')->create();
+        $this->dominion->setRelation('hero', $hero);
+
+        $tactic = RaidObjectiveTactic::create([
+            'raid_objective_id' => $this->objective->id,
+            'type' => 'investment',
+            'name' => 'Test Tactic',
+            'attributes' => ['points_awarded' => 100],
+            'bonuses' => ['hero_class' => ['scion' => 1.4]],
+        ]);
+
+        $this->assertEquals(1.4, $this->calculator->getTacticBonusMultiplier($this->dominion, $tactic));
+    }
+
+    public function testGetTacticBonusMultiplier_WithNoHero_IgnoresHeroSkillBonus()
     {
         // Arrange - Dominion has no hero
         $this->dominion->setRelation('hero', null);
@@ -1011,7 +1081,7 @@ class RaidCalculatorTest extends AbstractBrowserKitTestCase
             'type' => 'investment',
             'name' => 'Test Tactic',
             'attributes' => ['points_awarded' => 100],
-            'bonuses' => ['hero_class' => ['infiltrator' => 1.3]],
+            'bonuses' => ['hero_skill' => ['infiltrator' => 1.3]],
         ]);
 
         // Act
@@ -1149,10 +1219,10 @@ class RaidCalculatorTest extends AbstractBrowserKitTestCase
     public function testGetTacticBonusMultiplier_WithMultipleBonuses_ReturnsHighestOnly()
     {
         // Arrange - Create a hero and set up multiple bonuses
-        $hero = Hero::create([
+        $hero = Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'infiltrator',
+            'skills' => ['infiltrator' => 1],
             'experience' => 0,
         ]);
         $this->dominion->setRelation('hero', $hero);
@@ -1167,7 +1237,7 @@ class RaidCalculatorTest extends AbstractBrowserKitTestCase
             'attributes' => ['points_awarded' => 100],
             'bonuses' => [
                 'race' => [$raceKey => 1.2],        // 20% bonus
-                'hero_class' => ['infiltrator' => 1.5], // 50% bonus (highest)
+                'hero_skill' => ['infiltrator' => 1.5], // 50% bonus (highest)
                 'alignment' => [$alignment => 1.1],  // 10% bonus
             ],
         ]);

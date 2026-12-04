@@ -278,7 +278,7 @@ class EspionageActionService
                 $cappedRawXp = 0;
                 if ($dominion->hero && $xpValue > 0) {
                     $rawXp = $this->heroCalculator->getRawExperienceGain($dominion, $xpValue, 'spy');
-                    $remainingCap = max(0, HeroCalculator::DAILY_OPS_XP_CAP - $dominion->daily_xp);
+                    $remainingCap = max(0, $this->heroCalculator->getDailyOpsXpCap($dominion->hero) - $dominion->daily_xp);
                     $cappedRawXp = min($rawXp, $remainingCap);
                     $xpGain = $cappedRawXp * $this->heroCalculator->getExperienceMultiplier($dominion);
                 }

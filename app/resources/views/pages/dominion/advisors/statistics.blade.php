@@ -610,6 +610,12 @@
                                                     {!! bonus_display(($heroCalculator->getExperienceMultiplier($target) - 1) * 100) !!}
                                                 </td>
                                             </tr>
+                                            <tr data-stat="hero-renown">
+                                                <td>Hero Renown from Shrines:</td>
+                                                <td>
+                                                    <strong>{{ number_format($heroCalculator->getShrineRenownPerHour($target), 1) }}</strong> per hour
+                                                </td>
+                                            </tr>
                                             <tr>
                                                 <td>Raid Score:</td>
                                                 <td>

@@ -46,12 +46,10 @@ class HeroBattleQueueTest extends AbstractTestCase
         $user = $impersonate ? $this->createAndImpersonateUser() : $this->createUser();
         $dominion = $this->createDominionWithLegacyStats($user, $round ?? $this->round, Race::where('name', 'Human')->firstOrFail());
 
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $dominion->id,
             'name' => 'Queue Hero ' . $dominion->id,
-            'class' => 'blacksmith',
             'experience' => $experience,
-            'class_data' => [],
         ]);
 
         return $dominion->refresh();

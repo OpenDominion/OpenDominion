@@ -135,6 +135,12 @@ class NotificationHelper
                 'route' => route('dominion.relics'),
                 'iconClass' => 'ra ra-gold-bar text-green',
             ],
+            'hero_renown' => [
+                'label' => 'Your hero can rank up a skill',
+                'defaults' => ['email' => false, 'ingame' => true],
+                'route' => route('dominion.heroes'),
+                'iconClass' => 'ra ra-knight-helmet text-green',
+            ],
         ];
     }
 
@@ -437,6 +443,12 @@ class NotificationHelper
                     implode(', ', $data['relicNames'])
                 );
 
+            case 'hourly_dominion.hero_renown':
+                return sprintf(
+                    'Your hero has %s Renown, enough to rank up a skill.',
+                    number_format($data['renown'])
+                );
+
             case 'hourly_dominion.starvation_occurred':
                 $units = array_sum($data);
 
@@ -459,10 +471,10 @@ class NotificationHelper
                 );
 
             case 'irregular_dominion.hero_level':
-                $message = sprintf(
-                    'Your hero reached level %s.',
-                    $data['level']
-                );
+                $message = sprintf('Your hero reached level %s', $data['level']);
+                $message .= isset($data['renown'])
+                    ? sprintf(' and gained %s Renown.', number_format($data['renown']))
+                    : '.';
 
                 if (!empty($data['unlocks'])) {
                     $message .= sprintf(

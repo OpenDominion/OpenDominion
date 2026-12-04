@@ -78,10 +78,9 @@ class RelicsPageTest extends AbstractTestCase
 
     public function testHeroPageListsEquipmentRelics(): void
     {
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Relic Hero',
-            'class' => 'blacksmith',
             'experience' => 1200,
         ]);
         Relic::factory()->ownedBy($this->dominion)->equipment('lacquered_hardwood_wand', 'common')->create(['name' => 'Lacquered Hardwood Wand']);

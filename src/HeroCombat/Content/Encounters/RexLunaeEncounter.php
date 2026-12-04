@@ -33,7 +33,7 @@ class RexLunaeEncounter extends AbstractEncounter
         ];
     }
 
-    public function playerGrants(CombatantState $player, array $heroClasses): array
+    public function playerGrants(CombatantState $player, array $heroSkills, ?string $heroClass): array
     {
         return ['cleanse'];
     }

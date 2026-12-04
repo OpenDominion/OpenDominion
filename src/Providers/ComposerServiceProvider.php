@@ -106,6 +106,12 @@ class ComposerServiceProvider extends AbstractServiceProvider
             $heroCalculator = app(HeroCalculator::class);
             $unlockableHeroUpgradeCount = $heroCalculator->getUnlockableUpgradeCount($selectedDominion->hero)
                 + $heroCalculator->getEmptyLoadoutSlotCount($selectedDominion->hero);
+            if ($selectedDominion->hero !== null) {
+                $selectedDominion->hero->setRelation('dominion', $selectedDominion);
+                if ($heroCalculator->canRankUpAnySkill($selectedDominion->hero)) {
+                    $unlockableHeroUpgradeCount++;
+                }
+            }
             $view->with('unlockableHeroUpgradeCount', $unlockableHeroUpgradeCount);
 
             // Show barren land count

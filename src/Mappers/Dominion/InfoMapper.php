@@ -391,36 +391,44 @@ class InfoMapper
         return $techs;
     }
 
+    /**
+     * The hero as Disclosure and the realm advisor show it. Snapshots stored before the class
+     * rework have `inactive_classes` and a single `bonus` instead of `skills` and `renown`.
+     *
+     * @return array<int, array{name: string, class: ?string, level: float, experience: int, next_level_xp: int, renown: int, skills: array<int, array{key: string, rank: int, bonus: float}>, upgrades: array<string, string>, relics: array}>
+     */
     public function mapHeroes(Dominion $dominion): array
     {
-        if (!$dominion->hero) {
+        $hero = $dominion->hero;
+
+        if (!$hero) {
             return [];
         }
+        $hero->setRelation('dominion', $dominion);
 
-        $inactiveClasses = [];
-        foreach (collect($dominion->hero->class_data)->sortByDesc('experience') as $inactiveClass) {
-            if ($dominion->hero->class == $inactiveClass['key']) {
-                continue;
+        $skills = [];
+        foreach ($this->heroHelper->getSkills() as $skill) {
+            $rank = $this->heroCalculator->getSkillRank($hero, $skill['key']);
+            if ($rank > 0) {
+                $skills[] = [
+                    'key' => $skill['key'],
+                    'rank' => $rank,
+                    'bonus' => $this->heroCalculator->getPassiveBonus($hero, $skill['perk_type']),
+                ];
             }
-            $inactiveClasses[] = [
-                'key' => $inactiveClass['key'],
-                'level' => $this->heroCalculator->getExperienceLevel($inactiveClass['experience']),
-                'experience' => $inactiveClass['experience'],
-                'bonus' => $this->heroCalculator->getPassiveBonus($dominion->hero, $inactiveClass['perk_type']),
-            ];
         }
-        $currentPerkType = $this->heroHelper->getPassivePerkType($dominion->hero->class);
+        usort($skills, fn (array $a, array $b) => $b['rank'] <=> $a['rank']);
 
         return [
             [
-                'name' => $dominion->hero->name,
-                'class' => $dominion->hero->class,
-                'level' => $this->heroCalculator->getHeroLevel($dominion->hero),
-                'experience' => rfloor($dominion->hero->experience),
-                'next_level_xp' => $this->heroCalculator->getNextLevelXP($dominion->hero),
-                'bonus' => $this->heroCalculator->getPassiveBonus($dominion->hero, $currentPerkType),
-                'upgrades' => $dominion->hero->upgrades->pluck('name', 'key')->all(),
-                'inactive_classes' => $inactiveClasses,
+                'name' => $hero->name,
+                'class' => $hero->class,
+                'level' => $this->heroCalculator->getHeroLevel($hero),
+                'experience' => rfloor($hero->experience),
+                'next_level_xp' => $this->heroCalculator->getNextLevelXP($hero),
+                'renown' => (int) floor($this->heroCalculator->getAvailableRenown($hero)),
+                'skills' => $skills,
+                'upgrades' => $hero->upgrades->pluck('name', 'key')->all(),
                 'relics' => $this->mapRelics($dominion),
             ]
         ];

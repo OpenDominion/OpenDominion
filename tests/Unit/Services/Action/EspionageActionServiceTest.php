@@ -492,12 +492,11 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->military_spies = 5000;
         $this->target->military_spies = 5000;
 
-        $hero = Hero::create([
+        $hero = Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 0,
-            'class_data' => [],
         ]);
 
         $this->dominion->daily_xp = 0;
@@ -508,9 +507,35 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->assertTrue($result['success']);
         $hero->refresh();
 
-        // Halfling default info op: xpValue=2, spy coefficient=0.5, raw=1.0
-        $this->assertEqualsWithDelta(1.0, (float) $this->dominion->daily_xp, 0.0001);
+        // Default info op: xpValue=2, Shadow spy coefficient=1.0, raw=2.0
+        $this->assertEqualsWithDelta(2.0, (float) $this->dominion->daily_xp, 0.0001);
         $this->assertGreaterThan($heroXpBefore, (float) $hero->experience);
+    }
+
+    public function testPerformOperation_VanguardGainsOpsXpAtTheLesserRateAndCap()
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 5000;
+
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('vanguard')->create();
+        $this->dominion->daily_xp = 0;
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
+
+        $this->assertTrue($result['success']);
+        // Default info op: xpValue=2, Vanguard spy coefficient=0.5, raw=1.0
+        $this->assertEqualsWithDelta(1.0, (float) $this->dominion->daily_xp, 0.0001);
+        $this->assertGreaterThan(0, (float) $hero->refresh()->experience);
+
+        $this->dominion->daily_xp = 30;
+        $experience = $hero->experience;
+        $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
+
+        $this->assertEquals(30, (float) $this->dominion->daily_xp, 'Vanguards cap at 30 a day');
+        $this->assertEquals($experience, (float) $hero->refresh()->experience);
     }
 
     public function testPerformOperation_DailyXp_CrossesCap_ClampsToCap()
@@ -521,21 +546,20 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->military_spies = 5000;
         $this->target->military_spies = 5000;
 
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 0,
-            'class_data' => [],
         ]);
 
-        // raw per op is 1.0; sit 0.5 below the cap so this op crosses it.
-        $this->dominion->daily_xp = HeroCalculator::DAILY_OPS_XP_CAP - 0.5;
+        // raw per op is 2.0; sit 0.5 below the cap so this op crosses it.
+        $this->dominion->daily_xp = $this->shadowOpsXpCap() - 0.5;
 
         $result = $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
 
         $this->assertTrue($result['success']);
-        $this->assertEqualsWithDelta(HeroCalculator::DAILY_OPS_XP_CAP, (float) $this->dominion->daily_xp, 0.0001);
+        $this->assertEqualsWithDelta($this->shadowOpsXpCap(), (float) $this->dominion->daily_xp, 0.0001);
     }
 
     public function testPerformOperation_DailyXp_AtCap_AwardsZeroXpButOpSucceeds()
@@ -546,15 +570,14 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->military_spies = 5000;
         $this->target->military_spies = 5000;
 
-        $hero = Hero::create([
+        $hero = Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 100,
-            'class_data' => [],
         ]);
 
-        $this->dominion->daily_xp = HeroCalculator::DAILY_OPS_XP_CAP;
+        $this->dominion->daily_xp = $this->shadowOpsXpCap();
         $statBefore = (int) $this->dominion->stat_espionage_success;
         $spyStrengthBefore = (float) $this->dominion->spy_strength;
 
@@ -562,7 +585,7 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
 
         $this->assertTrue($result['success']);
         $hero->refresh();
-        $this->assertEquals(HeroCalculator::DAILY_OPS_XP_CAP, (float) $this->dominion->daily_xp);
+        $this->assertEquals($this->shadowOpsXpCap(), (float) $this->dominion->daily_xp);
         $this->assertEquals(100, (float) $hero->experience);
         $this->assertEquals($statBefore + 1, (int) $this->dominion->stat_espionage_success);
         $this->assertLessThan($spyStrengthBefore, (float) $this->dominion->spy_strength);
@@ -576,22 +599,20 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->military_spies = 5000;
         $this->target->military_spies = 5000;
 
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 0,
-            'class_data' => [],
         ]);
 
-        // Stack shrines so getExperienceMultiplier hits its +200% cap. Hero XP
-        // should jump, but daily_xp should still advance by raw 1.0.
+        // Shrines no longer touch experience; daily_xp still advances by raw 2.0.
         $this->dominion->building_shrine = 10000;
         $this->dominion->daily_xp = 0;
 
         $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
 
-        $this->assertEqualsWithDelta(1.0, (float) $this->dominion->daily_xp, 0.0001);
+        $this->assertEqualsWithDelta(2.0, (float) $this->dominion->daily_xp, 0.0001);
     }
 
     public function testStealRelic_Success_TakesUnboundRelicAndNotifiesTarget()
@@ -784,5 +805,13 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
             + $dominion->land_swamp
             + $dominion->land_forest
             + $dominion->land_water;
+    }
+
+    /**
+     * The daily raw ops experience cap of the Shadow heroes these tests use.
+     */
+    protected function shadowOpsXpCap(): int
+    {
+        return app(HeroCalculator::class)->getDailyOpsXpCap(Hero::factory()->ofClass('shadow')->make());
     }
 }

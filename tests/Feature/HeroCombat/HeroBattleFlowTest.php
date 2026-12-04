@@ -36,20 +36,31 @@ class HeroBattleFlowTest extends AbstractBrowserKitTestCase
         $this->heroActionService = $this->app->make(HeroActionService::class);
     }
 
-    protected function dominionWithHero(string $heroName, string $class = 'blacksmith'): Dominion
+    protected function dominionWithHero(string $heroName): Dominion
     {
         $user = $this->createUser();
         $dominion = $this->createDominionWithLegacyStats($user, $this->round, Race::where('name', 'Human')->firstOrFail());
 
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $dominion->id,
             'name' => $heroName,
-            'class' => $class,
             'experience' => 2000,
-            'class_data' => [],
         ]);
 
         return $dominion->refresh();
+    }
+
+    protected function championWithHero(string $heroName): Dominion
+    {
+        $dominion = $this->dominionWithHero($heroName);
+        $dominion->hero->update(['class' => 'champion']);
+
+        return $dominion->refresh();
+    }
+
+    protected function dailyBattleXp(): int
+    {
+        return app(\OpenDominion\Helpers\HeroHelper::class)->getClasses()['champion']['daily_battle_xp'];
     }
 
     protected function combatantFor(HeroBattle $battle, Dominion $dominion): HeroCombatant
@@ -257,6 +268,7 @@ class HeroBattleFlowTest extends AbstractBrowserKitTestCase
         $dominion = $this->dominionWithHero('Solo');
         $dominion->hero->update([
             'experience' => 10000,
+            'skills' => ['blacksmith' => 5],
             'loadout' => ['technique' => 'backstab', 'ability' => 'forge', 'gear' => ['greatsword', 'swordbreaker']],
         ]);
 
@@ -319,28 +331,28 @@ class HeroBattleFlowTest extends AbstractBrowserKitTestCase
         return $battle->fresh();
     }
 
-    public function testFinishingAPvpBattleGrantsFlatDailyExperience(): void
+    public function testChampionsGainFlatDailyExperienceFromAPvpBattle(): void
     {
-        $alice = $this->dominionWithHero('Alice');
-        $bob = $this->dominionWithHero('Bob');
+        $alice = $this->championWithHero('Alice');
+        $bob = $this->championWithHero('Bob');
         $aliceXp = $alice->hero->experience;
         $bobXp = $bob->hero->experience;
 
         $battle = $this->finishAutomatedPvpBattle($alice, $bob);
 
         $this->assertTrue($battle->finished);
-        $this->assertEquals($aliceXp + 25, $alice->hero->fresh()->experience, 'Flat, no experience multipliers');
-        $this->assertEquals($bobXp + 25, $bob->hero->fresh()->experience, 'Win or lose');
+        $this->assertEquals($aliceXp + $this->dailyBattleXp(), $alice->hero->fresh()->experience, 'Flat, no experience multipliers');
+        $this->assertEquals($bobXp + $this->dailyBattleXp(), $bob->hero->fresh()->experience, 'Win or lose');
         $this->assertNotNull($alice->hero->fresh()->last_pvp_reward_at);
         $rewards = $battle->turns->flatMap(fn ($turn) => $turn->events)->where('type', 'reward');
-        $this->assertEquals([25, 25], $rewards->pluck('experience')->all());
+        $this->assertEquals([$this->dailyBattleXp(), $this->dailyBattleXp()], $rewards->pluck('experience')->all());
         $this->assertEqualsCanonicalizing($battle->combatants()->whereNotNull('hero_id')->pluck('id')->all(), $rewards->pluck('target')->all());
     }
 
     public function testDailyExperienceOnlyOncePerDay(): void
     {
-        $alice = $this->dominionWithHero('Alice');
-        $bob = $this->dominionWithHero('Bob');
+        $alice = $this->championWithHero('Alice');
+        $bob = $this->championWithHero('Bob');
 
         $this->finishAutomatedPvpBattle($alice, $bob);
         $afterFirst = $alice->hero->fresh()->experience;
@@ -351,7 +363,7 @@ class HeroBattleFlowTest extends AbstractBrowserKitTestCase
         \Illuminate\Support\Carbon::setTestNow(now()->addDay()->startOfDay()->addHour());
         try {
             $this->finishAutomatedPvpBattle($alice->fresh(), $bob->fresh());
-            $this->assertEquals($afterFirst + 25, $alice->hero->fresh()->experience, 'Available again the next day');
+            $this->assertEquals($afterFirst + $this->dailyBattleXp(), $alice->hero->fresh()->experience, 'Available again the next day');
         } finally {
             \Illuminate\Support\Carbon::setTestNow();
         }
@@ -360,8 +372,8 @@ class HeroBattleFlowTest extends AbstractBrowserKitTestCase
     public function testDailyExperienceFollowsRoundDaysNotCalendarDays(): void
     {
         $this->round->update(['start_date' => now()->subDays(3)->setTime(18, 0)]);
-        $alice = $this->dominionWithHero('Alice');
-        $bob = $this->dominionWithHero('Bob');
+        $alice = $this->championWithHero('Alice');
+        $bob = $this->championWithHero('Bob');
         $experience = fn () => $alice->hero->fresh()->experience;
 
         try {
@@ -375,7 +387,7 @@ class HeroBattleFlowTest extends AbstractBrowserKitTestCase
 
             \Illuminate\Support\Carbon::setTestNow(now()->setTime(18, 5));
             $this->finishAutomatedPvpBattle($alice->fresh(), $bob->fresh());
-            $this->assertEquals($afterFirst + 25, $experience(), 'The round day rolls over at the round start time');
+            $this->assertEquals($afterFirst + $this->dailyBattleXp(), $experience(), 'The round day rolls over at the round start time');
         } finally {
             \Illuminate\Support\Carbon::setTestNow();
         }
@@ -383,8 +395,8 @@ class HeroBattleFlowTest extends AbstractBrowserKitTestCase
 
     public function testNoDailyExperienceAfterRunningOutOfTime(): void
     {
-        $alice = $this->dominionWithHero('Alice');
-        $bob = $this->dominionWithHero('Bob');
+        $alice = $this->championWithHero('Alice');
+        $bob = $this->championWithHero('Bob');
         $aliceXp = $alice->hero->experience;
 
         $this->finishAutomatedPvpBattle($alice, $bob, [$alice->id => 0]);
@@ -395,7 +407,7 @@ class HeroBattleFlowTest extends AbstractBrowserKitTestCase
 
     public function testPracticeBattlesDoNotGrantDailyExperience(): void
     {
-        $dominion = $this->dominionWithHero('Solo');
+        $dominion = $this->championWithHero('Solo');
         $experience = $dominion->hero->experience;
         $battle = $this->heroBattleService->createPracticeBattle($dominion);
         $battle->combatants()->update(['automated' => true]);
@@ -404,6 +416,20 @@ class HeroBattleFlowTest extends AbstractBrowserKitTestCase
 
         $this->assertTrue($battle->fresh()->finished);
         $this->assertEquals($experience, $dominion->hero->fresh()->experience);
+    }
+
+    public function testOnlyChampionsGainDailyBattleExperience(): void
+    {
+        $champion = $this->championWithHero('Alice');
+        $vanguard = $this->dominionWithHero('Bob');
+        $vanguardXp = $vanguard->hero->experience;
+
+        $battle = $this->finishAutomatedPvpBattle($champion, $vanguard);
+
+        $this->assertEquals($vanguardXp, $vanguard->hero->fresh()->experience);
+        $this->assertNull($vanguard->hero->fresh()->last_pvp_reward_at);
+        $rewards = $battle->turns->flatMap(fn ($turn) => $turn->events)->where('type', 'reward');
+        $this->assertEquals([$this->combatantFor($battle, $champion)->id], $rewards->pluck('target')->all());
     }
 
     public function testBattleWithConfusedActionsReplaysIdentically(): void
@@ -439,16 +465,27 @@ class HeroBattleFlowTest extends AbstractBrowserKitTestCase
         $this->assertSame([], $result['mismatches']);
     }
 
-    public function testScholarHeroIsClearMindedAgainstWaaugh(): void
+    public function testSorcererHeroIsClearMindedAgainstWaaugh(): void
     {
-        $scholar = $this->dominionWithHero('Sage', 'scholar');
+        $sorcerer = $this->dominionWithHero('Sage');
+        $sorcerer->hero->update(['skills' => ['sorcerer' => 1]]);
         $blacksmith = $this->dominionWithHero('Smith');
 
-        $scholarBattle = $this->heroBattleService->createPracticeBattle($scholar, 'voodoo_mage_waaugh');
+        $sorcererBattle = $this->heroBattleService->createPracticeBattle($sorcerer->fresh(), 'voodoo_mage_waaugh');
         $blacksmithBattle = $this->heroBattleService->createPracticeBattle($blacksmith, 'voodoo_mage_waaugh');
 
-        $this->assertContains('clear_minded', array_column($this->combatantFor($scholarBattle, $scholar)->effects, 'key'));
+        $this->assertContains('clear_minded', array_column($this->combatantFor($sorcererBattle, $sorcerer)->effects, 'key'));
         $this->assertNotContains('clear_minded', array_column($this->combatantFor($blacksmithBattle, $blacksmith)->effects ?? [], 'key'));
+    }
+
+    public function testAHeroWithARemovedClassCanStillBattleWaaugh(): void
+    {
+        $scholar = $this->dominionWithHero('Sage');
+        $scholar->hero->update(['class' => 'scholar']);
+
+        $battle = $this->heroBattleService->createPracticeBattle($scholar->fresh(), 'voodoo_mage_waaugh');
+
+        $this->assertNotContains('clear_minded', array_column($this->combatantFor($battle, $scholar)->effects ?? [], 'key'));
     }
 
     public function testUnknownEncounterIsRejected(): void

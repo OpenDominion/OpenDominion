@@ -453,12 +453,10 @@ class RaidActionServiceTest extends AbstractBrowserKitTestCase
     public function testPerformAction_HeroTactic_Success()
     {
         // Arrange
-        $hero = Hero::create([
+        $hero = Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
             'experience' => 1000,
-            'class' => 'alchemist',
-            'health' => 100,
         ]);
 
         $tactic = RaidObjectiveTactic::create([
@@ -492,11 +490,10 @@ class RaidActionServiceTest extends AbstractBrowserKitTestCase
     public function testHeroTactic_WinningTheBattleRecordsContribution()
     {
         // Arrange
-        $hero = Hero::create([
+        $hero = Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
             'experience' => 1000,
-            'class' => 'alchemist',
         ]);
         $tactic = RaidObjectiveTactic::create([
             'raid_objective_id' => $this->objective->id,
@@ -555,9 +552,9 @@ class RaidActionServiceTest extends AbstractBrowserKitTestCase
                 return [['template' => 'dragonkin', 'name' => 'Dragonkin']];
             }
         });
-        Hero::create(['dominion_id' => $this->dominion->id, 'name' => 'Pilot', 'experience' => 1000, 'class' => 'alchemist']);
+        Hero::factory()->create(['dominion_id' => $this->dominion->id, 'name' => 'Pilot', 'experience' => 1000]);
         $owner = $this->createDominionWithLegacyStats($this->createUser(), $this->round, Race::first(), $this->dominion->realm);
-        $lent = Hero::create(['dominion_id' => $owner->id, 'name' => 'Lender', 'experience' => 1000, 'class' => 'farmer']);
+        $lent = Hero::factory()->create(['dominion_id' => $owner->id, 'name' => 'Lender', 'experience' => 1000]);
         $tactic = RaidObjectiveTactic::create([
             'raid_objective_id' => $this->objective->id,
             'type' => 'hero',
@@ -584,7 +581,7 @@ class RaidActionServiceTest extends AbstractBrowserKitTestCase
 
     public function testHeroTactic_UllyaothNeedsACompanion()
     {
-        Hero::create(['dominion_id' => $this->dominion->id, 'name' => 'Pilot', 'experience' => 1000, 'class' => 'alchemist']);
+        Hero::factory()->create(['dominion_id' => $this->dominion->id, 'name' => 'Pilot', 'experience' => 1000]);
         $tactic = RaidObjectiveTactic::create([
             'raid_objective_id' => $this->objective->id,
             'type' => 'hero',
@@ -598,9 +595,9 @@ class RaidActionServiceTest extends AbstractBrowserKitTestCase
 
     public function testHeroTactic_UllyaothWithACompanionStartsAPartyBattle()
     {
-        Hero::create(['dominion_id' => $this->dominion->id, 'name' => 'Pilot', 'experience' => 1000, 'class' => 'alchemist']);
+        Hero::factory()->create(['dominion_id' => $this->dominion->id, 'name' => 'Pilot', 'experience' => 1000]);
         $owner = $this->createDominionWithLegacyStats($this->createUser(), $this->round, Race::first(), $this->dominion->realm);
-        $lent = Hero::create(['dominion_id' => $owner->id, 'name' => 'Lender', 'experience' => 1000, 'class' => 'farmer']);
+        $lent = Hero::factory()->create(['dominion_id' => $owner->id, 'name' => 'Lender', 'experience' => 1000]);
         $tactic = RaidObjectiveTactic::create([
             'raid_objective_id' => $this->objective->id,
             'type' => 'hero',
@@ -617,7 +614,7 @@ class RaidActionServiceTest extends AbstractBrowserKitTestCase
 
     public function testObjectivePageRequiresACompanionForUllyaoth()
     {
-        Hero::create(['dominion_id' => $this->dominion->id, 'name' => 'Pilot', 'experience' => 1000, 'class' => 'alchemist']);
+        Hero::factory()->create(['dominion_id' => $this->dominion->id, 'name' => 'Pilot', 'experience' => 1000]);
         RaidObjectiveTactic::create([
             'raid_objective_id' => $this->objective->id,
             'type' => 'hero',
@@ -630,7 +627,7 @@ class RaidActionServiceTest extends AbstractBrowserKitTestCase
         $this->assertStringNotContainsString('name="companion_hero_id"', $this->response->getContent(), 'No realmmate hero to bring yet');
 
         $owner = $this->createDominionWithLegacyStats($this->createUser(), $this->round, Race::first(), $this->dominion->realm);
-        Hero::create(['dominion_id' => $owner->id, 'name' => 'Lender', 'experience' => 1000, 'class' => 'farmer']);
+        Hero::factory()->create(['dominion_id' => $owner->id, 'name' => 'Lender', 'experience' => 1000]);
 
         $this->visitRoute('dominion.raids.objective', $this->objective)->assertResponseOk();
         $content = $this->response->getContent();
@@ -640,9 +637,9 @@ class RaidActionServiceTest extends AbstractBrowserKitTestCase
 
     public function testHeroTactic_CannotBorrowFromAnotherRealm()
     {
-        Hero::create(['dominion_id' => $this->dominion->id, 'name' => 'Pilot', 'experience' => 1000, 'class' => 'alchemist']);
+        Hero::factory()->create(['dominion_id' => $this->dominion->id, 'name' => 'Pilot', 'experience' => 1000]);
         $stranger = $this->createDominionWithLegacyStats($this->createUser(), $this->round, Race::first(), $this->createRealm($this->round, $this->dominion->realm->alignment));
-        $theirs = Hero::create(['dominion_id' => $stranger->id, 'name' => 'Stranger', 'experience' => 1000, 'class' => 'farmer']);
+        $theirs = Hero::factory()->create(['dominion_id' => $stranger->id, 'name' => 'Stranger', 'experience' => 1000]);
         $tactic = RaidObjectiveTactic::create([
             'raid_objective_id' => $this->objective->id,
             'type' => 'hero',
@@ -713,6 +710,79 @@ class RaidActionServiceTest extends AbstractBrowserKitTestCase
 
         $this->assertStringContainsString('successfully completed', $result['message']);
         $this->assertArrayHasKey('redirect', $result);
+    }
+
+    protected function invadeRaidWithHero(string $class): float
+    {
+        $hero = \OpenDominion\Models\Hero::factory()->ownedBy($this->dominion)->ofClass($class)->create();
+        $this->dominion->load('hero');
+        $tactic = RaidObjectiveTactic::create([
+            'raid_objective_id' => $this->objective->id,
+            'type' => 'invasion',
+            'name' => 'Assault the Fortress',
+            'attributes' => ['casualties' => 10.0],
+        ]);
+
+        $this->raidActionService->performAction($this->dominion, $tactic, ['unit' => [1 => 0, 2 => 0, 3 => 0, 4 => 100]]);
+
+        return $hero->refresh()->experience;
+    }
+
+    public function testInvasionTactic_GivesNoHeroExperience()
+    {
+        $this->assertEquals(0, $this->invadeRaidWithHero('scion'));
+        $this->assertEquals(0, $this->dominion->refresh()->daily_xp);
+    }
+
+    protected function opsTactic(string $type, int $strengthCost): RaidObjectiveTactic
+    {
+        return RaidObjectiveTactic::create([
+            'raid_objective_id' => $this->objective->id,
+            'type' => $type,
+            'name' => 'Ops Tactic',
+            'attributes' => $type === 'espionage'
+                ? ['morale_cost' => 5, 'strength_cost' => $strengthCost, 'points_awarded' => 100]
+                : ['mana_cost' => 40, 'strength_cost' => $strengthCost, 'points_awarded' => 100],
+        ]);
+    }
+
+    /**
+     * @return array<string, array{string, string, float}>
+     */
+    public static function opsTacticExperience(): array
+    {
+        return [
+            'shadow espionage' => ['shadow', 'espionage', 20.0],
+            'shadow magic' => ['shadow', 'magic', 40.0],
+            'vanguard espionage' => ['vanguard', 'espionage', 10.0],
+            'vanguard magic' => ['vanguard', 'magic', 20.0],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('opsTacticExperience')]
+    public function testOpsTactics_GiveExperiencePerStrengthSpentLikeOperations(string $class, string $type, float $expectedRaw)
+    {
+        $hero = \OpenDominion\Models\Hero::factory()->ownedBy($this->dominion)->ofClass($class)->create();
+        $this->dominion->load('hero');
+
+        $this->raidActionService->performAction($this->dominion, $this->opsTactic($type, 20), []);
+
+        $multiplier = app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getExperienceMultiplier($this->dominion);
+        $this->assertEqualsWithDelta($expectedRaw, (float) $this->dominion->refresh()->daily_xp, 0.0001);
+        $this->assertEqualsWithDelta($expectedRaw * $multiplier, $hero->refresh()->experience, 0.0001);
+    }
+
+    public function testOpsTactics_ShareTheDailyOpsCap()
+    {
+        $hero = \OpenDominion\Models\Hero::factory()->ownedBy($this->dominion)->ofClass('vanguard')->create();
+        $this->dominion->daily_xp = 25;
+        $this->dominion->save();
+        $this->dominion->load('hero');
+
+        $this->raidActionService->performAction($this->dominion, $this->opsTactic('magic', 20), []);
+
+        $this->assertEquals(30, (float) $this->dominion->refresh()->daily_xp, 'Vanguards stop at 30');
+        $this->assertEqualsWithDelta(5 * app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getExperienceMultiplier($this->dominion), $hero->refresh()->experience, 0.0001);
     }
 
     public function testPerformAction_InvalidTacticType()

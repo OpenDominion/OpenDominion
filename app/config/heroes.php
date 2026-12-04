@@ -6,9 +6,4 @@ return [
      * nothing in them reaches a battle. Values are LoadoutSlot values: technique, ability, gear.
      */
     'loadout_slots' => ['gear'],
-
-    /*
-     * Whether a hero's first finished PvP battle each round day grants flat experience.
-     */
-    'daily_pvp_experience' => false,
 ];

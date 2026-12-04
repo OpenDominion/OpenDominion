@@ -190,6 +190,9 @@ Raid → RaidObjective(s) → RaidObjectiveTactic(s)
 ### Tactic Types
 hero, investment, exploration, espionage, magic, invasion
 
+### Tactic Bonuses
+`raid_objective_tactics.bonuses` holds multipliers keyed by `race`, `tech`, `alignment`, `daily_ranking`, `hero_skill` (any skill the hero has ranked) and `hero_class` (the hero's current class). Only the highest applicable multiplier counts (`RaidCalculator::getTacticBonusMultiplier()`). Before the classes rework `hero_class` held skill keys; migration `2026_12_03_125416` moved them to `hero_skill`, keeping only `scholar`/`scion` under `hero_class`
+
 ### Rewards
 - Distributed when raid ends via `RaidService::processCompletedRaids()`
 - Participation + completion rewards scaled by contribution
@@ -197,12 +200,25 @@ hero, investment, exploration, espionage, magic, invasion
 
 ## Hero System
 
-### Classes
-8 basic + 2 advanced hero classes with passive perks and active combat abilities.
+### Classes and Skills
+- **Class** (`heroes.class`, `HeroHelper::getClasses()`): playstyle and XP source. Vanguard, Shadow, Champion and Scion; Scholar is no longer a class (`HeroHelper::getClassDisplayName()` falls back to the key for a removed class). A hero is created as a basic class and can change freely before the round starts; after it, once per round (`heroes.class_changed_at`): the level halves (rounded down, XP set to that level's threshold), non-directive picks above it are cleared, every skill rank is refunded, and the new class's level-0 directives are granted. The class's other level-0 upgrades are optional extras offered only with the change (checkboxes named `upgrades[<class>][]` on the class change page). Scion needs 500 acres conquered, is final, and its Disarmament (`cannot_invade`) blocks invading (`InvasionService::canInvade()`); Revised Strategy (reset purchased techs, refund 5 in full plus 50% of the rest, `HeroCalculator::getTechRefund()`) is its optional extra, so a refund can never fund a surprise invasion. The change happens on its own page (`GET/POST heroes/class`, `dominion.heroes.class`), which previews each available class; the heroes page banner links to it
+- **Skills** (`heroes.skills`, skill key => rank, `HeroHelper::getSkills()`): the old classes' passive perks. Every ranked skill gives its full bonus (coefficient × rank). Ranks cost 1,000 Renown each, can't exceed the hero's level, cap at 10, and are permanent (`HeroActionService::rankUpSkill()`, route `dominion.heroes.skills`). Steward and Cartographer (the old Scholar and Scion skills) are disabled but keep historic ranks
+- **Renown**: available = 1,000 × hero level + `dominions.hero_renown` − 1,000 × Σ ranks. Only shrines add to `dominions.hero_renown`, through `dominion_tick` (up to 20/hour at 5% shrines), so the tick never writes `heroes`. The tick sends a `hero_renown` notification when that hour's accrual makes a rank-up affordable
 
 ### Experience Sources
-- Invasions, exploration, spying, magic operations
-- Multiplied by: shrines, racial perks, wonder bonuses
+- Per class (`xp` in `HeroHelper::getClasses()`; invasion and exploration per acre, spy and magic per point of strength):
+
+  | Class | Invasion | Exploration | Spy | Magic | Daily ops cap |
+  |---|---|---|---|---|---|
+  | Vanguard | 2.0 | 1.6 | 0.5 | 1.0 | 30 |
+  | Shadow | 1.0 | 0.8 | 1.0 | 2.0 | 120 |
+  | Champion | 1.0 | 0.8 | 0.5 | 1.0 | 30 |
+  | Scion | – | 1.6 | 1.0 | 2.0 | 120 |
+
+- Raid espionage and magic tactics count as ops: strength spent × the spy/magic rate, within the same daily cap (`RaidActionService::grantOpsExperience()`, `HeroCalculator::getCappedRawOpsExperience()`). Raid invasion tactics and wonder damage give no XP. Bounties give every class a flat 10, outside the cap
+- Champion also gains a flat 100 for its first PvP battle each round day and 500 for winning a tournament (`daily_battle_xp`/`tournament_win_xp`, `HeroCalculator::getDailyBattleExperience()`/`getTournamentWinExperience()`)
+- Ops XP is capped per day by the class (`getDailyOpsXpCap()`, raw XP tracked in `dominions.daily_xp`)
+- Multiplied by racial perks, wonders and round perks (not shrines). Defenders no longer lose XP when invaded
 
 ### Combat
 - Simultaneous-turn battles between teams (1v1 PvP, team PvP, co-op PvE vs encounters) with per-player time banks (2h default)
@@ -213,13 +229,13 @@ hero, investment, exploration, espionage, magic, invasion
 - Engine details: see [HERO_COMBAT.md](HERO_COMBAT.md)
 
 ### Upgrades
-Hero upgrades are permanent dominion bonuses: level 1 doctrine and dominion upgrades on levels 2, 4 and 6, none of which grant combat stats.
+Hero upgrades are permanent dominion bonuses on levels 2, 4 and 6, none of which grant combat stats. The level 1 doctrines (Lead from the Front/Shadows) are inactive and kept only for history; classes replaced them. Level-0 upgrades belong to a class and never take a slot: Scion is granted Disarmament (directive) and may take Revised Strategy with the change; Martyrdom (upgrade and spell) is disabled; Pursuit of Knowledge belongs to the removed Scholar class and is unreachable for now.
 
 ### Combat Loadout
-Techniques, abilities and gear are separate from upgrades. Access is automatic: Technique I at level 3, Technique II at level 7, a class's signature at level 5 in that class (active or not; an ability, or a technique for Healer, Sorcerer and Farmer), Blade Flurry and Whirlwind for every class at level 5, and Gear at level 3 (a second piece at level 7). A hero brings 1 technique, 1 ability and 2 different pieces of gear, chosen on the heroes page and changeable at any time. Only the slots in `heroes.loadout_slots` (`app/config/heroes.php`) can be equipped; for now that's gear, and techniques and abilities show as coming soon. The loadout applies to the next battle, including when a realmmate borrows the hero. See [HERO_COMBAT.md](HERO_COMBAT.md).
+Techniques, abilities and gear are separate from upgrades. Access is automatic: Technique I at level 3, Technique II at level 7, a skill's signature at rank 5 in that skill (an ability, or a technique for Healer, Sorcerer and Farmer), a class's signature at level 5 for a hero of that class, Blade Flurry and Whirlwind for every class at level 5, and Gear at level 3 (a second piece at level 7). A hero brings 1 technique, 1 ability and 2 different pieces of gear, chosen on the heroes page and changeable at any time. Only the slots in `heroes.loadout_slots` (`app/config/heroes.php`) can be equipped; for now that's gear, and techniques and abilities show as coming soon. The loadout applies to the next battle, including when a realmmate borrows the hero. See [HERO_COMBAT.md](HERO_COMBAT.md).
 
 ### Daily PvP Experience
-Off for now (`heroes.daily_pvp_experience`). When on: once per round day, finishing a PvP hero battle with time bank remaining grants a flat 25 experience (no multipliers), win or lose.
+Champion's reward (the old `heroes.daily_pvp_experience` flag is gone): once per round day, a Champion finishing a PvP hero battle (queue or tournament) with time bank remaining gains its class's flat `daily_battle_xp` (100, no multipliers), win or lose. A Champion that wins a tournament gains a flat `tournament_win_xp` (500). Other classes earn neither.
 
 ## Relics
 Items a dominion owns the moment it finds them, then keeps, sells, lists to a realmmate or equips on its hero. Code always says Relics; display names, the data file and which sources are on come from `app/config/relics.php`, so a themed round can call them "Plunder". Names and equipment live in `app/data/relics.json`: generated pools for sale-only categories (artifact, jewelry, artwork, text) and a hand-written equipment list with fixed rarity and flat stat points.

@@ -4,7 +4,7 @@ namespace OpenDominion\Helpers;
 
 use Illuminate\Support\Collection;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
-use OpenDominion\HeroCombat\Content\Loadouts\HeroClassLoadouts;
+use OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts;
 use OpenDominion\HeroCombat\Content\Loadouts\LoadoutOption;
 use OpenDominion\HeroCombat\Content\Loadouts\LoadoutSlot;
 use OpenDominion\HeroCombat\Engine\Effects\EffectInstance;
@@ -15,127 +15,282 @@ use OpenDominion\Models\HeroUpgrade;
 
 class HeroHelper
 {
-    public function getClasses()
+    /**
+     * Old skill keys from before the class rework, as stored in past rounds' info ops.
+     */
+    public const LEGACY_SKILL_KEYS = ['scholar' => 'steward', 'scion' => 'cartographer'];
+
+    /**
+     * Hero skills: economic bonuses raised in ranks bought with Renown. Each gives
+     * `coefficient` × rank to its perk. A disabled skill can't be ranked up, but stays
+     * defined so past rounds' heroes still display.
+     *
+     * @return Collection<string, array{key: string, name: string, perk_type: string, coefficient: float, icon: string, enabled: bool}>
+     */
+    public function getSkills(): Collection
     {
         return collect([
             [
                 'name' => 'Alchemist',
                 'key' => 'alchemist',
-                'class_type' => 'basic',
                 'perk_type' => 'platinum_production',
                 'coefficient' => 0.3,
-                'icon' => 'ra-gold-bar'
+                'icon' => 'ra-gold-bar',
+                'enabled' => true,
             ],
             [
                 'name' => 'Architect',
                 'key' => 'architect',
-                'class_type' => 'basic',
                 'perk_type' => 'construction_cost',
                 'coefficient' => -1.25,
-                'icon' => 'ra-quill-ink'
+                'icon' => 'ra-quill-ink',
+                'enabled' => true,
             ],
             [
                 'name' => 'Blacksmith',
                 'key' => 'blacksmith',
-                'class_type' => 'basic',
                 'perk_type' => 'military_cost',
                 'coefficient' => -0.2,
-                'icon' => 'ra-anvil'
+                'icon' => 'ra-anvil',
+                'enabled' => true,
             ],
             [
                 'name' => 'Engineer',
                 'key' => 'engineer',
-                'class_type' => 'basic',
                 'perk_type' => 'invest_bonus',
                 'coefficient' => 0.5,
-                'icon' => 'ra-hammer'
+                'icon' => 'ra-hammer',
+                'enabled' => true,
             ],
             [
                 'name' => 'Farmer',
                 'key' => 'farmer',
-                'class_type' => 'basic',
                 'perk_type' => 'food_production',
                 'coefficient' => 1.5,
-                'icon' => 'ra-sprout'
+                'icon' => 'ra-sprout',
+                'enabled' => true,
             ],
             [
                 'name' => 'Healer',
                 'key' => 'healer',
-                'class_type' => 'basic',
                 'perk_type' => 'casualties',
                 'coefficient' => -1,
-                'icon' => 'ra-apothecary'
+                'icon' => 'ra-apothecary',
+                'enabled' => true,
             ],
             [
                 'name' => 'Infiltrator',
                 'key' => 'infiltrator',
-                'class_type' => 'basic',
                 'perk_type' => 'spy_power',
                 'coefficient' => 2.5,
-                'icon' => 'ra-hood'
+                'icon' => 'ra-hood',
+                'enabled' => true,
             ],
             [
                 'name' => 'Sorcerer',
                 'key' => 'sorcerer',
-                'class_type' => 'basic',
                 'perk_type' => 'wizard_power',
                 'coefficient' => 2.5,
-                'icon' => 'ra-pointy-hat'
+                'icon' => 'ra-pointy-hat',
+                'enabled' => true,
             ],
             [
-                'name' => 'Scholar',
-                'key' => 'scholar',
-                'class_type' => 'advanced',
+                'name' => 'Steward',
+                'key' => 'steward',
                 'perk_type' => 'max_population',
                 'coefficient' => 0.15,
-                'perks' => ['pursuit_of_knowledge'],
-                'icon' => 'ra-graduate-cap',
-                'requirement_stat' => 'techCount',
-                'requirement_value' => 2
+                'icon' => 'ra-house',
+                'enabled' => false,
             ],
             [
-                'name' => 'Scion',
-                'key' => 'scion',
-                'class_type' => 'advanced',
+                'name' => 'Cartographer',
+                'key' => 'cartographer',
                 'perk_type' => 'explore_cost',
                 'coefficient' => -0.25,
-                'perks' => ['disarmament', 'martyrdom', 'revised_strategy'],
-                'icon' => 'ra-ankh',
-                'requirement_stat' => 'stat_total_land_conquered',
-                'requirement_value' => 500
-            ]
+                'icon' => 'ra-treasure-map',
+                'enabled' => false,
+            ],
         ])->keyBy('key');
     }
 
-    public function getAdvancedClasses()
+    /**
+     * Hero classes: the playstyle that decides where a hero earns experience. A disabled
+     * class is never offered, but stays defined so past rounds' heroes still display.
+     *
+     * `xp` holds experience per unit for each source the class earns from (invasion and
+     * exploration per acre, spy and magic per point of strength, on operations and raid
+     * tactics alike); a source that isn't listed gives the class nothing. `ops_xp_cap` limits
+     * raw spy and magic experience per day. `daily_battle_xp` is flat experience for the first PvP battle
+     * of each round day, and `tournament_win_xp` flat experience for winning a tournament.
+     *
+     * @return Collection<string, array{key: string, name: string, icon: string, type: string, enabled: bool, xp: array<string, float>, ops_xp_cap?: int, daily_battle_xp?: int, tournament_win_xp?: int, requirement_stat?: string, requirement_value?: int}>
+     */
+    public function getClasses(): Collection
     {
-        return $this->getClasses()->where('class_type', 'advanced');
-    }
-
-    public function getBasicClasses()
-    {
-        return $this->getClasses()->where('class_type', 'basic');
-    }
-
-    public function getClassDisplayName(string $key)
-    {
-        return $this->getClasses()[$key]['name'];
-    }
-
-    public function getClassIcon(string $key)
-    {
-        return $this->getClasses()[$key]['icon'];
+        return collect([
+            [
+                'key' => 'vanguard',
+                'name' => 'Vanguard',
+                'icon' => 'ra-knight-banner',
+                'type' => 'basic',
+                'enabled' => true,
+                'xp' => ['invasion' => 2.0, 'exploration' => 1.6, 'spy' => 0.5, 'magic' => 1.0],
+                'ops_xp_cap' => 30,
+            ],
+            [
+                'key' => 'shadow',
+                'name' => 'Shadow',
+                'icon' => 'ra-cloak-and-dagger',
+                'type' => 'basic',
+                'enabled' => true,
+                'xp' => ['invasion' => 1.0, 'exploration' => 0.8, 'spy' => 1.0, 'magic' => 2.0],
+                'ops_xp_cap' => 120,
+            ],
+            [
+                'key' => 'champion',
+                'name' => 'Champion',
+                'icon' => 'ra-trophy',
+                'type' => 'basic',
+                'enabled' => true,
+                'xp' => ['invasion' => 1.0, 'exploration' => 0.8, 'spy' => 0.5, 'magic' => 1.0],
+                'ops_xp_cap' => 30,
+                'daily_battle_xp' => 100,
+                'tournament_win_xp' => 500,
+            ],
+            [
+                'key' => 'scion',
+                'name' => 'Scion',
+                'icon' => 'ra-ankh',
+                'type' => 'advanced',
+                'enabled' => true,
+                'xp' => ['exploration' => 1.6, 'spy' => 1.0, 'magic' => 2.0],
+                'ops_xp_cap' => 120,
+                'requirement_stat' => 'stat_total_land_conquered',
+                'requirement_value' => 500,
+            ],
+        ])->keyBy('key');
     }
 
     /**
-     * Returns the passive hero perk type.
-     *
-     * @param string $class
-     * @return float
+     * Classes a hero can be created as or change to.
      */
-    public function getPassivePerkType(string $class): string
+    public function getEnabledClasses(): Collection
     {
-        return $this->getClasses()[$class]['perk_type'];
+        return $this->getClasses()->where('enabled', true);
+    }
+
+    /**
+     * Enabled classes a hero can be created as.
+     */
+    public function getBasicClasses(): Collection
+    {
+        return $this->getEnabledClasses()->where('type', 'basic');
+    }
+
+    /**
+     * What a class earns experience from, e.g. "invasion and exploration".
+     */
+    public function getClassExperienceSourcesDisplay(array $class): string
+    {
+        $labels = [
+            'invasion' => 'invasion',
+            'exploration' => 'exploration',
+            'spy' => 'espionage',
+            'magic' => 'magic',
+        ];
+
+        $sources = array_map(
+            fn (string $source) => $labels[$source] ?? $source,
+            array_keys(array_filter($class['xp'], fn ($coefficient) => $coefficient > 0))
+        );
+        if (($class['daily_battle_xp'] ?? 0) > 0) {
+            $sources[] = 'PvP battles';
+        }
+        if (($class['tournament_win_xp'] ?? 0) > 0) {
+            $sources[] = 'tournaments';
+        }
+
+        if (count($sources) < 2) {
+            return $sources[0] ?? 'nothing';
+        }
+
+        return implode(', ', array_slice($sources, 0, -1)) . ' and ' . end($sources);
+    }
+
+    /**
+     * How much experience a class earns from each source, one line per source.
+     *
+     * @return string[]
+     */
+    public function getClassExperienceRates(array $class): array
+    {
+        $units = [
+            'invasion' => 'per acre conquered from targets at least 75% your size',
+            'exploration' => 'per acre explored',
+            'spy' => 'per point of spy strength on successful operations and raid espionage tactics',
+            'magic' => 'per point of wizard strength on successful hostile spells and raid magic tactics',
+        ];
+
+        $rates = [];
+        foreach (array_filter($class['xp'], fn ($coefficient) => $coefficient > 0) as $source => $coefficient) {
+            $rates[] = sprintf('%s XP %s', rtrim(rtrim(number_format($coefficient, 2), '0'), '.'), $units[$source] ?? "from {$source}");
+        }
+
+        if (($class['daily_battle_xp'] ?? 0) > 0) {
+            $rates[] = sprintf('%s XP for the first PvP battle (queue or tournament) each round day, win or lose', number_format($class['daily_battle_xp']));
+        }
+        if (($class['tournament_win_xp'] ?? 0) > 0) {
+            $rates[] = sprintf('%s XP for winning a tournament', number_format($class['tournament_win_xp']));
+        }
+
+        return $rates;
+    }
+
+    /**
+     * Falls back to the key for a class that no longer exists (such as Scholar).
+     */
+    public function getClassDisplayName(string $key): string
+    {
+        return $this->getClasses()[$key]['name'] ?? ucfirst($key);
+    }
+
+    public function getClassIcon(string $key): string
+    {
+        return $this->getClasses()[$key]['icon'] ?? 'ra-player';
+    }
+
+    /**
+     * Skills a hero can rank up.
+     */
+    public function getEnabledSkills(): Collection
+    {
+        return $this->getSkills()->where('enabled', true);
+    }
+
+    /**
+     * The current key for a skill key, which may be one stored before the class rework.
+     */
+    public function resolveSkillKey(string $key): string
+    {
+        return self::LEGACY_SKILL_KEYS[$key] ?? $key;
+    }
+
+    public function getSkillDisplayName(string $key): string
+    {
+        return $this->getSkills()[$this->resolveSkillKey($key)]['name'];
+    }
+
+    public function getSkillIcon(string $key): string
+    {
+        return $this->getSkills()[$this->resolveSkillKey($key)]['icon'];
+    }
+
+    /**
+     * The perk a skill raises, for a current or legacy skill key.
+     */
+    public function getPassivePerkType(string $skill): string
+    {
+        return $this->getSkills()[$this->resolveSkillKey($skill)]['perk_type'];
     }
 
     public function getPassiveHelpString(string $perkType)
@@ -169,7 +324,10 @@ class HeroHelper
         return HeroUpgrade::whereIn('key', $keys)->get()->sortBy('name');
     }
 
-    public function getHeroUpgradesByClass(string $class)
+    /**
+     * Upgrades open to every class, plus those limited to this class.
+     */
+    public function getHeroUpgradesByClass(?string $class)
     {
         return $this->getHeroUpgrades()->filter(function ($upgrade) use ($class) {
             return $upgrade->classes === [] || in_array($class, $upgrade->classes);
@@ -182,7 +340,7 @@ class HeroHelper
      *
      * @return array<int, string[]>
      */
-    public function getUpgradeTypesByLevel(string $class): array
+    public function getUpgradeTypesByLevel(?string $class): array
     {
         return $this->getHeroUpgradesByClass($class)
             ->where('active', true)
@@ -223,6 +381,7 @@ class HeroHelper
             'wonder_attack_damage' => '%+g%% attack damage against wonders',
 
             // Advanced
+            'cannot_invade' => 'Cannot invade other dominions',
             'invest_bonus' => '%+g%% castle investment bonus',
             'martyrdom' => 'Reduces the cost of spy and wizard training by 1%% per %g prestige (max 50%%) for 24 hours',
             'offense' => '%+g%% offensive power',
@@ -232,7 +391,11 @@ class HeroHelper
         ];
     }
 
-    public function getRequirementDisplay(array $class) {
+    /**
+     * A class's unlock requirement, e.g. "500 acres conquered".
+     */
+    public function getRequirementDisplay(array $class): string
+    {
         $stat = str_replace('stat_', '', $class['requirement_stat']);
         $value = $class['requirement_value'];
 
@@ -350,25 +513,33 @@ class HeroHelper
     }
 
     /**
-     * Whether an option belongs to one class, as that class's signature.
+     * Whether an option is a signature: a skill's, or a class's.
      */
-    public function isClassLoadoutOption(LoadoutOption $option): bool
+    public function isSignatureLoadoutOption(LoadoutOption $option): bool
     {
-        return app(HeroClassLoadouts::class)->classFor($option->key) !== null;
+        $loadouts = app(HeroSkillLoadouts::class);
+
+        return $loadouts->skillFor($option->key) !== null || $loadouts->classFor($option->key) !== null;
     }
 
     /**
-     * What the hero needs to equip an option, e.g. "Requires Infiltrator level 5".
+     * What the hero needs to equip an option, e.g. "Requires Infiltrator rank 5".
      */
     public function getLoadoutOptionRequirement(LoadoutOption $option): string
     {
-        $class = app(HeroClassLoadouts::class)->classFor($option->key);
+        $loadouts = app(HeroSkillLoadouts::class);
 
-        if ($class === null) {
-            return sprintf('Requires level %d', $option->level);
+        $skill = $loadouts->skillFor($option->key);
+        if ($skill !== null) {
+            return sprintf('Requires %s rank %d', $this->getSkillDisplayName($skill), $option->level);
         }
 
-        return sprintf('Requires %s level %d', $this->getClassDisplayName($class), $option->level);
+        $class = $loadouts->classFor($option->key);
+        if ($class !== null) {
+            return sprintf('Requires the %s class and level %d', $this->getClassDisplayName($class), $option->level);
+        }
+
+        return sprintf('Requires level %d', $option->level);
     }
 
     /**

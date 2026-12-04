@@ -8,12 +8,12 @@ use OpenDominion\HeroCombat\Engine\EncounterContext;
 
 /**
  * Dragon's Miasma confuses heroes who aren't Focused when it is exhaled; Bone Splinter
- * punishes the confused. Scholars and sorcerers are confused less often.
+ * punishes the confused. Scholars and heroes with the Sorcerer skill are confused less often.
  */
 class VoodooMageWaaughEncounter extends AbstractEncounter
 {
-    /** @var string[] hero classes that resist confusion */
-    public const CLEAR_MINDED_CLASSES = ['scholar', 'sorcerer'];
+    /** @var string[] hero skills that resist confusion */
+    public const CLEAR_MINDED_SKILLS = ['sorcerer'];
 
     public function key(): string
     {
@@ -37,9 +37,9 @@ class VoodooMageWaaughEncounter extends AbstractEncounter
         ];
     }
 
-    public function playerEffects(CombatantState $player, array $heroClasses): array
+    public function playerEffects(CombatantState $player, array $heroSkills, ?string $heroClass): array
     {
-        return array_intersect(self::CLEAR_MINDED_CLASSES, $heroClasses) !== [] ? ['clear_minded' => []] : [];
+        return array_intersect(self::CLEAR_MINDED_SKILLS, $heroSkills) !== [] ? ['clear_minded' => []] : [];
     }
 
     public function victoryMessage(): ?string

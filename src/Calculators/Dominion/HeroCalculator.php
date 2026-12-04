@@ -3,9 +3,10 @@
 namespace OpenDominion\Calculators\Dominion;
 
 use Illuminate\Support\Collection;
+use OpenDominion\Calculators\Dominion\Actions\TechCalculator;
 use OpenDominion\Helpers\HeroHelper;
 use OpenDominion\Helpers\RelicHelper;
-use OpenDominion\HeroCombat\Content\Loadouts\HeroClassLoadouts;
+use OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts;
 use OpenDominion\HeroCombat\Content\Loadouts\HeroLoadoutOptions;
 use OpenDominion\HeroCombat\Content\Loadouts\LoadoutOption;
 use OpenDominion\HeroCombat\Content\Loadouts\LoadoutSlot;
@@ -18,26 +19,45 @@ use OpenDominion\Models\HeroUpgrade;
 class HeroCalculator
 {
     /**
-     * @var float The percentage of each inactive class bonus that is lost
+     * @var int Renown each hero level is worth. Derived from the level, never paid out.
      */
-    public const INACTIVE_CLASS_PENALTY = 0.5;
+    public const RENOWN_PER_LEVEL = 1000;
 
     /**
-     * @var int Hours required between class changes
+     * @var int Renown spent for each skill rank, at every rank
      */
-    public const CLASS_CHANGE_COOLDOWN_HOURS = 96;
+    public const RENOWN_PER_RANK = 1000;
 
     /**
-     * @var int Maximum XP lost from the current class when changing class
+     * @var int Highest rank a skill can reach. A rank can never exceed the hero's level either.
      */
-    public const CLASS_CHANGE_XP_PENALTY = 500;
+    public const MAX_SKILL_RANK = 10;
 
     /**
-     * @var int Daily cap on raw XP gained from spy + magic operations combined.
-     *          Measured pre-getExperienceMultiplier so shrine/racial/wonder bonuses
-     *          do not accelerate hitting the cap.
+     * @var int Renown shrines generate each hour at SHRINE_RENOWN_MAX_RATIO or more
      */
-    public const DAILY_OPS_XP_CAP = 120;
+    public const SHRINE_RENOWN_PER_HOUR = 20;
+
+    /**
+     * @var float Shrine share of total land at which shrine Renown stops growing
+     */
+    public const SHRINE_RENOWN_MAX_RATIO = 0.05;
+
+    /**
+     * @var int Percentage added to the hero experience and bonus multipliers per 1% shrines
+     */
+    protected const SHRINE_MULTIPLIER_PER_PERCENT = 40;
+
+    /**
+     * @var int Maximum percentage shrines add to the hero experience and bonus multipliers
+     */
+    protected const SHRINE_MULTIPLIER_MAX = 200;
+
+    /**
+     * @var int Daily cap on raw spy + magic XP for a class that earns from ops but sets no
+     *          cap of its own.
+     */
+    public const DEFAULT_OPS_XP_CAP = 60;
 
     /** @var HeroHelper */
     protected $heroHelper;
@@ -55,53 +75,103 @@ class HeroCalculator
     }
 
     /**
-     * Returns the Dominion's raw experience gain (source coefficient + hero perks only,
-     * without the shrine/racial/wonder multiplier from getExperienceMultiplier).
+     * Returns the Dominion's raw experience gain: the value times its hero class's coefficient
+     * for the source, before getExperienceMultiplier. A class earns nothing from a source it
+     * doesn't list.
      */
-    public function getRawExperienceGain(Dominion $dominion, int $value, string $source): float
+    public function getRawExperienceGain(Dominion $dominion, int|float $value, string $source): float
     {
-        $landGainBonus = $dominion->hero->getPerkMultiplier('xp_from_land_gain_bonus');
-        $opsBonus = $dominion->hero->getPerkMultiplier('xp_from_ops_bonus');
-        $opsPenalty = $dominion->hero->getPerkMultiplier('xp_from_ops_penalty');
-
-        if ($source == 'invasion') {
-            $coefficient = 1;
-            if ($landGainBonus != 0) {
-                $coefficient *= (1 + $landGainBonus);
-            }
-        } elseif ($source == 'exploration') {
-            $coefficient = 0.8;
-            if ($landGainBonus != 0) {
-                $coefficient *= (1 + $landGainBonus);
-            }
-        } elseif ($source == 'spy') {
-            $coefficient = 0.5;
-            if ($opsBonus != 0) {
-                $coefficient *= (1 + $opsBonus);
-            }
-            if ($opsPenalty != 0) {
-                $coefficient *= (1 - $opsPenalty);
-            }
-        } elseif ($source == 'magic') {
-            $coefficient = 1;
-            if ($opsBonus != 0) {
-                $coefficient *= (1 + $opsBonus);
-            }
-            if ($opsPenalty != 0) {
-                $coefficient *= (1 - $opsPenalty);
-            }
-        } else {
-            $coefficient = 1;
-        }
-
-        return $coefficient * $value;
+        return $this->getExperienceCoefficient($dominion->hero, $source) * $value;
     }
 
     /**
-     * Returns the Dominion's experience gain (raw value amplified by the
-     * shrine/racial/wonder experience multiplier).
+     * Experience per unit of a source for the hero's class.
      */
-    public function getExperienceGain(Dominion $dominion, int $value, string $source): float
+    public function getExperienceCoefficient(?Hero $hero, string $source): float
+    {
+        if ($hero === null || $hero->class === null) {
+            return 0;
+        }
+
+        return (float) ($this->heroHelper->getClasses()->get($hero->class)['xp'][$source] ?? 0);
+    }
+
+    /**
+     * Raw spy and magic experience the hero's class can gain per day, measured before
+     * getExperienceMultiplier so racial and wonder bonuses don't reach the cap sooner.
+     */
+    public function getDailyOpsXpCap(?Hero $hero): int
+    {
+        $class = $hero?->class === null ? null : $this->heroHelper->getClasses()->get($hero->class);
+        if ($class === null) {
+            return 0;
+        }
+
+        return $this->getClassOpsXpCap($class);
+    }
+
+    /**
+     * Flat experience (no multipliers) the hero's class earns for its first PvP battle of each
+     * round day. Only Champions earn it.
+     */
+    public function getDailyBattleExperience(?Hero $hero): int
+    {
+        return $this->getClassValue($hero, 'daily_battle_xp');
+    }
+
+    /**
+     * Flat experience (no multipliers) the hero's class earns for winning a tournament.
+     */
+    public function getTournamentWinExperience(?Hero $hero): int
+    {
+        return $this->getClassValue($hero, 'tournament_win_xp');
+    }
+
+    private function getClassValue(?Hero $hero, string $key): int
+    {
+        if ($hero === null || $hero->class === null) {
+            return 0;
+        }
+
+        return (int) ($this->heroHelper->getClasses()->get($hero->class)[$key] ?? 0);
+    }
+
+    /**
+     * Raw spy and magic experience a class can gain per day: its own cap, else the default
+     * for a class that earns from operations, else 0.
+     */
+    public function getClassOpsXpCap(array $class): int
+    {
+        if (isset($class['ops_xp_cap'])) {
+            return $class['ops_xp_cap'];
+        }
+
+        $earnsFromOps = ($class['xp']['spy'] ?? 0) > 0 || ($class['xp']['magic'] ?? 0) > 0;
+
+        return $earnsFromOps ? self::DEFAULT_OPS_XP_CAP : 0;
+    }
+
+    /**
+     * Raw spy or magic experience for a value (strength spent), limited to what's left of the
+     * hero's daily ops cap. Add it to `dominions.daily_xp`; the hero gains it times
+     * getExperienceMultiplier().
+     */
+    public function getCappedRawOpsExperience(Dominion $dominion, int|float $value, string $source): float
+    {
+        if ($dominion->hero === null || $value <= 0) {
+            return 0;
+        }
+
+        $remainingCap = max(0, $this->getDailyOpsXpCap($dominion->hero) - $dominion->daily_xp);
+
+        return min($this->getRawExperienceGain($dominion, $value, $source), $remainingCap);
+    }
+
+    /**
+     * Returns the Dominion's experience gain (raw value amplified by the racial, wonder and
+     * round perk experience multiplier).
+     */
+    public function getExperienceGain(Dominion $dominion, int|float $value, string $source): float
     {
         return $this->getRawExperienceGain($dominion, $value, $source) * $this->getExperienceMultiplier($dominion);
     }
@@ -115,15 +185,6 @@ class HeroCalculator
     public function getExperienceMultiplier(Dominion $dominion): float
     {
         $multiplier = 1;
-
-        // Values (percentages)
-        $xpPerShrine = 40;
-        $xpPerShrineMax = 200;
-
-        $multiplier += min(
-            ($xpPerShrine * $dominion->building_shrine / $this->landCalculator->getTotalLand($dominion)),
-            ($xpPerShrineMax / 100)
-        );
 
         // Racial
         $multiplier += $dominion->race->getPerkMultiplier('hero_experience');
@@ -157,54 +218,30 @@ class HeroCalculator
     }
 
     /**
-     * Returns the passive hero perk bonus.
-     *
-     * @param Hero $hero
-     * @param string $perkType
-     * @return float
+     * The bonus, in percent, from the skill that raises this perk: its coefficient times the
+     * hero's rank in it. Every skill gives its full bonus; there is no active skill.
      */
     public function getPassiveBonus(Hero $hero, string $perkType): float
     {
-        $isCurrentClass = false;
+        $skill = $this->heroHelper->getSkills()->firstWhere('perk_type', $perkType);
 
-        $classes = collect($hero->class_data);
-        $class = $classes->where('perk_type', $perkType)->first();
-        if ($class === null) {
-            $isCurrentClass = $this->heroHelper->getPassivePerkType($hero->class) == $perkType;
-            if (!$isCurrentClass) {
-                return 0;
-            }
-        }
-
-        $multiplier = 1;
-        if ($isCurrentClass || $class['key'] == $hero->class) {
-            // Active Class
-            $level = $this->getHeroLevel($hero);
-        } else {
-            // Inactive Class
-            $level = $this->getExperienceLevel($class['experience']);
-            $multiplier = (1 - $this::INACTIVE_CLASS_PENALTY);
-        }
-
-        return $this->calculatePassiveBonus($perkType, $level) * $multiplier;
-    }
-
-    /**
-     * Calculates the passive hero perk by level.
-     *
-     * @param string $perkType
-     * @param int $level
-     * @return float
-     */
-    public function calculatePassiveBonus(string $perkType, int $level)
-    {
-        if ($level == 0) {
+        if ($skill === null) {
             return 0;
         }
 
-        $coefficient = $this->getPassiveCoefficient($perkType);
+        return $this->calculatePassiveBonus($perkType, $this->getSkillRank($hero, $skill['key']));
+    }
 
-        return $coefficient * $level;
+    /**
+     * The bonus, in percent, a skill gives its perk at a rank.
+     */
+    public function calculatePassiveBonus(string $perkType, int $rank): float
+    {
+        if ($rank == 0) {
+            return 0;
+        }
+
+        return $this->getPassiveCoefficient($perkType) * $rank;
     }
 
     /**
@@ -217,14 +254,8 @@ class HeroCalculator
     {
         $multiplier = 1;
 
-        // Values (percentages)
-        $bonusPerShrine = 40;
-        $bonusPerShrineMax = 200;
-
-        $multiplier += min(
-            ($bonusPerShrine * $dominion->building_shrine / $this->landCalculator->getTotalLand($dominion)),
-            ($bonusPerShrineMax / 100)
-        );
+        // Shrines
+        $multiplier += $this->getShrineMultiplierBonus($dominion);
 
         // Racial
         $multiplier += $dominion->race->getPerkMultiplier('hero_bonus');
@@ -247,42 +278,272 @@ class HeroCalculator
     }
 
     /**
-     * Returns the hero's level in a class: the hero level for the active class, otherwise the
-     * level of the experience stored for that class (0 if never played).
-     *
-     * @param Hero $hero
-     * @param string $class
-     * @return int
+     * Shrines' share of the dominion's total land.
      */
-    public function getClassLevel(Hero $hero, string $class): int
+    public function getShrineRatio(Dominion $dominion): float
     {
-        if ($hero->class === $class) {
-            return (int) $this->getHeroLevel($hero);
-        }
-
-        $classEntry = collect($hero->class_data ?? [])->firstWhere('key', $class);
-
-        return (int) $this->getExperienceLevel($classEntry['experience'] ?? 0);
+        return $dominion->building_shrine / $this->landCalculator->getTotalLand($dominion);
     }
 
     /**
-     * Returns true if the hero currently has or has previously reached level 1+ in the given class.
-     *
-     * @param Hero $hero
-     * @param string $class
-     * @return bool
+     * What shrines add to the hero experience and bonus multipliers: 40% per 1% shrines,
+     * up to 200%.
      */
-    public function heroHasClass(Hero $hero, string $class): bool
+    protected function getShrineMultiplierBonus(Dominion $dominion): float
     {
+        return min(
+            self::SHRINE_MULTIPLIER_PER_PERCENT * $this->getShrineRatio($dominion),
+            self::SHRINE_MULTIPLIER_MAX / 100
+        );
+    }
+
+    /**
+     * The hero's rank in a skill (0 if never ranked up).
+     */
+    public function getSkillRank(Hero $hero, string $skill): int
+    {
+        return (int) ($hero->skills[$skill] ?? 0);
+    }
+
+    /**
+     * Keys of the skills the hero has reached: rank 1 or higher.
+     *
+     * @return string[]
+     */
+    public function getReachedSkills(Hero $hero): array
+    {
+        return array_keys(array_filter($hero->skills ?? [], fn ($rank) => $rank >= 1));
+    }
+
+    /**
+     * The highest rank any skill can have at the hero's current level.
+     */
+    public function getMaxSkillRank(Hero $hero): int
+    {
+        return (int) min($this->getHeroLevel($hero), self::MAX_SKILL_RANK);
+    }
+
+    /**
+     * Renown the hero's level is worth. It follows the level, so losing a level removes it.
+     */
+    public function getLevelRenown(Hero $hero): int
+    {
+        return (int) $this->getHeroLevel($hero) * self::RENOWN_PER_LEVEL;
+    }
+
+    /**
+     * Renown spent on the hero's skill ranks.
+     */
+    public function getSpentRenown(Hero $hero): int
+    {
+        return array_sum($hero->skills ?? []) * self::RENOWN_PER_RANK;
+    }
+
+    /**
+     * Renown the hero can spend: its level Renown plus shrine Renown earned, less Renown spent.
+     */
+    public function getAvailableRenown(Hero $hero): float
+    {
+        return $this->getLevelRenown($hero) + $hero->dominion->hero_renown - $this->getSpentRenown($hero);
+    }
+
+    /**
+     * Renown shrines add each hour: rising linearly with the shrine share of land, up to
+     * SHRINE_RENOWN_PER_HOUR at SHRINE_RENOWN_MAX_RATIO.
+     */
+    public function getShrineRenownPerHour(Dominion $dominion): float
+    {
+        return self::SHRINE_RENOWN_PER_HOUR * min($this->getShrineRatio($dominion) / self::SHRINE_RENOWN_MAX_RATIO, 1);
+    }
+
+    /**
+     * Whether the hero can buy the next rank of a skill: an enabled skill, below the rank cap
+     * for its level, with enough Renown.
+     */
+    public function canRankUpSkill(Hero $hero, string $skill): bool
+    {
+        return $this->getRankUpBlocker($hero, $skill) === null;
+    }
+
+    /**
+     * Whether the hero can buy a rank in any enabled skill.
+     */
+    public function canRankUpAnySkill(Hero $hero): bool
+    {
+        return $this->heroHelper->getEnabledSkills()->contains(fn (array $skill) => $this->canRankUpSkill($hero, $skill['key']));
+    }
+
+    /**
+     * Why the hero can't buy the next rank of a skill, or null if it can.
+     */
+    public function getRankUpBlocker(Hero $hero, string $skill): ?string
+    {
+        $definition = $this->heroHelper->getSkills()->get($skill);
+
+        if ($definition === null || !$definition['enabled']) {
+            return 'That skill cannot be learned.';
+        }
+
+        $rank = $this->getSkillRank($hero, $skill);
+
+        if ($rank >= self::MAX_SKILL_RANK) {
+            return sprintf('%s is already at the highest rank.', $definition['name']);
+        }
+
+        if ($rank >= $this->getMaxSkillRank($hero)) {
+            return sprintf('Your hero must reach level %d before %s can reach rank %d.', $rank + 1, $definition['name'], $rank + 1);
+        }
+
+        if ($this->getAvailableRenown($hero) < self::RENOWN_PER_RANK) {
+            return sprintf('You need %s Renown to rank up a skill.', number_format(self::RENOWN_PER_RANK));
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the hero's one class change after round start has been used.
+     */
+    public function hasChangedClass(Hero $hero): bool
+    {
+        return $hero->class_changed_at !== null;
+    }
+
+    /**
+     * Why the hero can't change to a class, or null if it can. Before the round starts any
+     * enabled basic class is free; after it, one change per round, to an enabled basic class
+     * or to an advanced class whose requirement is met. Scion is final.
+     */
+    public function getClassChangeBlocker(Hero $hero, string $class): ?string
+    {
+        $definition = $this->heroHelper->getClasses()->get($class);
+
+        if ($definition === null || !$definition['enabled']) {
+            return 'That class is not available.';
+        }
+
         if ($hero->class === $class) {
-            return true;
+            return sprintf('Your hero is already a %s.', $definition['name']);
         }
-        foreach (collect($hero->class_data ?? []) as $classEntry) {
-            if (($classEntry['key'] ?? null) === $class) {
-                return $this->getExperienceLevel($classEntry['experience'] ?? 0) >= 1;
-            }
+
+        if ($hero->class === 'scion') {
+            return 'A Scion cannot change class.';
         }
-        return false;
+
+        if (!$hero->dominion->round->hasStarted()) {
+            return $definition['type'] === 'basic' ? null : sprintf('Your hero cannot become a %s before the round starts.', $definition['name']);
+        }
+
+        if ($this->hasChangedClass($hero)) {
+            return 'Your hero has already changed class this round.';
+        }
+
+        if ($definition['type'] !== 'basic' && $hero->dominion->{$definition['requirement_stat']} < $definition['requirement_value']) {
+            return sprintf('Your hero needs %s to become a %s.', $this->heroHelper->getRequirementDisplay($definition), $definition['name']);
+        }
+
+        return null;
+    }
+
+    public function canChangeClass(Hero $hero, string $class): bool
+    {
+        return $this->getClassChangeBlocker($hero, $class) === null;
+    }
+
+    /**
+     * Enabled classes the hero could change to now.
+     *
+     * @return Collection<string, array>
+     */
+    public function getAvailableClassChanges(Hero $hero): Collection
+    {
+        return $this->heroHelper->getEnabledClasses()->filter(fn (array $class) => $this->canChangeClass($hero, $class['key']));
+    }
+
+    /**
+     * The hero's level after changing class: halved, rounded down, once the round has started.
+     */
+    public function getLevelAfterClassChange(Hero $hero): int
+    {
+        $level = (int) $this->getHeroLevel($hero);
+
+        return $hero->dominion->round->hasStarted() ? intdiv($level, 2) : $level;
+    }
+
+    /**
+     * What changing to a class would do. The class change page shows it and
+     * HeroActionService::changeClass() applies it, so the two can't disagree.
+     *
+     * Before the round starts only the class changes. Either way the class's level-0
+     * directives are granted (Scion's Disarmament), and its other level-0 upgrades are offered
+     * as optional extras the player can pick with the change (Scion's Revised Strategy). After
+     * the round starts, the level halves, experience drops to that level's threshold, non-directive
+     * upgrades above the new level are cleared, every skill rank is refunded, and loadout
+     * options the hero can no longer use are unequipped.
+     *
+     * @return array{
+     *     level: int,
+     *     experience: float,
+     *     clearedUpgrades: Collection<int, HeroUpgrade>,
+     *     keptUpgrades: Collection<int, HeroUpgrade>,
+     *     grantedUpgrades: Collection<int, HeroUpgrade>,
+     *     optionalUpgrades: Collection<int, HeroUpgrade>,
+     *     refundedRanks: array<string, int>,
+     *     refundedRenown: int,
+     *     availableRenown: float,
+     *     maxSkillRank: int,
+     *     unequippedLoadout: LoadoutOption[],
+     * }
+     */
+    public function getClassChangePreview(Hero $hero, string $class): array
+    {
+        $resets = $hero->dominion->round->hasStarted();
+        $level = $this->getLevelAfterClassChange($hero);
+
+        $clearedUpgrades = $resets
+            ? $hero->upgrades->filter(fn (HeroUpgrade $upgrade) => $upgrade->type !== 'directive' && $upgrade->level > $level)->values()
+            : collect();
+        $keptUpgrades = $hero->upgrades->diff($clearedUpgrades)->values();
+        $classUpgrades = HeroUpgrade::query()
+            ->where('level', 0)
+            ->where('active', true)
+            ->get()
+            ->filter(fn (HeroUpgrade $upgrade) => in_array($class, $upgrade->classes ?? [], true) && !$hero->upgrades->contains('id', $upgrade->id));
+        $grantedUpgrades = $classUpgrades->where('type', 'directive')->values();
+        $optionalUpgrades = $classUpgrades->where('type', '!=', 'directive')->values();
+
+        $after = clone $hero;
+        $after->class = $class;
+        if ($resets) {
+            $after->experience = min($hero->experience, $this->getExperienceLevels()->firstWhere('level', $level)['xp']);
+            $after->skills = [];
+        }
+        $after->setRelation('dominion', $hero->dominion);
+        $after->setRelation('upgrades', $keptUpgrades->concat($grantedUpgrades));
+
+        $equippedAfter = collect($this->getLoadout($after))->flatten()->pluck('key')->all();
+        $unequippedLoadout = collect($this->getLoadout($hero))
+            ->flatten()
+            ->reject(fn (LoadoutOption $option) => in_array($option->key, $equippedAfter, true))
+            ->values()
+            ->all();
+
+        $refundedRanks = $resets ? array_filter($hero->skills ?? [], fn ($rank) => $rank > 0) : [];
+        arsort($refundedRanks);
+
+        return [
+            'level' => $level,
+            'experience' => (float) $after->experience,
+            'clearedUpgrades' => $clearedUpgrades,
+            'keptUpgrades' => $keptUpgrades,
+            'grantedUpgrades' => $grantedUpgrades,
+            'optionalUpgrades' => $optionalUpgrades,
+            'refundedRanks' => $refundedRanks,
+            'refundedRenown' => array_sum($refundedRanks) * self::RENOWN_PER_RANK,
+            'availableRenown' => $this->getAvailableRenown($after),
+            'maxSkillRank' => $this->getMaxSkillRank($after),
+            'unequippedLoadout' => $unequippedLoadout,
+        ];
     }
 
     /**
@@ -409,26 +670,20 @@ class HeroCalculator
      */
     protected function getPassiveCoefficient(string $perkType): float
     {
-        $classes = $this->heroHelper->getClasses()->keyBy('perk_type');
+        $skills = $this->heroHelper->getSkills()->keyBy('perk_type');
 
-        if (isset($classes[$perkType])) {
-            return $classes[$perkType]['coefficient'];
+        if (isset($skills[$perkType])) {
+            return $skills[$perkType]['coefficient'];
         }
 
         return 0;
     }
 
     /**
-     * Returns the HTML description of the passive hero perk bonus.
-     *
-     * @param Hero $hero
-     * @return float
+     * The skill bonus for a perk, after the hero bonus multiplier, e.g. "+1.50% food production".
      */
-    public function getPassiveDescription(Hero $hero, string|null $perkType = null): string
+    public function getPassiveDescription(Hero $hero, string $perkType): string
     {
-        if ($perkType === null) {
-            $perkType = $this->heroHelper->getPassivePerkType($hero->class);
-        }
         $perkValue = $this->getHeroPerkMultiplier($hero->dominion, $perkType);
         $helpString = sprintf(
             $this->heroHelper->getPassiveHelpString($perkType),
@@ -466,6 +721,7 @@ class HeroCalculator
         $slotLevels = $this->heroHelper->getHeroUpgradesByClass($hero->class)
             ->where('active', true)
             ->where('type', '!=', 'directive')
+            ->where('level', '>', 0)
             ->pluck('level')
             ->unique()
             ->sort()
@@ -481,8 +737,36 @@ class HeroCalculator
         return $slots;
     }
 
+    /**
+     * Research points an upgrade with the tech_refund perk (Revised Strategy) returns: every
+     * purchased tech is reset, the first five are refunded in full and the rest at the perk's
+     * percentage. Techs granted by other sources stay and aren't counted.
+     */
+    public function getTechRefund(Dominion $dominion, HeroUpgrade $upgrade): int
+    {
+        $refundMultiplier = $upgrade->getPerkValue('tech_refund') / 100;
+        if ($refundMultiplier <= 0) {
+            return 0;
+        }
+
+        $techCount = $dominion->techs->filter(fn ($tech) => $tech->pivot->source_id === null)->count();
+        $fullRefundCount = min($techCount, 5);
+        $partialRefundCount = $techCount - $fullRefundCount;
+        $techCost = app(TechCalculator::class)->getTechCost($dominion);
+
+        return (int) ($techCost * ($fullRefundCount + ($partialRefundCount * $refundMultiplier)));
+    }
+
+    /**
+     * Level-0 upgrades belong to a class and only come with a change to it (see
+     * getClassChangePreview()), so they are never unlocked in a slot.
+     */
     public function canUnlockUpgrade(Hero $hero, HeroUpgrade $upgrade): bool
     {
+        if (!$upgrade->active || (int) $upgrade->level === 0) {
+            return false;
+        }
+
         if (count($upgrade->classes) && !in_array($hero->class, $upgrade->classes)) {
             return false;
         }
@@ -518,12 +802,11 @@ class HeroCalculator
     }
 
     /**
-     * The hero's level for combat purposes: its highest level in any class, so changing class
-     * costs neither combat stats nor loadout options.
+     * The hero's level for combat purposes: its hero level.
      */
     public function getCombatLevel(Hero $hero): int
     {
-        return (int) max($this->getHeroLevel($hero), collect($hero->class_data ?? [])->max('level') ?? 0);
+        return (int) $this->getHeroLevel($hero);
     }
 
     /**
@@ -535,7 +818,7 @@ class HeroCalculator
     public function getAvailableLoadoutOptions(Hero $hero, ?LoadoutSlot $slot = null): array
     {
         $combatLevel = $this->getCombatLevel($hero);
-        $loadouts = app(HeroClassLoadouts::class);
+        $loadouts = app(HeroSkillLoadouts::class);
         $options = app(CombatRegistry::class)->loadoutOptions($slot);
 
         if ($slot === null || $slot === LoadoutSlot::Gear) {
@@ -549,10 +832,18 @@ class HeroCalculator
                     return false;
                 }
 
-                $requiredClass = $loadouts->classFor($option->key);
-                $level = $requiredClass === null ? $combatLevel : $this->getClassLevel($hero, $requiredClass);
+                $requiredSkill = $loadouts->skillFor($option->key);
+                if ($requiredSkill !== null) {
+                    return $this->heroHelper->getSkills()[$requiredSkill]['enabled']
+                        && $this->getSkillRank($hero, $requiredSkill) >= $option->level;
+                }
 
-                return $level >= $option->level;
+                $requiredClass = $loadouts->classFor($option->key);
+                if ($requiredClass !== null && ($hero->class !== $requiredClass || !($this->heroHelper->getClasses()[$requiredClass]['enabled'] ?? false))) {
+                    return false;
+                }
+
+                return $combatLevel >= $option->level;
             }
         );
     }
@@ -709,7 +1000,7 @@ class HeroCalculator
     /**
      * Slot values with options the hero can equip now but couldn't at the given experience,
      * or with room for more of them (the second gear slot). Compares options rather than
-     * levels because class abilities depend on class level.
+     * levels because signatures depend on skill rank.
      *
      * @return string[]
      */
@@ -743,43 +1034,5 @@ class HeroCalculator
         $newRating = $currentRating + $k * ($result - $expected);
 
         return round($newRating);
-    }
-
-    /**
-     * Check if the hero can change class (not on cooldown)
-     *
-     * @param Hero $hero
-     * @return bool
-     */
-    public function canChangeClass(Hero $hero): bool
-    {
-        if ($hero->last_class_change_at === null) {
-            return true;
-        }
-
-        if (!$hero->dominion->round->hasStarted()) {
-            return true;
-        }
-
-        return $this->hoursUntilClassChange($hero) == 0;
-    }
-
-    /**
-     * Get hours until the hero can change class again
-     *
-     * @param Hero $hero
-     * @return int
-     */
-    public function hoursUntilClassChange(Hero $hero): int
-    {
-        if ($hero->last_class_change_at !== null) {
-            $changeDate = $hero->last_class_change_at->copy()->addHours(self::CLASS_CHANGE_COOLDOWN_HOURS);
-
-            if ($changeDate > now()->startOfHour()) {
-                return (int) now()->startOfHour()->diffInHours($changeDate);
-            }
-        }
-
-        return 0;
     }
 }

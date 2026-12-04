@@ -301,12 +301,10 @@ class HeroBattleServiceTest extends AbstractBrowserKitTestCase
         $user = $this->createAndImpersonateUser();
         $round = $this->createRound('-3 days midnight');
         $dominion = $this->createDominionWithLegacyStats($user, $round, Race::where('name', 'Human')->firstOrFail());
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $dominion->id,
             'name' => 'Test Hero',
-            'class' => 'blacksmith',
             'experience' => 2000,
-            'class_data' => [],
         ]);
         $dominion->refresh();
 

@@ -17,8 +17,8 @@ use OpenDominion\Services\Dominion\HeroBattleService;
 use OpenDominion\Tests\AbstractTestCase;
 
 /**
- * The release defaults in config/heroes.php: only gear can be equipped and PvP battles grant
- * no daily experience.
+ * The release defaults in config/heroes.php: only gear can be equipped. Daily PvP experience is
+ * no longer a flag; it is the Champion class's reward, so other classes earn none.
  */
 class HeroProgressionFlagsTest extends AbstractTestCase
 {
@@ -47,12 +47,10 @@ class HeroProgressionFlagsTest extends AbstractTestCase
         $user = $impersonate ? $this->createAndImpersonateUser() : $this->createUser();
         $dominion = $this->createDominionWithLegacyStats($user, $this->round, Race::where('name', 'Human')->firstOrFail());
 
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $dominion->id,
             'name' => 'Flag Hero ' . $dominion->id,
-            'class' => 'blacksmith',
             'experience' => $experience,
-            'class_data' => [],
             'loadout' => $loadout === [] ? null : $loadout,
         ]);
 
@@ -161,7 +159,7 @@ class HeroProgressionFlagsTest extends AbstractTestCase
         $this->assertStringNotContainsString('<td>' . $heroHelper->getLoadoutOptionName($registry->loadoutOption('blade_flurry')) . '</td>', $content);
     }
 
-    public function testFinishingAPvpBattleGrantsNoDailyExperience(): void
+    public function testFinishingAPvpBattleGrantsOtherClassesNoDailyExperience(): void
     {
         $alice = $this->dominionWithHero(2000);
         $bob = $this->dominionWithHero(2000);

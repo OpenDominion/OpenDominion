@@ -15,6 +15,7 @@ use OpenDominion\Models\AbstractModel;
  * @property float $spy_strength
  * @property float $wizard_strength
  * @property float $relic_search_meter
+ * @property float $hero_renown
  * @property int $resource_platinum
  * @property int $resource_food
  * @property int $resource_lumber
@@ -73,6 +74,7 @@ class Tick extends AbstractModel
         'spy_strength' => 'float',
         'wizard_strength' => 'float',
         'relic_search_meter' => 'float',
+        'hero_renown' => 'float',
         'resource_platinum' => 'integer',
         'resource_food' => 'integer',
         'resource_lumber' => 'integer',

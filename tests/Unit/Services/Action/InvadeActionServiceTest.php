@@ -5,8 +5,12 @@ namespace OpenDominion\Tests\Unit\Services\Action;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
+use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Models\Dominion;
+use OpenDominion\Models\Hero;
+use OpenDominion\Models\HeroHeroUpgrade;
+use OpenDominion\Models\HeroUpgrade;
 use OpenDominion\Models\Race;
 use OpenDominion\Models\Round;
 use OpenDominion\Services\Dominion\Actions\InvadeActionService;
@@ -237,5 +241,72 @@ class InvadeActionServiceTest extends AbstractBrowserKitTestCase
         $this->expectExceptionMessage('you cannot invade your realmies');
 
         $this->invadeActionService->invade($this->dominion, $this->target->refresh(), [4 => 10903], false);
+    }
+
+    public function testScionsCannotInvade()
+    {
+        $this->dominion->military_unit4 = 11250;
+        $this->giveScionHero($this->dominion);
+
+        $this->expectException(GameException::class);
+        $this->expectExceptionMessage('Scions cannot invade');
+
+        $this->invadeActionService->invade($this->dominion, $this->target, [4 => 10903], false);
+    }
+
+    public function testScionsKeepTheirOffensivePower()
+    {
+        $offenseBefore = app(MilitaryCalculator::class)->getOffensivePowerMultiplier($this->dominion);
+
+        $this->giveScionHero($this->dominion);
+
+        $this->assertEquals($offenseBefore, app(MilitaryCalculator::class)->getOffensivePowerMultiplier($this->dominion->refresh()));
+    }
+
+    public function testVanguardsGainExperienceAndDefendersLoseNone()
+    {
+        $this->dominion->military_unit3 = 7500;
+        $this->dominion->military_unit4 = 11250;
+        $this->target->military_draftees = 0;
+        $this->target->military_unit2 = 15000;
+        $this->target->building_guard_tower = 30;
+        $attackerHero = Hero::factory()->ownedBy($this->dominion)->ofClass('vanguard')->create();
+        $defenderHero = Hero::factory()->ownedBy($this->target)->atLevel(4)->create();
+        $this->dominion->load('hero');
+        $this->target->load('hero');
+        $defenderExperience = $defenderHero->experience;
+
+        $this->invadeActionService->invade($this->dominion, $this->target, [4 => 10903], false);
+
+        $this->assertGreaterThan(0, $attackerHero->refresh()->experience);
+        $this->assertEquals($defenderExperience, $defenderHero->refresh()->experience);
+    }
+
+    public function testShadowsGainLessInvasionExperienceThanVanguards()
+    {
+        $this->dominion->military_unit3 = 7500;
+        $this->dominion->military_unit4 = 11250;
+        $this->target->military_draftees = 0;
+        $this->target->military_unit2 = 15000;
+        $this->target->building_guard_tower = 30;
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('shadow')->create();
+        $this->dominion->load('hero');
+
+        $this->invadeActionService->invade($this->dominion, $this->target, [4 => 10903], false);
+
+        $landGained = $this->dominion->refresh()->stat_total_land_conquered;
+        $multiplier = app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getExperienceMultiplier($this->dominion);
+        $this->assertGreaterThan(0, $hero->refresh()->experience);
+        $this->assertLessThan(2.0 * $landGained * $multiplier, $hero->experience, 'Below the Vanguard rate');
+    }
+
+    protected function giveScionHero(Dominion $dominion): void
+    {
+        $hero = Hero::factory()->ownedBy($dominion)->ofClass('scion')->create();
+        HeroHeroUpgrade::create([
+            'hero_id' => $hero->id,
+            'hero_upgrade_id' => HeroUpgrade::where('key', 'disarmament')->firstOrFail()->id,
+        ]);
+        $dominion->load('hero');
     }
 }

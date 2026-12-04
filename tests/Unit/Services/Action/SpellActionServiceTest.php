@@ -391,12 +391,11 @@ class SpellActionServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->military_wizards = 5000;
         $this->target->military_wizards = 5000;
 
-        $hero = Hero::create([
+        $hero = Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 0,
-            'class_data' => [],
         ]);
 
         $this->dominion->daily_xp = 0;
@@ -408,7 +407,7 @@ class SpellActionServiceTest extends AbstractBrowserKitTestCase
         $hero->refresh();
         $dailyXpAfter = (float) $this->dominion->daily_xp;
         $this->assertGreaterThan($dailyXpBefore, $dailyXpAfter);
-        $this->assertLessThanOrEqual(HeroCalculator::DAILY_OPS_XP_CAP, $dailyXpAfter);
+        $this->assertLessThanOrEqual($this->shadowOpsXpCap(), $dailyXpAfter);
         $this->assertGreaterThan($heroXpBefore, (float) $hero->experience);
     }
 
@@ -421,22 +420,21 @@ class SpellActionServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->military_wizards = 5000;
         $this->target->military_wizards = 5000;
 
-        $hero = Hero::create([
+        $hero = Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 100,
-            'class_data' => [],
         ]);
 
-        $this->dominion->daily_xp = HeroCalculator::DAILY_OPS_XP_CAP;
+        $this->dominion->daily_xp = $this->shadowOpsXpCap();
         $statBefore = (int) $this->dominion->stat_spell_success;
         $wizardStrengthBefore = (float) $this->dominion->wizard_strength;
 
         $this->spellActionService->castSpell($this->dominion, 'clear_sight', $this->target);
 
         $hero->refresh();
-        $this->assertEquals(HeroCalculator::DAILY_OPS_XP_CAP, (float) $this->dominion->daily_xp);
+        $this->assertEquals($this->shadowOpsXpCap(), (float) $this->dominion->daily_xp);
         $this->assertEquals(100, (float) $hero->experience);
         $this->assertEquals($statBefore + 1, (int) $this->dominion->stat_spell_success);
         $this->assertLessThan($wizardStrengthBefore, (float) $this->dominion->wizard_strength);
@@ -451,12 +449,11 @@ class SpellActionServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->military_wizards = 5000;
         $this->target->military_wizards = 5000;
 
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 0,
-            'class_data' => [],
         ]);
 
         // Heavy shrines push getExperienceMultiplier higher; raw cap counter
@@ -485,12 +482,11 @@ class SpellActionServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->resource_mana = 100000;
         $this->dominion->military_wizards = 5000;
 
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 0,
-            'class_data' => [],
         ]);
 
         $this->dominion->daily_xp = 0;
@@ -511,26 +507,33 @@ class SpellActionServiceTest extends AbstractBrowserKitTestCase
         $this->target->military_wizards = 5000;
         $this->target->military_spies = 5000;
 
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 0,
-            'class_data' => [],
         ]);
 
         // Set daily_xp just under cap, then cast a magic op that would otherwise
         // contribute well above the remaining headroom — confirm clamp to cap.
-        $this->dominion->daily_xp = HeroCalculator::DAILY_OPS_XP_CAP - 0.5;
+        $this->dominion->daily_xp = $this->shadowOpsXpCap() - 0.5;
 
         $this->spellActionService->castSpell($this->dominion, 'clear_sight', $this->target);
 
-        $this->assertEqualsWithDelta(HeroCalculator::DAILY_OPS_XP_CAP, (float) $this->dominion->daily_xp, 0.0001);
+        $this->assertEqualsWithDelta($this->shadowOpsXpCap(), (float) $this->dominion->daily_xp, 0.0001);
 
         // Subsequent spy op should award 0 raw (cap already hit)
         $espionageActionService = $this->app->make(EspionageActionService::class);
         $espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
 
-        $this->assertEqualsWithDelta(HeroCalculator::DAILY_OPS_XP_CAP, (float) $this->dominion->daily_xp, 0.0001);
+        $this->assertEqualsWithDelta($this->shadowOpsXpCap(), (float) $this->dominion->daily_xp, 0.0001);
+    }
+
+    /**
+     * The daily raw ops experience cap of the Shadow heroes these tests use.
+     */
+    protected function shadowOpsXpCap(): int
+    {
+        return app(HeroCalculator::class)->getDailyOpsXpCap(Hero::factory()->ofClass('shadow')->make());
     }
 }

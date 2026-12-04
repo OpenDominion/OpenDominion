@@ -2,7 +2,7 @@
 
 namespace OpenDominion\Tests\Unit\HeroCombat;
 
-use OpenDominion\HeroCombat\Content\Loadouts\HeroClassLoadouts;
+use OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts;
 use OpenDominion\HeroCombat\Engine\Stats\Stat;
 use OpenDominion\Tests\Unit\HeroCombat\Support\BattleBuilder;
 use OpenDominion\Tests\Unit\HeroCombat\Support\BuildsBattles;
@@ -200,27 +200,27 @@ class ClassAbilitiesTest extends TestCase
 
     public function testEachSignatureBelongsToOneClass(): void
     {
-        $loadouts = new HeroClassLoadouts();
+        $loadouts = new HeroSkillLoadouts();
 
-        $this->assertEquals('infiltrator', $loadouts->classFor('shadow_strike'));
-        $this->assertEquals('farmer', $loadouts->classFor('hardiness'));
-        $this->assertNull($loadouts->classFor('blade_flurry'), 'Not a class signature');
-        $this->assertCount(count(HeroClassLoadouts::SIGNATURES), array_unique(HeroClassLoadouts::SIGNATURES));
+        $this->assertEquals('infiltrator', $loadouts->skillFor('shadow_strike'));
+        $this->assertEquals('farmer', $loadouts->skillFor('hardiness'));
+        $this->assertNull($loadouts->skillFor('blade_flurry'), 'Not a class signature');
+        $this->assertCount(count(HeroSkillLoadouts::SIGNATURES), array_unique(HeroSkillLoadouts::SIGNATURES));
     }
 
     public function testGrantsAddToTheBasicAbilities(): void
     {
-        $loadouts = new HeroClassLoadouts();
+        $loadouts = new HeroSkillLoadouts();
 
-        $this->assertEquals([...HeroClassLoadouts::BASIC_ABILITIES, 'fortify'], $loadouts->withGrants(HeroClassLoadouts::BASIC_ABILITIES, ['fortify']), 'Signatures are a sixth action now');
-        $this->assertEquals([...HeroClassLoadouts::BASIC_ABILITIES, 'shadow_strike'], $loadouts->withGrants(HeroClassLoadouts::BASIC_ABILITIES, ['shadow_strike', 'shadow_strike']));
+        $this->assertEquals([...HeroSkillLoadouts::BASIC_ABILITIES, 'fortify'], $loadouts->withGrants(HeroSkillLoadouts::BASIC_ABILITIES, ['fortify']), 'Signatures are a sixth action now');
+        $this->assertEquals([...HeroSkillLoadouts::BASIC_ABILITIES, 'shadow_strike'], $loadouts->withGrants(HeroSkillLoadouts::BASIC_ABILITIES, ['shadow_strike', 'shadow_strike']));
     }
 
     public function testEverySignatureIsRegistered(): void
     {
         $registry = \OpenDominion\Providers\HeroCombatServiceProvider::buildRegistry();
 
-        foreach (HeroClassLoadouts::SIGNATURES as $class => $key) {
+        foreach (HeroSkillLoadouts::SIGNATURES as $class => $key) {
             $this->assertTrue($registry->hasAbility($key) || $registry->hasEffect($key), "{$class} signature {$key}");
         }
     }

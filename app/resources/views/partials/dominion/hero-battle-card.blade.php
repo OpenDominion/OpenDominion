@@ -27,7 +27,7 @@
                     <i class="ra ra-skull" title="Defeated" data-bs-toggle="tooltip"></i>
                 @endif
             </span>
-            @if ($model?->hero)
+            @if ($model?->hero?->class)
                 <span class="battle-card-sub">{{ app(\OpenDominion\Helpers\HeroHelper::class)->getClassDisplayName($model->hero->class) }}</span>
             @endif
         </span>

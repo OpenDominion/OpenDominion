@@ -21,6 +21,15 @@
                         and may not invade during that time.
                     </div>
                 </div>
+            @elseif (!$invasionService->canInvade($selectedDominion))
+                <div class="card card-primary" id="invade-blocked">
+                    <div class="card-header">
+                        <span class="card-title"><i class="ra ra-crossed-swords"></i> Invade</span>
+                    </div>
+                    <div class="card-body">
+                        Scions cannot invade. Your hero's Disarmament forbids it.
+                    </div>
+                </div>
             @elseif ($selectedDominion->morale < 80)
                 <div class="card card-primary">
                     <div class="card-header">

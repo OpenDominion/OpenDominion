@@ -15,9 +15,25 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
   - Equipment relics can be equipped in your hero's gear slots, but equipping binds them: bound relics can't be sold or stolen, only salvaged
   - You can hold up to 8 relics
   - New Spy Operation: Steal Relic, takes a random unbound relic from the target (10% spy strength). Targets are on high alert for 12 hours after a successful theft
+- Hero Classes and Skills (replaces hero classes and focus switching)
+  - Your hero's class decides how fast it earns experience from each source: Vanguard favors invasion and exploration, Shadow favors espionage and magic, Champion earns a little from everything plus a daily PvP battle and tournament wins, and Scion gets Vanguard's exploration and Shadow's espionage and magic
+  - Raid espionage and magic tactics now earn hero experience like operations, within the same daily cap
+  - Skills (the old classes, such as Alchemist or Farmer) are raised in ranks with Renown. Every ranked skill gives its full bonus at once
+  - Each hero level is worth 1,000 Renown, and shrines generate up to 20 more each hour. Each rank costs 1,000 Renown and can't exceed your hero's level (up to rank 10)
+  - Change class freely before the round starts. After that, your hero can change class once: it drops to half its level, upgrades above that level are cleared, and every skill rank is refunded. The class change page shows exactly what will happen first
+  - Scion requires 500 acres conquered and is final: a Scion cannot invade other dominions. Becoming a Scion can also take Revised Strategy, resetting your techs for a partial refund
+  - Disclosure now shows the hero's class, Renown and skill ranks, and whether it can invade
+
+### Changed
+- Shrines generate hero Renown instead of increasing hero experience
+- Hero experience from spy and magic operations is capped at 120 a day for Shadows and Scions, and 30 a day for Vanguards and Champions
+- Raid tactic bonuses for heroes now apply to any skill your hero has ranked, or to its class
 
 ### Removed
 - Valuables, investigations and intel transfers
+- Hero focus switching, the inactive-class penalty and the Lead from the Front/Shadows doctrines
+- The Scholar hero class, and the Scion's Martyrdom upgrade (for now)
+- Heroes no longer lose experience when their dominion is invaded
 
 ## [1.52.4] - 2026-11-23
 ### Added

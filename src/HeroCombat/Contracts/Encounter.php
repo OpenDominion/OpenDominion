@@ -25,9 +25,11 @@ interface Encounter
     /**
      * Extra ability keys granted to a player combatant for this encounter.
      *
+     * @param string[] $heroSkills skills the hero has ranked
+     * @param string|null $heroClass the hero's class
      * @return string[]
      */
-    public function playerGrants(CombatantState $player, array $heroClasses): array;
+    public function playerGrants(CombatantState $player, array $heroSkills, ?string $heroClass): array;
 
     /** Heroes required on the players' side. Above 1, a pilot must bring realmmates' heroes. */
     public function minPartySize(): int;
@@ -36,12 +38,13 @@ interface Encounter
     public function maxPartySize(): int;
 
     /**
-     * Effects applied to a player combatant for this encounter (e.g. a class-based resistance).
+     * Effects applied to a player combatant for this encounter (e.g. a skill- or class-based resistance).
      *
-     * @param string[] $heroClasses
+     * @param string[] $heroSkills skills the hero has ranked
+     * @param string|null $heroClass the hero's class
      * @return array<string, array<string, mixed>> effect key => instance data
      */
-    public function playerEffects(CombatantState $player, array $heroClasses): array;
+    public function playerEffects(CombatantState $player, array $heroSkills, ?string $heroClass): array;
 
     public function victoryCondition(): VictoryCondition;
 

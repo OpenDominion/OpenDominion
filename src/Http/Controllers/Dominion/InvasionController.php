@@ -14,6 +14,7 @@ use OpenDominion\Http\Requests\Dominion\Actions\InvadeActionRequest;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Services\Dominion\Actions\InvadeActionService;
 use OpenDominion\Services\Dominion\GovernmentService;
+use OpenDominion\Services\Dominion\InvasionService;
 use OpenDominion\Services\Dominion\ProtectionService;
 
 class InvasionController extends AbstractDominionController
@@ -26,6 +27,7 @@ class InvasionController extends AbstractDominionController
         return view('pages.dominion.invade', [
             'buildingHelper' => app(BuildingHelper::class),
             'governmentService' => app(GovernmentService::class),
+            'invasionService' => app(InvasionService::class),
             'landCalculator' => app(LandCalculator::class),
             'militaryCalculator' => app(MilitaryCalculator::class),
             'protectionService' => app(ProtectionService::class),

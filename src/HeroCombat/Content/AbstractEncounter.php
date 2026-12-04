@@ -15,7 +15,7 @@ abstract class AbstractEncounter implements Encounter
         return '';
     }
 
-    public function playerGrants(CombatantState $player, array $heroClasses): array
+    public function playerGrants(CombatantState $player, array $heroSkills, ?string $heroClass): array
     {
         return [];
     }
@@ -30,7 +30,7 @@ abstract class AbstractEncounter implements Encounter
         return 1;
     }
 
-    public function playerEffects(CombatantState $player, array $heroClasses): array
+    public function playerEffects(CombatantState $player, array $heroSkills, ?string $heroClass): array
     {
         return [];
     }

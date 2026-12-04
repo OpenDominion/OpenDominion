@@ -3,7 +3,7 @@
 namespace OpenDominion\HeroCombat\Persistence;
 
 use OpenDominion\Calculators\Dominion\HeroCalculator;
-use OpenDominion\HeroCombat\Content\Loadouts\HeroClassLoadouts;
+use OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts;
 use OpenDominion\HeroCombat\Engine\Battle;
 use OpenDominion\HeroCombat\Engine\CombatantState;
 use OpenDominion\Models\Hero;
@@ -21,7 +21,7 @@ class CombatantFactory
 
     public function __construct(
         protected HeroCalculator $heroCalculator,
-        protected HeroClassLoadouts $loadouts,
+        protected HeroSkillLoadouts $loadouts,
     ) {
     }
 
@@ -41,7 +41,7 @@ class CombatantFactory
             team: $team,
             baseStats: $stats,
             currentHealth: $stats['health'],
-            abilities: $this->loadouts->withGrants(HeroClassLoadouts::BASIC_ABILITIES, array_merge($loadoutAbilities, $grantedAbilities)),
+            abilities: $this->loadouts->withGrants(HeroSkillLoadouts::BASIC_ABILITIES, array_merge($loadoutAbilities, $grantedAbilities)),
             ai: self::DEFAULT_STRATEGY,
             heroId: $hero->id,
             dominionId: $hero->dominion_id,
@@ -76,7 +76,7 @@ class CombatantFactory
             team: $team,
             baseStats: $stats,
             currentHealth: $stats['health'],
-            abilities: HeroClassLoadouts::BASIC_ABILITIES,
+            abilities: HeroSkillLoadouts::BASIC_ABILITIES,
             ai: self::DEFAULT_STRATEGY,
             templateKey: self::ALLY_TEMPLATE,
         );
@@ -104,20 +104,12 @@ class CombatantFactory
     }
 
     /**
-     * Class keys a hero has (current class plus any classes in its history).
+     * Keys of the skills a hero has reached (rank 1 or higher), for encounters that react to them.
      *
      * @return string[]
      */
-    public function heroClasses(Hero $hero): array
+    public function heroSkills(Hero $hero): array
     {
-        $classes = [$hero->class];
-        foreach ($hero->class_data ?? [] as $classEntry) {
-            $class = $classEntry['key'] ?? null;
-            if ($class !== null && $this->heroCalculator->heroHasClass($hero, $class)) {
-                $classes[] = $class;
-            }
-        }
-
-        return array_values(array_unique(array_filter($classes)));
+        return $this->heroCalculator->getReachedSkills($hero);
     }
 }

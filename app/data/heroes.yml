@@ -89,7 +89,7 @@ disarmament:
   type: directive
   icon: ra-drop-weapon
   perks:
-    offense: -100
+    cannot_invade: 1
     raze_mod_building_discount: 1
   classes:
     - scion
@@ -97,6 +97,7 @@ martyrdom:
   name: Martyrdom
   level: 0
   type: effect
+  active: false
   icon: ra-angel-wings
   perks:
     martyrdom: 15
@@ -150,6 +151,7 @@ lead_from_the_front:
   perks:
     xp_from_land_gain_bonus: 100
     xp_from_ops_penalty: 100
+  active: false
 lead_from_the_shadows:
   name: Lead from the Shadows
   level: 1
@@ -157,3 +159,4 @@ lead_from_the_shadows:
   icon: ra-cloak-and-dagger
   perks:
     xp_from_ops_bonus: 100
+  active: false

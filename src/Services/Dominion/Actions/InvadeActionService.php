@@ -225,10 +225,6 @@ class InvadeActionService
             $dominion->hero->experience += $this->invasionResult['attacker']['xpGain'];
             $dominion->hero->save();
         }
-        if (isset($this->invasionResult['defender']['xpLoss'])) {
-            $target->hero->experience -= $this->invasionResult['defender']['xpLoss'];
-            $target->hero->save();
-        }
 
         if ($this->invasionResult['result']['success']) {
             $message = sprintf(
@@ -293,6 +289,10 @@ class InvadeActionService
 
             if ($dominion->realm_id === $target->realm_id && $dominion->realm->number != 0) {
                 throw new GameException('Nice try, but you cannot invade your realmies');
+            }
+
+            if (!$this->invasionService->canInvade($dominion)) {
+                throw new GameException('Scions cannot invade.');
             }
 
             // Sanitize input
@@ -382,22 +382,11 @@ class InvadeActionService
 
             $this->invasionResult['attacker']['unitsSent'] = $units;
 
-            // Hero Experience
-            if ($this->invasionResult['result']['success'] && $range >= 75) {
-                // No XP changes for bouncing or bottom feeding
+            // Hero Experience: none for bouncing or bottom feeding, and defenders lose none
+            if ($this->invasionResult['result']['success'] && $range >= 75 && $dominion->hero) {
                 $heroCalculator = app(HeroCalculator::class);
-                if ($dominion->hero) {
-                    $xpGain = $heroCalculator->getExperienceGain($dominion, $this->invasionResult['attacker']['landGained'], 'invasion');
-                    $this->invasionResult['attacker']['xpGain'] = $xpGain;
-                }
-                if ($target->hero) {
-                    // Hero cannot lose a level
-                    $levels = $heroCalculator->getExperienceLevels();
-                    $currentLevel = $heroCalculator->getHeroLevel($target->hero);
-                    $currentLevelXP = $levels->firstWhere('level', $currentLevel)['xp'];
-                    $xpLoss = min($target->hero->experience - $currentLevelXP, $this->invasionResult['defender']['landLost']);
-                    $this->invasionResult['defender']['xpLoss'] = $xpLoss;
-                }
+                $xpGain = $heroCalculator->getExperienceGain($dominion, $this->invasionResult['attacker']['landGained'], 'invasion');
+                $this->invasionResult['attacker']['xpGain'] = $xpGain;
             }
 
             // Valor

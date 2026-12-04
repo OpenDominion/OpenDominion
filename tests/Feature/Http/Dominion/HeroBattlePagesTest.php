@@ -29,12 +29,12 @@ class HeroBattlePagesTest extends AbstractTestCase
         $user = $this->createAndImpersonateUser();
         $round = $this->createRound('-7 days');
         $dominion = $this->createDominionWithLegacyStats($user, $round, Race::where('name', 'Human')->firstOrFail());
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $dominion->id,
             'name' => 'Page Hero',
-            'class' => 'blacksmith',
+            'class' => 'vanguard',
+            'skills' => ['blacksmith' => 4],
             'experience' => 2000,
-            'class_data' => [],
         ]);
         $this->selectDominion($dominion->fresh());
 
@@ -138,7 +138,8 @@ class HeroBattlePagesTest extends AbstractTestCase
     {
         $dominion = $this->heroDominion();
         $dominion->hero->update([
-            'class_data' => ['infiltrator' => ['key' => 'infiltrator', 'experience' => 2300]],
+            'experience' => 2300,
+            'skills' => ['blacksmith' => 4, 'infiltrator' => 5],
             'loadout' => ['ability' => 'shadow_strike'],
         ]);
         $battle = app(HeroBattleService::class)->createEncounterBattle('heart_of_ice', [$dominion->fresh()], 'practice');
@@ -155,12 +156,10 @@ class HeroBattlePagesTest extends AbstractTestCase
     {
         $dominion = $this->heroDominion();
         $ally = $this->createDominionWithLegacyStats($this->createUser(), $dominion->round, Race::where('name', 'Human')->firstOrFail());
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $ally->id,
             'name' => 'Ally Hero',
-            'class' => 'blacksmith',
             'experience' => 2000,
-            'class_data' => [],
         ]);
         $battle = app(HeroBattleService::class)->createEncounterBattle('grand_magister', [$dominion, $ally->refresh()], 'practice');
         $battle->combatants()->whereNotNull('hero_id')->update(['automated' => false]);
@@ -282,7 +281,7 @@ class HeroBattlePagesTest extends AbstractTestCase
         $this->get(route('dominion.heroes'))
             ->assertOk()
             ->assertSee('Page Hero')
-            ->assertSee('Level 4 Blacksmith')
+            ->assertSee('Level 4 ' . app(\OpenDominion\Helpers\HeroHelper::class)->getClassDisplayName('vanguard'))
             ->assertSee('2,000 / 2,300 XP · 300 to level 5');
     }
 
@@ -293,7 +292,7 @@ class HeroBattlePagesTest extends AbstractTestCase
 
         $sections = $this->heroSections($this->get(route('dominion.heroes'))->assertOk()->getContent());
 
-        $this->assertStringContainsString('Lv 1 · Doctrine', $sections['dominion']);
+        $this->assertStringNotContainsString('data-upgrade-level="1"', $sections['dominion'], 'No doctrine slot');
         $this->assertStringContainsString('Lv 2 · Item or Magic', $sections['dominion']);
         $this->assertStringContainsString('Choose upgrade', $sections['dominion']);
         $this->assertStringContainsString('<a href="#hero-upgrades" class="hero-tile hero-tile-open" data-upgrade-level="2">', $sections['dominion']);
@@ -321,33 +320,49 @@ class HeroBattlePagesTest extends AbstractTestCase
         $this->assertMatchesRegularExpression('/Defense<\/div>\s*<div class="hero-stat-value">20<\/div>\s*<div class="hero-stat-change"><\/div>/', $heroBattle);
     }
 
-    public function testHeroesPageListsPlayedClassesBeforeUnplayedOnes(): void
+    public function testHeroesPageListsRankedSkillsBeforeUnrankedOnes(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['class_data' => [
-            'architect' => [
-                'key' => 'architect',
-                'level' => 3,
-                'experience' => 1200,
-                'perk_type' => 'construction_cost',
-                'bonus' => -1.875,
-            ],
-        ]]);
+        $dominion->hero->update(['skills' => ['blacksmith' => 2, 'architect' => 1]]);
 
         $dominionSection = $this->heroSections($this->get(route('dominion.heroes'))->assertOk()->getContent())['dominion'];
-        $unplayedStart = strpos($dominionSection, 'id="hero-unplayed-classes"');
-        $this->assertNotFalse($unplayedStart);
-        $played = substr($dominionSection, 0, $unplayedStart);
-        $unplayed = substr($dominionSection, $unplayedStart);
+        $unrankedStart = strpos($dominionSection, 'id="hero-unranked-skills"');
+        $this->assertNotFalse($unrankedStart);
+        $ranked = substr($dominionSection, 0, $unrankedStart);
+        $unranked = substr($dominionSection, $unrankedStart);
 
-        $this->assertMatchesRegularExpression('/Blacksmith<\/div>.*?Lv 4<\/span>\s*<span class="hero-class-active">Active<\/span>/s', $played);
-        $this->assertMatchesRegularExpression('/Architect<\/div>.*?\(halved\).*?Lv 3<\/span>/s', $played);
-        $this->assertStringContainsString(route('dominion.heroes.change-class', 'architect'), $played);
-        $this->assertStringContainsString('Farmer', $unplayed);
-        $this->assertStringNotContainsString('Farmer', $played);
+        $this->assertStringContainsString('data-skill="blacksmith" data-rank="2"', $ranked);
+        $this->assertStringContainsString('data-skill="architect" data-rank="1"', $ranked);
+        $this->assertStringContainsString('data-skill="farmer" data-rank="0"', $unranked);
+        $this->assertStringNotContainsString('data-skill="farmer"', $ranked);
+        $this->assertStringNotContainsString('data-skill="steward"', $dominionSection, 'Disabled skills that were never ranked are hidden');
 
-        $unplayedCount = count(app(\OpenDominion\Helpers\HeroHelper::class)->getClasses()) - 2;
-        $this->assertStringContainsString("Show {$unplayedCount} more classes", $unplayed);
+        $enabledCount = app(\OpenDominion\Helpers\HeroHelper::class)->getEnabledSkills()->count();
+        $this->assertSame($enabledCount - 2, substr_count($unranked, 'data-skill="'));
+        $this->assertStringContainsString(route('dominion.heroes.skills'), $ranked);
+    }
+
+    public function testRankingUpASkillThroughTheRoute(): void
+    {
+        $dominion = $this->heroDominion();
+        $dominion->hero->update(['skills' => ['blacksmith' => 3]]);
+
+        $this->post(route('dominion.heroes.skills'), ['skill' => 'farmer'])
+            ->assertRedirect(route('dominion.heroes'));
+
+        $this->assertEquals(1, $dominion->hero->fresh()->skills['farmer']);
+    }
+
+    public function testRankingUpWithoutRenownShowsAnError(): void
+    {
+        $dominion = $this->heroDominion();
+
+        $this->from(route('dominion.heroes'))
+            ->post(route('dominion.heroes.skills'), ['skill' => 'farmer'])
+            ->assertRedirect(route('dominion.heroes'))
+            ->assertSessionHasErrors();
+
+        $this->assertArrayNotHasKey('farmer', $dominion->hero->fresh()->skills);
     }
 
     public function testHeroesPageHidesTheShrineBonusWithoutShrines(): void
@@ -387,7 +402,8 @@ class HeroBattlePagesTest extends AbstractTestCase
 
         $this->assertLessThan($loadoutStart, $upgradesStart, 'Combat Loadout sits beneath Hero Upgrades');
         $this->assertStringContainsString('ra-tower me-1"></i> Hero Upgrades', $upgrades);
-        $this->assertStringContainsString('Experience gains from invasion and exploration are doubled', $upgrades);
+        $this->assertStringNotContainsString('Experience gains from invasion and exploration are doubled', $upgrades, 'Doctrines are inactive');
+        $this->assertStringContainsString('Failed spy ops no longer reveal your identity', $upgrades);
         $this->assertStringContainsString('-1 wizard strength cost of self spells', $upgrades);
         $this->assertStringNotContainsString('Backstab', $upgrades);
         $this->assertStringNotContainsString('Greatsword', $upgrades);
@@ -411,7 +427,7 @@ class HeroBattlePagesTest extends AbstractTestCase
 
         $sections = $this->heroSections($this->get(route('dominion.heroes'))->assertOk()->getContent());
 
-        $this->assertStringContainsString('<div class="hero-tile" title="+10% fireball damage" data-bs-toggle="tooltip" tabindex="0">', $sections['dominion']);
+        $this->assertStringContainsString('<div class="hero-tile" title="+10% fireball damage" data-bs-toggle="tooltip" tabindex="0" data-upgrade="evocation">', $sections['dominion']);
         $this->assertStringContainsString('<div class="hero-tile" title="Your attacks deal +' . Backstab::BONUS_DAMAGE . ' damage', $sections['heroBattle']);
     }
 
@@ -440,7 +456,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testClassOptionsKeepTheirRequirementOnceMet(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 2300]);
+        $dominion->hero->update(['experience' => 2300, 'skills' => ['blacksmith' => 5]]);
         $heroHelper = app(\OpenDominion\Helpers\HeroHelper::class);
         $registry = app(\OpenDominion\HeroCombat\Registry\CombatRegistry::class);
 
@@ -454,7 +470,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testEmptySlotTilesOnlyHighlightOptionsTheHeroCanEquip(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 2300]);
+        $dominion->hero->update(['experience' => 2300, 'skills' => ['blacksmith' => 5]]);
 
         $content = $this->get(route('dominion.heroes'))->assertOk()->getContent();
 
@@ -499,10 +515,94 @@ class HeroBattlePagesTest extends AbstractTestCase
         $dominion->hero->update(['experience' => 1200]);
 
         $this->assertMatchesRegularExpression(
-            '/Heroes\s*<span class="badge text-bg-primary">4<\/span>/',
+            '/Heroes\s*<span class="badge text-bg-primary">3<\/span>/',
             $this->get(route('dominion.heroes'))->assertOk()->getContent(),
-            'Doctrine, level 2 upgrade, the technique slot and the first gear slot'
+            'Level 2 upgrade, the technique slot and the first gear slot'
         );
+    }
+
+    public function testSidebarBadgeFlagsAnAffordableRankUp(): void
+    {
+        $dominion = $this->heroDominion();
+        $dominion->hero->update(['experience' => 1200, 'skills' => [], 'loadout' => ['technique' => 'backstab', 'gear' => ['greatsword']]]);
+
+        $this->assertMatchesRegularExpression(
+            '/Heroes\s*<span class="badge text-bg-primary">2<\/span>/',
+            $this->get(route('dominion.heroes'))->assertOk()->getContent(),
+            'The level 2 upgrade, and 3,000 Renown to spend'
+        );
+    }
+
+    /**
+     * @return array<string, array{int, array<string, int>, int, string, string, bool}>
+     */
+    public static function rankUpStatuses(): array
+    {
+        return [
+            'enough Renown' => [1200, ['blacksmith' => 1], 0, 'farmer', 'available', false],
+            'not enough Renown stays clickable' => [1200, ['blacksmith' => 3], 500, 'farmer', 'renown', false],
+            'shrine Renown makes it affordable' => [1200, ['blacksmith' => 3], 1000, 'farmer', 'available', false],
+            'rank at the hero level' => [1200, ['blacksmith' => 3], 5000, 'blacksmith', 'level-cap', true],
+            'highest rank' => [6000, ['blacksmith' => 10], 0, 'blacksmith', 'max-rank', true],
+        ];
+    }
+
+    /**
+     * @param array<string, int> $skills
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('rankUpStatuses')]
+    public function testHeroesPageShowsWhetherEachSkillCanRankUp(int $experience, array $skills, int $shrineRenown, string $skill, string $status, bool $disabled): void
+    {
+        $dominion = $this->heroDominion();
+        $dominion->hero->update(['experience' => $experience, 'skills' => $skills]);
+        $dominion->update(['hero_renown' => $shrineRenown]);
+
+        $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.heroes'))->assertOk()->getContent());
+
+        $button = $page->filter(sprintf('[data-skill="%s"] button[data-rank-up-status]', $skill));
+        $this->assertEquals($status, $button->attr('data-rank-up-status'));
+        $this->assertSame($disabled, $button->attr('disabled') !== null);
+        $this->assertEquals('Rank up', trim($button->text()));
+    }
+
+    public function testStatisticsAdvisorShowsShrineRenownPerHour(): void
+    {
+        $dominion = $this->heroDominion();
+        $dominion->update(['building_shrine' => 50]);
+        $expected = app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getShrineRenownPerHour($dominion->fresh());
+
+        $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.advisors.statistics'))->assertOk()->getContent());
+
+        $this->assertGreaterThan(0, $expected);
+        $this->assertEquals(number_format($expected, 1), $page->filter('[data-stat="hero-renown"] strong')->text());
+    }
+
+    public function testHeroesPageShowsShrineRenownWithoutLeakingBladeDirectives(): void
+    {
+        $dominion = $this->heroDominion();
+        $dominion->update(['building_shrine' => 50]);
+
+        $content = $this->get(route('dominion.heroes'))->assertOk()->getContent();
+        $renown = (new \Symfony\Component\DomCrawler\Crawler($content))->filter('[data-hero-renown]')->text();
+
+        $this->assertStringNotContainsString('@if', $content);
+        $this->assertStringNotContainsString('@endif', $content);
+        $this->assertMatchesRegularExpression('/\/hr from shrines/', $renown);
+    }
+
+    public function testHeroesPageLinksToTheClassChangePage(): void
+    {
+        $this->heroDominion();
+
+        $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.heroes'))->assertOk()->getContent());
+
+        $this->assertEquals(route('dominion.heroes.class'), $page->filter('#hero-class-change a')->attr('href'));
+        $this->assertCount(0, $page->filter('#hero-class-change form'), 'The change itself happens on the class page');
+        $this->assertCount(0, $page->filter('.hero-banner a[href="' . route('dominion.heroes.class') . '"]'), 'The banner has no class change button');
+        $this->assertCount(1, $page->filter('.col-md-3 .card #hero-class-change'), 'Class change sits in the Information panel');
+        $this->assertCount(2, $page->filter('.col-md-3 > .card'), 'Information and Levels, with no separate class panel');
+        $this->assertEquals('4', $page->filter('#hero-levels tr.table-active')->attr('data-level'));
+        $this->assertCount(2, $page->filter('#hero-levels thead th'), 'Level and XP only');
     }
 
     public function testSidebarBadgeSkipsFilledLoadoutSlots(): void
@@ -511,7 +611,7 @@ class HeroBattlePagesTest extends AbstractTestCase
         $dominion->hero->update(['experience' => 1200, 'loadout' => ['technique' => 'backstab']]);
 
         $this->assertMatchesRegularExpression(
-            '/Heroes\s*<span class="badge text-bg-primary">3<\/span>/',
+            '/Heroes\s*<span class="badge text-bg-primary">2<\/span>/',
             $this->get(route('dominion.heroes'))->assertOk()->getContent()
         );
     }
@@ -524,6 +624,24 @@ class HeroBattlePagesTest extends AbstractTestCase
             ->assertOk()
             ->assertSee('Combat Loadout')
             ->assertSee('Vestments of Renewal')
-            ->assertSee('Infiltrator level 5');
+            ->assertSee(str_replace('Requires ', '', app(\OpenDominion\Helpers\HeroHelper::class)->getLoadoutOptionRequirement(app(\OpenDominion\HeroCombat\Registry\CombatRegistry::class)->loadoutOption('shadow_strike'))));
+    }
+
+    public function testScribesClassTablePutsXpUnitsUnderTheirSourceAndHasNoTournamentColumn(): void
+    {
+        $this->createAndImpersonateUser();
+
+        $table = (new \Symfony\Component\DomCrawler\Crawler($this->get(route('scribes.heroes'))->assertOk()->getContent()))->filter('#hero-classes');
+        $headerCount = $table->filter('thead th')->count();
+
+        $this->assertCount(4, $table->filter('thead th small'), 'Invasion, exploration, espionage and magic each carry a unit line');
+        $this->assertEquals(9, $headerCount);
+        foreach ($table->filter('tbody tr') as $row) {
+            $this->assertCount($headerCount, (new \Symfony\Component\DomCrawler\Crawler($row))->filter('td'));
+        }
+        foreach (['vanguard', 'shadow', 'champion'] as $basicClass) {
+            $this->assertEquals('--', trim($table->filter("tr[data-class=\"{$basicClass}\"] td")->last()->text()), "{$basicClass} has no requirement");
+        }
+        $this->assertNotEquals('--', trim($table->filter('tr[data-class="scion"] td')->last()->text()));
     }
 }

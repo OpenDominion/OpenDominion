@@ -171,8 +171,8 @@ class BossMechanicsTest extends TestCase
         $encounter = new PlanewalkerEncounter();
         $player = $this->named(BattleBuilder::make()->hero('Player')->build(), 'Player');
 
-        $this->assertEquals(['shadow_strike', 'demolish'], $encounter->playerGrants($player, ['infiltrator', 'engineer', 'farmer']));
-        $this->assertSame([], $encounter->playerGrants($player, ['farmer']));
+        $this->assertEquals(['shadow_strike', 'demolish'], $encounter->playerGrants($player, ['infiltrator', 'engineer', 'farmer'], 'vanguard'));
+        $this->assertSame([], $encounter->playerGrants($player, ['farmer'], 'shadow'));
     }
 
     public function testRealmWoundsWeakenThePlanewalker(): void
@@ -366,6 +366,6 @@ class BossMechanicsTest extends TestCase
     {
         $battle = $this->encounter('rex_lunae');
 
-        $this->assertEquals(['cleanse'], $battle->encounter->playerGrants($this->named($battle, 'Player'), []));
+        $this->assertEquals(['cleanse'], $battle->encounter->playerGrants($this->named($battle, 'Player'), [], null));
     }
 }

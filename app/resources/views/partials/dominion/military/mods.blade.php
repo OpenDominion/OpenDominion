@@ -55,7 +55,13 @@
                     <td></td>
                     <td></td>
                 </tr>-->
-                @if ($target->hero && $target->hero->getPerkValue('offense'))
+                @if ($target->hero && $target->hero->getPerkValue('cannot_invade'))
+                    <tr>
+                        <td>Heroes:</td>
+                        <td>Cannot invade</td>
+                        <td>0%</td>
+                    </tr>
+                @elseif ($target->hero && $target->hero->getPerkValue('offense'))
                     <tr>
                         <td>Heroes:</td>
                         <td>{{ number_format($target->hero->getPerkValue('offense'), 2) }}%</td>

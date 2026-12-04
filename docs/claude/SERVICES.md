@@ -22,15 +22,15 @@ Every game action has a dedicated service class. All follow the same pattern:
 | `TrainActionService` | Train military | Affordability (incl. unit `cost_boats`, spent from `resource_boats`, not reduced by cost modifiers), barracks capacity, draft rate |
 | `ChangeDraftRateActionService` | Set draft rate | Range 0-90% |
 | `ReleaseActionService` | Release draftees | Has draftees to release |
-| `InvadeActionService` | **Military invasion** | 50% rule, 40% rule, 5:4 ratio, morale >= 80, boats, defense |
+| `InvadeActionService` | **Military invasion** | 50% rule, 40% rule, 5:4 ratio, morale >= 80, boats, defense, `InvasionService::canInvade()` (a hero with `cannot_invade`, i.e. Scion's Disarmament) |
 | `SpellActionService` | Cast spells | Mana cost, wizard strength, cooldown, spell availability |
 | `EspionageActionService` | Spy operations | Spy strength >= 30%, target in range |
 | `GovernmentActionService` | Government actions | Monarch authority, war timing rules |
 | `GuardMembershipActionService` | Join/leave guards | Timing requirements, range eligibility |
-| `HeroActionService` | Hero management | Hero exists, class change cooldown (96h) |
+| `HeroActionService` | Hero management: `create()` (enabled basic class), upgrades, loadout, `rankUpSkill()` (locks the hero row, spends 1,000 Renown per rank), `changeClass()` (locks the hero row and applies `HeroCalculator::getClassChangePreview()`: after round start halves the level, clears non-directive picks above it, resets skills, sets `class_changed_at`; always grants the class's level-0 directives, plus any optional level-0 upgrades passed in `$upgradeKeys` such as Scion's Revised Strategy; `applyUpgradeEffects()` runs status effects and the tech refund for both unlocks and class changes) | Hero exists; rank ≤ hero level and ≤ 10, enough Renown, enabled skill; class change per `HeroCalculator::getClassChangeBlocker()` |
 | `WonderActionService` | Wonder attacks | Units available, wonder exists |
 | `DailyBonusesActionService` | Claim daily bonus | Not already claimed today |
-| `RaidActionService` | Raid participation | Active raid, valid tactic |
+| `RaidActionService` | Raid participation; espionage and magic tactics give hero ops XP like operations (`grantOpsExperience()`) | Active raid, valid tactic |
 | `RelicActionService` | Sell, salvage, list, unlist, buy relics; Search settings | Owner holds it; sell/list only unbound; salvage only bound and unequipped; purchase from realmmate listing, free inventory slot, round lock |
 
 ### InvadeActionService (most complex)
