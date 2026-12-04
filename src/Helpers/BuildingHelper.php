@@ -14,6 +14,11 @@ class BuildingHelper
      */
     public const DISABLED_BY_DEFAULT = ['forest_haven', 'shipyard'];
 
+    /**
+     * Buildings constructed on the race's home land type rather than a fixed one.
+     */
+    public const HOME_LAND_BUILDINGS = ['home', 'shrine'];
+
     public function getBuildingTypes(): array
     {
         return [
@@ -74,7 +79,6 @@ class BuildingHelper
             'hill' => [
                 'factory',
                 'guard_tower',
-                'shrine',
                 'barracks',
             ],
             'water' => [
@@ -84,7 +88,7 @@ class BuildingHelper
         ];
 
         if ($race !== null) {
-            array_unshift($return[$race->home_land_type], 'home');
+            array_unshift($return[$race->home_land_type], ...static::HOME_LAND_BUILDINGS);
         }
 
         return $return;

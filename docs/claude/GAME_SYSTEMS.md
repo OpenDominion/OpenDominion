@@ -161,6 +161,11 @@ Storyline-driven bonuses applied to every dominion in a round, configured per ro
 - Supported keys live in `RoundPerkHelper::getPerkTypes()`; a new perk type = registry entry + calculator call site. Current keys: offense, defense, platinum/food/lumber/mana/ore/gem/tech_production, wartime_platinum_production (flat %, once if the realm has any active incoming/outgoing war), construction_cost, explore_platinum_cost, invest_bonus, max_population, hero_experience, alchemy_platinum_production_raw, farm_food_production_raw, tower_mana_production_raw, enable_building, disable_building (see below)
 - Status page shows the round description + all perks (wide card) and active perk values under racial perks in the Information card
 
+### Building land types
+- `BuildingHelper::getBuildingTypesByRace()` and `LandHelper::getLandTypesByBuildingType()` are the only building → land type maps; calculators, construct/destroy, info ops, AI and the calculator page all read them
+- `BuildingHelper::HOME_LAND_BUILDINGS` (`home`, `shrine`) sit on the race's `home_land_type`; every other building has a fixed land type. With no race, `getBuildingTypesByRace()` omits them (Scribes shows them as race dependent)
+- Shrines moved from hill to the home land type in `2026_12_04_040844_move_shrines_to_home_land_type` (deployed between rounds, so only constructed shrines' acres were moved; queues and stored AI configs were left alone)
+
 ### Building toggles (`enable_building` / `disable_building`)
 - Values are comma-delimited building keys (validated against `BuildingHelper::getBuildingTypes()` by `SaveRoundPerkRequest`; rendered as building names)
 - `BuildingHelper::DISABLED_BY_DEFAULT` (`forest_haven`, `shipyard`) are off unless enabled; `disable_building` turns anything off and wins over enable

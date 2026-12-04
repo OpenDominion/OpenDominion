@@ -219,7 +219,7 @@ class AIHelper
             ];
         }
 
-        $jobBuildings = collect($this->getJobBuildings());
+        $jobBuildings = collect($this->getJobBuildings($race));
 
         $landBasedRaces = ['Gnome', 'Icekin', 'Nox', 'Sylvan', 'Wood Elf'];
         if (in_array($race->name, $landBasedRaces)) {
@@ -607,7 +607,7 @@ class AIHelper
             'amount' => -1
         ];
 
-        $config['build'][] = collect($this->getJobBuildings())->random();
+        $config['build'][] = collect($this->getJobBuildings($race))->random();
 
         return $config;
     }
@@ -674,15 +674,16 @@ class AIHelper
     /**
      * Returns unlimited build instructions for buildings that provide jobs.
      *
+     * @param Race $race
      * @return array<int, array{land_type: string, building: string, amount: int}>
      */
-    protected function getJobBuildings(): array
+    protected function getJobBuildings(Race $race): array
     {
         return [
             ['land_type' => 'plain', 'building' => 'alchemy', 'amount' => -1],
             ['land_type' => 'plain', 'building' => 'masonry', 'amount' => -1],
             ['land_type' => 'cavern', 'building' => 'school', 'amount' => -1],
-            ['land_type' => 'hill', 'building' => 'shrine', 'amount' => -1],
+            ['land_type' => $race->home_land_type, 'building' => 'shrine', 'amount' => -1],
             ['land_type' => 'hill', 'building' => 'factory', 'amount' => -1],
         ];
     }

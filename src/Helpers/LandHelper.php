@@ -42,13 +42,14 @@ class LandHelper
             'forest_haven' => 'forest',
             'factory' => 'hill',
             'guard_tower' => 'hill',
-            'shrine' => 'hill',
             'barracks' => 'hill',
             'dock' => 'water',
             'shipyard' => 'water',
         ];
 
-        $return = (['home' => $race->home_land_type] + $return);
+        $homeLandBuildings = array_fill_keys(BuildingHelper::HOME_LAND_BUILDINGS, $race->home_land_type);
+
+        $return = ($homeLandBuildings + $return);
 
         return $return;
     }
