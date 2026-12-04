@@ -62,6 +62,7 @@ class Relic extends AbstractModel
     public const SOURCE_PURCHASED = 'purchased';
     public const SOURCE_LEGACY = 'legacy';
     public const SOURCE_TREASURE_MAP = 'treasure_map';
+    public const SOURCE_EXPEDITION = 'expedition';
 
     public const MAP_STATUS_UNSTARTED = 'unstarted';
     public const MAP_STATUS_ACTIVE = 'active';
@@ -173,10 +174,11 @@ class Relic extends AbstractModel
     }
 
     /**
-     * Hours since the relic's appreciation clock started.
+     * Ticks (hour boundaries) passed since the relic's appreciation clock started, so its value
+     * holds steady between ticks.
      */
-    public function hoursHeld(): float
+    public function ticksHeld(): int
     {
-        return $this->acquired_at->diffInSeconds(now()) / 3600;
+        return (int) max(0, $this->acquired_at->copy()->startOfHour()->diffInHours(now()->startOfHour()));
     }
 }

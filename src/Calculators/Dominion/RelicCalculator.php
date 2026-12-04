@@ -19,23 +19,23 @@ class RelicCalculator
     }
 
     /**
-     * Current market value: climbs in a straight line from the rarity's min to its max over
+     * Current market value: climbs one step each tick from the rarity's min to its max over
      * the appreciation window, then holds at the max.
      */
     public function getMarketPrice(Relic $relic): int
     {
         $rarity = $this->relicHelper->getRarity($relic->rarity);
-        $progress = min(1.0, $relic->hoursHeld() / config('relics.appreciation_hours'));
+        $progress = min(1.0, $relic->ticksHeld() / config('relics.appreciation_hours'));
 
         return (int) round($rarity['min'] + ($rarity['max'] - $rarity['min']) * $progress);
     }
 
     /**
-     * Whole hours until a relic reaches its maximum market value, 0 once it has.
+     * Ticks until a relic reaches its maximum market value, 0 once it has.
      */
     public function getHoursUntilMaxValue(Relic $relic): int
     {
-        return (int) max(0, ceil(config('relics.appreciation_hours') - $relic->hoursHeld()));
+        return max(0, config('relics.appreciation_hours') - $relic->ticksHeld());
     }
 
     /**
@@ -196,15 +196,5 @@ class RelicCalculator
             $this->landCalculator->getTotalLand($dominion),
             $this->militaryCalculator->getSpyRatio($dominion, 'offense')
         ));
-    }
-
-    /**
-     * The rarity plunder from a target earns: the target's land alone.
-     */
-    public function getPlunderRarity(Dominion $target): string
-    {
-        $land = $this->landCalculator->getTotalLand($target);
-
-        return $this->getRarityForScore(max(0.0, min(1.0, ($land - 350) / 5650)));
     }
 }

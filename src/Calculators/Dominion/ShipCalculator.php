@@ -90,6 +90,14 @@ class ShipCalculator
         return $this->queueService->getExpeditionQueueTotalByResource($dominion, 'resource_ships');
     }
 
+    /**
+     * Whether an expedition is still at sea; only one can be at a time.
+     */
+    public function hasExpeditionAtSea(Dominion $dominion): bool
+    {
+        return $this->getShipsOnExpedition($dominion) > 0;
+    }
+
     public function getShipsAtWar(Dominion $dominion): int
     {
         return $this->queueService->getInvasionQueueTotalByResource($dominion, 'resource_ships');

@@ -69,6 +69,25 @@ class RelicCalculatorTest extends AbstractBrowserKitTestCase
         $this->assertEquals($expectedPrice, app(RelicCalculator::class)->getMarketPrice($relic));
     }
 
+    public function testMarketPriceHoldsSteadyBetweenTicks(): void
+    {
+        Carbon::setTestNow(now()->startOfHour()->addMinutes(10));
+        $relic = Relic::factory()->ownedBy($this->dominion)->create(['rarity' => 'rare', 'acquired_at' => now()]);
+        $calculator = app(RelicCalculator::class);
+        $oneTick = (int) round(25000 + 25000 / config('relics.appreciation_hours'));
+
+        Carbon::setTestNow(now()->addMinutes(45));
+        $this->assertEquals(25000, $calculator->getMarketPrice($relic));
+        $this->assertEquals(config('relics.appreciation_hours'), $calculator->getHoursUntilMaxValue($relic));
+
+        Carbon::setTestNow(now()->addMinutes(10));
+        $this->assertEquals($oneTick, $calculator->getMarketPrice($relic));
+        $this->assertEquals(config('relics.appreciation_hours') - 1, $calculator->getHoursUntilMaxValue($relic));
+
+        Carbon::setTestNow(now()->addMinutes(50));
+        $this->assertEquals($oneTick, $calculator->getMarketPrice($relic));
+    }
+
     public function testRealmPriceIsRarityMinimumAndSalvageIsAQuarterOfIt(): void
     {
         $calculator = app(RelicCalculator::class);

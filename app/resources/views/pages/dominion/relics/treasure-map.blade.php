@@ -5,6 +5,25 @@
 @section('content')
     <div class="row">
         <div class="col-sm-12 col-md-9">
+            <div class="alert d-none" role="status" data-tm-result>
+                <strong data-tm-result-title></strong> <span data-tm-result-text></span>
+            </div>
+
+            <div class="card card-primary mb-3 d-none" data-tm-outcome>
+                <div class="card-header">
+                    <span class="card-title" data-tm-outcome-title></span>
+                </div>
+                <div class="card-body table-responsive">
+                    <table class="table table-sm mb-0 d-none" data-tm-rewards-table>
+                        <tbody data-tm-rewards></tbody>
+                    </table>
+                    <p class="text-muted mb-0 d-none" data-tm-outcome-empty>The crew came home empty-handed.</p>
+                </div>
+                <div class="card-footer text-end">
+                    <a href="{{ route('dominion.relics') }}" class="btn btn-sm btn-primary">Back to {{ $relicHelper->getName(true) }}</a>
+                </div>
+            </div>
+
             <div class="card card-primary treasure-map" id="treasure-map">
                 <div class="card-header d-flex flex-wrap align-items-center gap-2">
                     <span class="card-title">
@@ -25,13 +44,6 @@
                     <div class="alert alert-danger alert-dismissible d-none" role="alert" data-tm-error>
                         <span data-tm-error-text></span>
                         <button type="button" class="btn-close" aria-label="Close" data-tm-error-close></button>
-                    </div>
-
-                    <div class="alert d-none" role="status" data-tm-result>
-                        <h4 class="alert-heading mb-1" data-tm-result-title></h4>
-                        <p class="mb-2" data-tm-result-text></p>
-                        <ul class="list-unstyled mb-2" data-tm-rewards></ul>
-                        <a href="{{ route('dominion.relics') }}" class="btn btn-sm btn-secondary">Back to {{ $relicHelper->getName(true) }}</a>
                     </div>
 
                     <div class="row g-3" data-tm-sites></div>
@@ -155,28 +167,37 @@
             }
 
             function renderResult() {
-                const box = root.querySelector('[data-tm-result]');
-                box.classList.toggle('d-none', !isOver());
+                const alertBox = document.querySelector('[data-tm-result]');
+                const outcome = document.querySelector('[data-tm-outcome]');
+                alertBox.classList.toggle('d-none', !isOver());
+                outcome.classList.toggle('d-none', !isOver());
                 if (!isOver()) {
                     return;
                 }
 
                 const won = game.status === 'won';
                 const treasure = game.sites.find(function (site) { return site.role === 'treasure'; });
-                box.classList.remove('alert-success', 'alert-danger');
-                box.classList.add(won ? 'alert-success' : 'alert-danger');
-                box.querySelector('[data-tm-result-title]').textContent = won ? 'Treasure found!' : 'Marooned...';
-                box.querySelector('[data-tm-result-text]').textContent = won
-                    ? 'Ye found it at ' + treasure.name + ' with ' + plural(game.days, 'day') + " o' supplies to spare. In the chest:"
+                alertBox.classList.remove('alert-success', 'alert-danger');
+                alertBox.classList.add(won ? 'alert-success' : 'alert-danger');
+                alertBox.querySelector('[data-tm-result-title]').textContent = won ? 'Treasure found!' : 'Marooned...';
+                alertBox.querySelector('[data-tm-result-text]').textContent = won
+                    ? 'Ye found it at ' + treasure.name + ' with ' + plural(game.days, 'day') + " o' supplies to spare."
                     : 'The gold was at ' + (treasure ? treasure.name : 'another place') + ' all along.';
 
-                const rewards = box.querySelector('[data-tm-rewards]');
+                const title = outcome.querySelector('[data-tm-outcome-title]');
+                title.replaceChildren(el('i', won ? 'ra ra-gold-bar' : 'ra ra-broken-skull'), ' ', won ? 'In the Chest' : 'Expedition Over');
+
+                const rewards = outcome.querySelector('[data-tm-rewards]');
                 rewards.replaceChildren();
                 game.rewards.forEach(function (reward) {
-                    const item = el('li');
-                    item.append(el('strong', reward.rarityClass, reward.name), ' ', el('small', 'text-muted', reward.rarity + ' · ' + reward.category));
-                    rewards.append(item);
+                    const nameCell = el('td');
+                    nameCell.append(el('strong', reward.rarityClass, reward.name), el('br'), el('small', 'text-muted', reward.rarity + ' \u00b7 ' + reward.category));
+                    const row = el('tr');
+                    row.append(nameCell);
+                    rewards.append(row);
                 });
+                outcome.querySelector('[data-tm-rewards-table]').classList.toggle('d-none', game.rewards.length === 0);
+                outcome.querySelector('[data-tm-outcome-empty]').classList.toggle('d-none', game.rewards.length > 0);
             }
 
             function render() {

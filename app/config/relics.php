@@ -19,7 +19,7 @@ return [
         'info_ops' => true,
         'search' => true,
         'attacks' => false,
-        /* Some info-op and Search finds turn out to be a treasure map (see treasure_maps). */
+        /* Info-op and Search finds that hit the upgrade roll are a treasure map instead (see treasure_maps). */
         'treasure_maps' => true,
     ],
 
@@ -46,7 +46,10 @@ return [
     /* No relic can be found, bought or stolen until this many hours into the round. */
     'round_lock_hours' => 72,
 
-    /* Chance for any find to rise one rarity tier. */
+    /*
+     * Chance for a find to rise one rarity tier. With treasure maps on, an info-op or Search
+     * find that hits it is a treasure map of the unupgraded rarity instead.
+     */
     'rarity_upgrade_chance' => 0.10,
 
     'info_ops' => [
@@ -67,14 +70,10 @@ return [
     /*
      * Treasure maps can't be sold. The owner follows the map in a short dig game: each dig
      * costs supplies, an empty site reveals a clue about the treasure, the trap reveals nothing.
-     * Finding the treasure grants two relics above the map's rarity.
+     * Finding the treasure grants two relics: one a tier above the map's rarity, the other a tier
+     * above only when found on the first dig.
      */
     'treasure_maps' => [
-        /* Share of finds from each source that are a treasure map instead of a relic. */
-        'chance' => [
-            'info_op' => 0.03,
-            'search' => 0.15,
-        ],
         /* Data file in app/data with locations, clues and trap messages. */
         'data_file' => 'treasure_maps.json',
         'supplies' => 3,

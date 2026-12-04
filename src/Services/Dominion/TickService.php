@@ -839,22 +839,23 @@ class TickService
     }
 
     /**
-     * Unbound relics in the round whose market value reached its maximum during the last
-     * hour, grouped by owner. Treasure maps have no market value.
+     * Unbound relics in the round whose market value reaches its maximum at this tick: found
+     * during the hour that started appreciation_hours ago. Grouped by owner. Treasure maps have
+     * no market value.
      *
      * @return Collection<int, Collection<int, Relic>>
      */
     protected function getRelicsReachingMaxValue(Round $round): Collection
     {
-        $maxedAt = $this->now->copy()->subHours(config('relics.appreciation_hours'));
+        $maxedHour = $this->now->copy()->startOfHour()->subHours(config('relics.appreciation_hours'));
 
         return Relic::query()
             ->held()
             ->where('round_id', $round->id)
             ->where('is_bound', false)
             ->where('category', '!=', Relic::CATEGORY_TREASURE_MAP)
-            ->where('acquired_at', '>', $maxedAt->copy()->subHour())
-            ->where('acquired_at', '<=', $maxedAt)
+            ->where('acquired_at', '>=', $maxedHour)
+            ->where('acquired_at', '<', $maxedHour->copy()->addHour())
             ->get()
             ->groupBy('dominion_id');
     }

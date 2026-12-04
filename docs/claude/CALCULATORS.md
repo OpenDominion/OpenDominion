@@ -138,7 +138,7 @@ Hero XP and perk computation. (Battle stats and damage live in the hero combat e
 ### RelicCalculator
 - `getMarketPrice()` — min→max over `relics.appreciation_hours`; `getRealmPrice()` = rarity min; `getSalvageValue()` = min × `salvage_ratio`
 - `getSearchDrain()` (0 when off, under protection, inside round lock, or strength below drain), `getSearchProgress()` = intensity × rate × max(0, SPA − threshold), `getHoursUntilFind()`
-- `getRarityScore()` / `getRarityForScore()` / `getFinderRarity()` / `getPlunderRarity()`
+- `getRarityScore()` / `getRarityForScore()` / `getFinderRarity()` (every find, plunder included)
 - `isInventoryFull()`, `isRoundLocked()`, `isOnHighAlert()` (a relic stolen from the dominion within `relics.steal.high_alert_hours`)
 
 ### RangeCalculator

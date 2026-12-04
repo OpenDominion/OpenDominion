@@ -3,6 +3,8 @@
 namespace OpenDominion\Tests\Unit\Services\Dominion;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use OpenDominion\Calculators\Dominion\RelicCalculator;
+use OpenDominion\Helpers\RelicHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Relic;
 use OpenDominion\Models\RelicTracking;
@@ -147,6 +149,20 @@ class RelicServiceTest extends AbstractBrowserKitTestCase
         $this->assertEquals(Relic::SOURCE_PLUNDER, $relic->source);
     }
 
+    public function testPlunderRarityComesFromTheAttacker(): void
+    {
+        config(['relics.sources.attacks' => true, 'relics.sources.treasure_maps' => true]);
+        $this->mockRandomChance(true);
+        $this->target->land_plain = 10000;
+        $attackerRarity = app(RelicCalculator::class)->getFinderRarity($this->dominion);
+        $this->assertNotEquals('legendary', $attackerRarity);
+
+        $relic = $this->relicService->attemptPlunder($this->dominion, $this->target, 100);
+
+        $this->assertFalse($relic->isTreasureMap());
+        $this->assertEquals(app(RelicHelper::class)->getNextRarity($attackerRarity), $relic->rarity);
+    }
+
     public function testCompleteSearchCarriesOverflowAndKeepsSearching(): void
     {
         $this->enableSearch($this->dominion, 2, false);
@@ -215,31 +231,47 @@ class RelicServiceTest extends AbstractBrowserKitTestCase
         $this->assertEquals($unbound->id, $this->relicService->pickStealable($this->target)->id);
     }
 
-    public function testInfoOpAndSearchFindsCanBeTreasureMaps(): void
+    public function testUpgradeRollMakesInfoOpAndSearchFindsTreasureMaps(): void
     {
-        config(['relics.sources.treasure_maps' => true, 'relics.treasure_maps.chance' => ['info_op' => 1.0, 'search' => 1.0]]);
-        $this->mockRandomChance(null);
+        config(['relics.sources.treasure_maps' => true]);
+        $this->mockRandomChance(true);
+        $baseRarity = app(RelicCalculator::class)->getFinderRarity($this->dominion);
 
         foreach ([Relic::SOURCE_INFO_OP, Relic::SOURCE_SEARCH] as $source) {
-            $relic = $this->relicService->grant($this->dominion, $source, 'rare');
+            $relic = $this->relicService->grant($this->dominion, $source);
 
             $this->assertTrue($relic->isTreasureMap(), $source);
-            $this->assertEquals('rare', $relic->rarity);
+            $this->assertEquals($baseRarity, $relic->rarity, 'a map takes the place of the upgrade');
             $this->assertEquals(Relic::MAP_STATUS_UNSTARTED, $relic->mapStatus());
             $this->assertCount(config('relics.treasure_maps.sites'), $relic->map_state['sites']);
             $this->assertFalse($relic->is_bound);
         }
     }
 
-    public function testTreasureMapsNeedTheSourceEnabledAndAChance(): void
+    public function testUpgradeRollRaisesATierWhenTreasureMapsAreOff(): void
     {
-        $this->mockRandomChance(null);
+        config(['relics.sources.treasure_maps' => false]);
+        $this->mockRandomChance(true);
+        $baseRarity = app(RelicCalculator::class)->getFinderRarity($this->dominion);
 
-        config(['relics.sources.treasure_maps' => false, 'relics.treasure_maps.chance.search' => 1.0]);
-        $this->assertFalse($this->relicService->grant($this->dominion, Relic::SOURCE_SEARCH, 'rare')->isTreasureMap());
+        $relic = $this->relicService->grant($this->dominion, Relic::SOURCE_SEARCH);
 
-        config(['relics.sources.treasure_maps' => true, 'relics.treasure_maps.chance.search' => 0.0]);
-        $this->assertFalse($this->relicService->grant($this->dominion, Relic::SOURCE_SEARCH, 'rare')->isTreasureMap());
+        $this->assertFalse($relic->isTreasureMap());
+        $this->assertEquals(app(RelicHelper::class)->getNextRarity($baseRarity), $relic->rarity);
+    }
+
+    public function testFindsMissingTheUpgradeRollAreNeverTreasureMaps(): void
+    {
+        config(['relics.sources.treasure_maps' => true]);
+        $this->mockRandomChance(false);
+        $baseRarity = app(RelicCalculator::class)->getFinderRarity($this->dominion);
+
+        foreach ([Relic::SOURCE_INFO_OP, Relic::SOURCE_SEARCH] as $source) {
+            $relic = $this->relicService->grant($this->dominion, $source);
+
+            $this->assertFalse($relic->isTreasureMap(), $source);
+            $this->assertEquals($baseRarity, $relic->rarity);
+        }
     }
 
     public function testOtherSourcesNeverGrantTreasureMaps(): void
@@ -247,7 +279,8 @@ class RelicServiceTest extends AbstractBrowserKitTestCase
         config(['relics.sources.treasure_maps' => true]);
         $this->mockRandomChance(true);
 
-        foreach ([Relic::SOURCE_TREASURE_MAP, Relic::SOURCE_PLUNDER] as $source) {
+        foreach ([Relic::SOURCE_TREASURE_MAP, Relic::SOURCE_PLUNDER, Relic::SOURCE_STOLEN] as $source) {
+            $this->assertFalse($this->relicService->grant($this->dominion, $source)->isTreasureMap(), $source);
             $this->assertFalse($this->relicService->grant($this->dominion, $source, 'rare')->isTreasureMap(), $source);
         }
     }

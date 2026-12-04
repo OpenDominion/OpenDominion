@@ -2,9 +2,11 @@
 
 namespace OpenDominion\Tests\Feature\Dominion;
 
+use DB;
 use OpenDominion\Calculators\Dominion\Actions\ExplorationCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
+use OpenDominion\Calculators\Dominion\RelicCalculator;
 use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Helpers\BuildingHelper;
@@ -12,6 +14,7 @@ use OpenDominion\Mappers\Dominion\InfoMapper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\DominionSpell;
 use OpenDominion\Models\Race;
+use OpenDominion\Models\Relic;
 use OpenDominion\Models\Round;
 use OpenDominion\Models\Spell;
 use OpenDominion\Services\Dominion\Actions\ConstructActionService;
@@ -157,6 +160,59 @@ class ShipyardTest extends AbstractTestCase
         ]);
     }
 
+    public function testExpeditionFindsATreasureMapAsItSetsSail(): void
+    {
+        config(['relics.sources.treasure_maps' => true]);
+        $this->setShips(shipyards: 20, ships: 5);
+        $expectedRarity = app(RelicCalculator::class)->getFinderRarity($this->dominion);
+
+        $result = $this->sendExpedition(1);
+
+        $map = Relic::findOrFail($result['data']['treasureMapId']);
+        $this->assertTrue($map->isTreasureMap());
+        $this->assertEquals($this->dominion->id, $map->dominion_id);
+        $this->assertEquals(Relic::SOURCE_EXPEDITION, $map->source);
+        $this->assertEquals($expectedRarity, $map->rarity);
+        $this->assertEquals(Relic::MAP_STATUS_UNSTARTED, $map->mapStatus());
+    }
+
+    public function testExpeditionFindsNoTreasureMapWhenMapsAreOff(): void
+    {
+        config(['relics.sources.treasure_maps' => false]);
+        $this->setShips(shipyards: 20, ships: 5);
+
+        $result = $this->sendExpedition(1);
+
+        $this->assertNull($result['data']['treasureMapId']);
+        $this->assertEquals(0, $this->dominion->relics()->count());
+    }
+
+    public function testExpeditionWithAFullInventoryFindsNothingButStillSails(): void
+    {
+        config(['relics.sources.treasure_maps' => true]);
+        $this->setShips(shipyards: 20, ships: 5);
+        Relic::factory()->ownedBy($this->dominion)->count(config('relics.inventory_cap'))->create();
+
+        $result = $this->sendExpedition(1);
+
+        $this->assertNull($result['data']['treasureMapId']);
+        $this->assertEquals(1, $this->shipCalculator->getShipsOnExpedition($this->dominion));
+    }
+
+    public function testExpeditionFillingTheInventoryTurnsSearchOff(): void
+    {
+        config(['relics.sources.treasure_maps' => true]);
+        $this->setShips(shipyards: 20, ships: 5);
+        Relic::factory()->ownedBy($this->dominion)->count(config('relics.inventory_cap') - 1)->create();
+        $this->dominion->settings = ['relics' => ['search_intensity' => 2]];
+        $this->dominion->save();
+
+        $result = $this->sendExpedition(1);
+
+        $this->assertNotNull($result['data']['treasureMapId']);
+        $this->assertEquals(0, $this->dominion->fresh()->getSetting('relics.search_intensity'));
+    }
+
     public function testExpeditionRefusesMoreShipsThanReadied(): void
     {
         $this->setShips(shipyards: 20, ships: 12.5);
@@ -164,6 +220,43 @@ class ShipyardTest extends AbstractTestCase
         $this->expectException(GameException::class);
 
         $this->sendExpedition(13);
+    }
+
+    public function testOnlyOneExpeditionCanBeAtSea(): void
+    {
+        $this->setShips(shipyards: 20, ships: 10);
+        $this->sendExpedition(5);
+
+        try {
+            $this->sendExpedition(5);
+            $this->fail('A second expedition should not set sail');
+        } catch (GameException $e) {
+            $this->assertEquals(5, $this->shipCalculator->getShipsOnExpedition($this->dominion));
+            $this->assertEqualsWithDelta(5, $this->dominion->fresh()->resource_ships, 0.0001);
+        }
+    }
+
+    public function testAnotherExpeditionCanSailOnceTheLastReturns(): void
+    {
+        $this->setShips(shipyards: 20, ships: 10);
+        $this->sendExpedition(5);
+        DB::table('dominion_queue')->where('dominion_id', $this->dominion->id)->where('source', 'expedition')->delete();
+        $this->dominion->load('queues');
+
+        $result = $this->sendExpedition(5);
+
+        $this->assertEquals(5, $result['data']['ships']);
+    }
+
+    public function testExplorePageDisablesSailingWhileAnExpeditionIsAtSea(): void
+    {
+        $this->setShips(shipyards: 20, ships: 10);
+        $this->sendExpedition(5);
+        $this->selectDominion($this->dominion);
+
+        $html = $this->get(route('dominion.explore'))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/<button type="submit"[^>]*\sdisabled>Set Sail<\/button>/', $html);
     }
 
     public function testExpeditionRefusesZeroShips(): void

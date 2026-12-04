@@ -37,9 +37,12 @@ class RelicService
     }
 
     /**
-     * Creates a relic in the dominion's inventory. Every find goes through here. Some info-op
-     * and Search finds are a treasure map instead. Returns null when the dominion can't
-     * receive one.
+     * Creates a relic in the dominion's inventory. Every find goes through here. Returns null
+     * when the dominion can't receive one.
+     *
+     * A rolled rarity gets the upgrade chance. For info-op and Search finds with treasure maps
+     * on, that roll grants a treasure map of the unupgraded rarity instead of a tier up: a map
+     * always pays out at least one upgraded relic, so it takes the upgrade's place.
      *
      * @param string|null $rarity the rarity to grant; rolled from the finder when null
      * @param bool $ignoreInventoryCap grant even into a full inventory (treasure map rewards)
@@ -50,10 +53,16 @@ class RelicService
             return null;
         }
 
-        $rarity ??= $this->rollUpgrade($this->relicCalculator->getFinderRarity($dominion));
+        if ($rarity === null) {
+            $rarity = $this->relicCalculator->getFinderRarity($dominion);
 
-        if ($this->rollTreasureMap($source)) {
-            return $this->grantTreasureMap($dominion, $source, $rarity);
+            if (random_chance(config('relics.rarity_upgrade_chance'))) {
+                if ($this->canBeTreasureMap($source)) {
+                    return $this->grantTreasureMap($dominion, $source, $rarity);
+                }
+
+                $rarity = $this->relicHelper->getNextRarity($rarity);
+            }
         }
 
         $category = Relic::CATEGORIES[array_rand(Relic::CATEGORIES)];
@@ -85,21 +94,31 @@ class RelicService
     }
 
     /**
-     * Whether a find from this source turns out to be a treasure map.
+     * Whether a find from this source turns into a treasure map when its upgrade roll hits:
+     * info-op and Search finds, while treasure maps are on.
      */
-    public function rollTreasureMap(string $source): bool
+    public function canBeTreasureMap(string $source): bool
     {
-        if (!$this->relicHelper->isSourceEnabled('treasure_maps')) {
-            return false;
+        return $this->relicHelper->isSourceEnabled('treasure_maps')
+            && in_array($source, [Relic::SOURCE_INFO_OP, Relic::SOURCE_SEARCH], true);
+    }
+
+    /**
+     * Every expedition finds a treasure map as it sets sail, while treasure maps are on and the
+     * dominion can receive one. Rarity comes from the dominion's land and spy ratio. The
+     * caller saves the dominion.
+     *
+     * @return array{relic: Relic|null, searchStopped: bool}
+     */
+    public function attemptExpeditionFind(Dominion $dominion): array
+    {
+        if (!$this->relicHelper->isSourceEnabled('treasure_maps') || !$this->canReceive($dominion)) {
+            return ['relic' => null, 'searchStopped' => false];
         }
 
-        $chance = config("relics.treasure_maps.chance.{$source}");
+        $map = $this->grantTreasureMap($dominion, Relic::SOURCE_EXPEDITION, $this->relicCalculator->getFinderRarity($dominion));
 
-        if ($chance === null || $chance <= 0) {
-            return false;
-        }
-
-        return random_chance($chance);
+        return ['relic' => $map, 'searchStopped' => $this->stopSearchIfFull($dominion)];
     }
 
     /**
@@ -202,8 +221,8 @@ class RelicService
     }
 
     /**
-     * Rolls plunder from a successful invasion, in rounds with attack finds turned on.
-     * Rarity comes from the target's land.
+     * Rolls plunder from a successful invasion, in rounds with attack finds turned on. Rarity
+     * comes from the attacker's land and spy ratio, like every other find.
      */
     public function attemptPlunder(Dominion $attacker, Dominion $target, float $range): ?Relic
     {
@@ -219,7 +238,7 @@ class RelicService
             return null;
         }
 
-        $relic = $this->grant($attacker, Relic::SOURCE_PLUNDER, $this->rollUpgrade($this->relicCalculator->getPlunderRarity($target)));
+        $relic = $this->grant($attacker, Relic::SOURCE_PLUNDER);
         $this->stopSearchIfFull($attacker);
 
         return $relic;

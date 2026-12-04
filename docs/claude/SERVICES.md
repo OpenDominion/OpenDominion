@@ -15,7 +15,7 @@ Every game action has a dedicated service class. All follow the same pattern:
 | `ConstructActionService` | Build buildings | Barren land availability, affordability, land type allocation, disabled buildings (`BuildingHelper::isBuildingDisabled()`: race `housing_disabled` blocks homes/barracks, plus round building toggles; also enforced for starting buildings) |
 | `DestroyActionService` | Destroy buildings | Owns buildings to destroy |
 | `RezoneActionService` | Convert land types | Barren land of source type available |
-| `ShipActionService` | Outfit ships for an exploration expedition (`sendExpedition`) | At least 1, no more than whole ships readied; offensive actions enabled. Queues `resource_ships` on `expedition` for 12h |
+| `ShipActionService` | Outfit ships for an exploration expedition (`sendExpedition`); with treasure maps on, each expedition finds one map as it sets sail | At least 1, no more than whole ships readied; no other expedition at sea (`ShipCalculator::hasExpeditionAtSea()`); offensive actions enabled. Queues `resource_ships` on `expedition` for 12h |
 | `ImproveActionService` | Castle improvements | Resource availability (platinum, lumber, ore, gems) |
 | `BankActionService` | Resource exchange | Exchange rates, resource availability |
 | `TechActionService` | Research tech | Tech points available, prerequisites met |
@@ -128,10 +128,10 @@ Entry points for hero combat; the rules live in `src/HeroCombat` (see [HERO_COMB
 ### RelicService
 The one path that creates relics and moves them between owners.
 - `grant()` — every find goes through it: human dominion, past `relics.round_lock_hours`, free inventory slot; rolls category, equipment item or generated name, and rarity (finder's land + offensive SPA, 5 bands, `rollUpgrade()` chance)
-- `attemptInfoOpFind()` (info ops and info spells on fresh/stale intel), `attemptPlunder()` (successful invasions at 75%+ range when `relics.sources.attacks` is on), `completeSearch()` (tick, meter at 100)
+- `attemptInfoOpFind()` (info ops and info spells on fresh/stale intel), `attemptPlunder()` (successful invasions at 75%+ range when `relics.sources.attacks` is on; rarity from the attacker like other finds), `completeSearch()` (tick, meter at 100)
 - `transfer()` — purchase and theft: unbinds, unlists, resets `acquired_at`, sets `previous_owner_dominion_id`
 - `stopSearchIfFull()` — turns Search off once the inventory is full
-- `grant()` can ignore the inventory cap (treasure map rewards); `rollTreasureMap()` / `grantTreasureMap()` turn some info-op and Search finds into treasure maps
+- `grant()` can ignore the inventory cap (treasure map rewards); with treasure maps on, an info-op or Search find whose upgrade roll hits becomes a treasure map of the unupgraded rarity (`canBeTreasureMap()`, `grantTreasureMap()`) instead of rising a tier
 
 ### TreasureMapService
 Rules of the treasure map dig game on `map_state` arrays; never saves. `generateMapState()` (fair layout, retries up to 1000 times), `applyDig()` (treasure/trap/decoy, supplies, win/loss), `chooseHintTag()` (`random` or `smart` hint mode), `getRewardRarities()`. Text and client-safe views (sites without hidden roles, the captain's log) come from `TreasureMapHelper`

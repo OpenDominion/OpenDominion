@@ -15,7 +15,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
   - Equipment relics can be equipped in your hero's gear slots, but equipping binds them: bound relics can't be sold or stolen, only salvaged
   - You can hold up to 8 relics
   - New Spy Operation: Steal Relic, takes a random unbound relic from the target (10% spy strength). Targets are on high alert for 12 hours after a successful theft
-  - Treasure Maps: some finds are a treasure map instead (rare from info ops, more common from Search). Maps can't be sold: follow one and dig for the treasure before your supplies run out to win two relics above the map's rarity. Unstarted maps can be listed for realmmates or stolen
+  - Treasure Maps: info-op and Search finds that would have been upgraded a tier are a treasure map instead, and every ship expedition finds one as it sets sail. Maps can't be sold: follow one and dig for the treasure before your supplies run out to win two relics, at least one above the map's rarity. Unstarted maps can be listed for realmmates or stolen
 - Hero Classes and Skills (replaces hero classes and focus switching)
   - Your hero's class decides how fast it earns experience from each source: Vanguard favors invasion and exploration, Shadow favors espionage and magic, Champion earns a little from everything plus a daily PvP battle and tournament wins, and Scion gets Vanguard's exploration and Shadow's espionage and magic
   - Raid espionage and magic tactics now earn hero experience like operations, within the same daily cap
