@@ -32,6 +32,7 @@ class RelicServiceTest extends AbstractBrowserKitTestCase
         $this->relicService = app(RelicService::class);
 
         $this->mockRandomChance(false);
+        config(['relics.sources.treasure_maps' => false]);
     }
 
     protected function tearDown(): void
@@ -212,5 +213,59 @@ class RelicServiceTest extends AbstractBrowserKitTestCase
 
         $unbound = Relic::factory()->ownedBy($this->target)->create();
         $this->assertEquals($unbound->id, $this->relicService->pickStealable($this->target)->id);
+    }
+
+    public function testInfoOpAndSearchFindsCanBeTreasureMaps(): void
+    {
+        config(['relics.sources.treasure_maps' => true, 'relics.treasure_maps.chance' => ['info_op' => 1.0, 'search' => 1.0]]);
+        $this->mockRandomChance(null);
+
+        foreach ([Relic::SOURCE_INFO_OP, Relic::SOURCE_SEARCH] as $source) {
+            $relic = $this->relicService->grant($this->dominion, $source, 'rare');
+
+            $this->assertTrue($relic->isTreasureMap(), $source);
+            $this->assertEquals('rare', $relic->rarity);
+            $this->assertEquals(Relic::MAP_STATUS_UNSTARTED, $relic->mapStatus());
+            $this->assertCount(config('relics.treasure_maps.sites'), $relic->map_state['sites']);
+            $this->assertFalse($relic->is_bound);
+        }
+    }
+
+    public function testTreasureMapsNeedTheSourceEnabledAndAChance(): void
+    {
+        $this->mockRandomChance(null);
+
+        config(['relics.sources.treasure_maps' => false, 'relics.treasure_maps.chance.search' => 1.0]);
+        $this->assertFalse($this->relicService->grant($this->dominion, Relic::SOURCE_SEARCH, 'rare')->isTreasureMap());
+
+        config(['relics.sources.treasure_maps' => true, 'relics.treasure_maps.chance.search' => 0.0]);
+        $this->assertFalse($this->relicService->grant($this->dominion, Relic::SOURCE_SEARCH, 'rare')->isTreasureMap());
+    }
+
+    public function testOtherSourcesNeverGrantTreasureMaps(): void
+    {
+        config(['relics.sources.treasure_maps' => true]);
+        $this->mockRandomChance(true);
+
+        foreach ([Relic::SOURCE_TREASURE_MAP, Relic::SOURCE_PLUNDER] as $source) {
+            $this->assertFalse($this->relicService->grant($this->dominion, $source, 'rare')->isTreasureMap(), $source);
+        }
+    }
+
+    public function testGrantCanIgnoreTheInventoryCap(): void
+    {
+        Relic::factory()->ownedBy($this->dominion)->count(config('relics.inventory_cap'))->create();
+
+        $this->assertNull($this->relicService->grant($this->dominion, Relic::SOURCE_TREASURE_MAP, 'rare'));
+        $this->assertNotNull($this->relicService->grant($this->dominion, Relic::SOURCE_TREASURE_MAP, 'rare', true));
+    }
+
+    public function testPickStealableNeverPicksAStartedTreasureMap(): void
+    {
+        Relic::factory()->ownedBy($this->target)->treasureMap()->bound()->create();
+        $this->assertNull($this->relicService->pickStealable($this->target));
+
+        $unstarted = Relic::factory()->ownedBy($this->target)->treasureMap()->create();
+        $this->assertEquals($unstarted->id, $this->relicService->pickStealable($this->target)->id);
     }
 }

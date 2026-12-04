@@ -177,4 +177,42 @@ class RelicActionServiceTest extends AbstractBrowserKitTestCase
 
         $this->relicActionService->updateSearchSettings($this->dominion, 3, true);
     }
+
+    public function testTreasureMapsCannotBeSoldOrSalvaged(): void
+    {
+        $unstarted = Relic::factory()->ownedBy($this->dominion)->treasureMap()->create();
+        $started = Relic::factory()->ownedBy($this->dominion)->treasureMap()->bound()->create();
+
+        foreach ([[$unstarted, 'sell'], [$started, 'sell'], [$started, 'salvage']] as [$map, $action]) {
+            try {
+                $this->relicActionService->{$action}($this->dominion, $map);
+                $this->fail("{$action} should refuse a treasure map");
+            } catch (GameException $e) {
+                $this->assertTrue($map->refresh()->isHeld());
+            }
+        }
+    }
+
+    public function testUnstartedTreasureMapCanBeListedAndBought(): void
+    {
+        $map = Relic::factory()->ownedBy($this->realmmate)->treasureMap()->create(['rarity' => 'rare']);
+        $this->relicActionService->list($this->realmmate, $map);
+        $buyerPlatinum = $this->dominion->resource_platinum;
+
+        $this->relicActionService->purchase($this->dominion, $map->refresh());
+
+        $map->refresh();
+        $this->assertEquals($this->dominion->id, $map->dominion_id);
+        $this->assertEquals($buyerPlatinum - 25000, $this->dominion->resource_platinum);
+        $this->assertEquals(Relic::MAP_STATUS_UNSTARTED, $map->mapStatus());
+    }
+
+    public function testStartedTreasureMapCannotBeListed(): void
+    {
+        $map = Relic::factory()->ownedBy($this->dominion)->treasureMap()->bound()->create();
+
+        $this->expectException(GameException::class);
+
+        $this->relicActionService->list($this->dominion, $map);
+    }
 }

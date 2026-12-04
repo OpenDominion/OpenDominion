@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Illuminate\Support\Carbon $acquired_at
  * @property bool $is_bound
  * @property bool $is_listed
+ * @property array|null $map_state treasure maps only: layout and dig progress
  * @property int|null $sold_price
  * @property \Illuminate\Support\Carbon|null $sold_at
  * @property \Illuminate\Support\Carbon|null $created_at
@@ -42,6 +43,10 @@ class Relic extends AbstractModel
     public const CATEGORY_ARTWORK = 'artwork';
     public const CATEGORY_TEXT = 'text';
 
+    /** A map to buried relics: never rolled as a category, only granted by TreasureMapService. */
+    public const CATEGORY_TREASURE_MAP = 'treasure_map';
+
+    /** Categories a find rolls from. */
     public const CATEGORIES = [
         self::CATEGORY_EQUIPMENT,
         self::CATEGORY_ARTIFACT,
@@ -56,6 +61,12 @@ class Relic extends AbstractModel
     public const SOURCE_STOLEN = 'stolen';
     public const SOURCE_PURCHASED = 'purchased';
     public const SOURCE_LEGACY = 'legacy';
+    public const SOURCE_TREASURE_MAP = 'treasure_map';
+
+    public const MAP_STATUS_UNSTARTED = 'unstarted';
+    public const MAP_STATUS_ACTIVE = 'active';
+    public const MAP_STATUS_WON = 'won';
+    public const MAP_STATUS_LOST = 'lost';
 
     /** Prefix of the hero loadout key that refers to an equipped relic, e.g. relic_12. */
     public const LOADOUT_KEY_PREFIX = 'relic_';
@@ -69,6 +80,7 @@ class Relic extends AbstractModel
         'sold_at' => 'datetime',
         'is_bound' => 'boolean',
         'is_listed' => 'boolean',
+        'map_state' => 'array',
         'sold_price' => 'integer',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -124,6 +136,27 @@ class Relic extends AbstractModel
         return $this->category === self::CATEGORY_EQUIPMENT;
     }
 
+    public function isTreasureMap(): bool
+    {
+        return $this->category === self::CATEGORY_TREASURE_MAP;
+    }
+
+    /**
+     * A treasure map's expedition status, or null for any other relic.
+     */
+    public function mapStatus(): ?string
+    {
+        return $this->isTreasureMap() ? ($this->map_state['status'] ?? self::MAP_STATUS_UNSTARTED) : null;
+    }
+
+    /**
+     * Whether a treasure map's expedition has ended, in a win or a loss.
+     */
+    public function isMapFinished(): bool
+    {
+        return in_array($this->mapStatus(), [self::MAP_STATUS_WON, self::MAP_STATUS_LOST], true);
+    }
+
     public function isHeld(): bool
     {
         return $this->sold_at === null;
@@ -131,7 +164,7 @@ class Relic extends AbstractModel
 
     public function wasSalvaged(): bool
     {
-        return $this->sold_at !== null && $this->is_bound;
+        return $this->sold_at !== null && $this->is_bound && !$this->isTreasureMap();
     }
 
     public function loadoutKey(): string

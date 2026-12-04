@@ -27,6 +27,8 @@ class RelicTickTest extends AbstractBrowserKitTestCase
         $this->dominion->military_spies = 1000;
         $this->dominion->spy_strength = 100;
         $this->dominion->save();
+
+        config(['relics.sources.treasure_maps' => false]);
     }
 
     protected function searchAt(int $intensity, bool $stopOnFind = false): void

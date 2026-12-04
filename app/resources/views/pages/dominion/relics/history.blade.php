@@ -30,8 +30,15 @@
                                             <strong class="{{ $relicHelper->getRarityClass($relic->rarity) }}">{{ $relic->name }}</strong><br>
                                             <small class="text-muted">{{ $relicHelper->getRarityLabel($relic->rarity) }} &middot; {{ $relicHelper->getCategoryLabel($relic->category) }}</small>
                                         </td>
-                                        <td>{{ $relic->wasSalvaged() ? 'Salvaged' : 'Sold' }}</td>
-                                        <td>{{ number_format($relic->sold_price) }}p</td>
+                                        @if ($relic->isTreasureMap())
+                                            <td>
+                                                <a href="{{ route('dominion.relics.map', $relic->id) }}">{{ $relic->mapStatus() === \OpenDominion\Models\Relic::MAP_STATUS_WON ? 'Treasure found' : 'Lost' }}</a>
+                                            </td>
+                                            <td>&mdash;</td>
+                                        @else
+                                            <td>{{ $relic->wasSalvaged() ? 'Salvaged' : 'Sold' }}</td>
+                                            <td>{{ number_format($relic->sold_price) }}p</td>
+                                        @endif
                                     </tr>
                                 @endforeach
                             </tbody>

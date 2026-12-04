@@ -19,6 +19,8 @@ return [
         'info_ops' => true,
         'search' => true,
         'attacks' => false,
+        /* Some info-op and Search finds turn out to be a treasure map (see treasure_maps). */
+        'treasure_maps' => true,
     ],
 
     /*
@@ -60,6 +62,34 @@ return [
         /* Meter progress per hour = intensity * rate * (spy ratio - threshold). */
         'rate' => 2.8,
         'meter_max' => 100,
+    ],
+
+    /*
+     * Treasure maps can't be sold. The owner follows the map in a short dig game: each dig
+     * costs supplies, an empty site reveals a clue about the treasure, the trap reveals nothing.
+     * Finding the treasure grants two relics above the map's rarity.
+     */
+    'treasure_maps' => [
+        /* Share of finds from each source that are a treasure map instead of a relic. */
+        'chance' => [
+            'info_op' => 0.03,
+            'search' => 0.15,
+        ],
+        /* Data file in app/data with locations, clues and trap messages. */
+        'data_file' => 'treasure_maps.json',
+        'supplies' => 3,
+        'dig_cost' => 1,
+        'trap_cost' => 1,
+        /* Sites per map: the treasure, the trap and decoys. */
+        'sites' => 5,
+        /* The treasure site has at least this many tags (clues to give). */
+        'min_treasure_tags' => 2,
+        /* Each treasure tag also appears on at least this many decoys, so no clue alone points to one site. */
+        'min_others_per_tag' => 1,
+        /* The trap shares a tag with some decoy, so it isn't the obvious odd one out. */
+        'trap_blends_in' => true,
+        /* random: any unrevealed treasure tag. smart: the tag that rules out the most undug sites. */
+        'hint_mode' => 'random',
     ],
 
     'plunder' => [

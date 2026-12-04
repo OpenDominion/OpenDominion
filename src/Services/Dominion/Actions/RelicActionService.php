@@ -37,6 +37,10 @@ class RelicActionService
         $this->guardActionsDuringTick($dominion);
         $this->guardHeldBy($dominion, $relic);
 
+        if ($relic->isTreasureMap()) {
+            throw new GameException("{$relic->name} can't be sold on the market. Follow it to find what it leads to, or list it for your realmmates.");
+        }
+
         if ($relic->is_bound) {
             throw new GameException("{$relic->name} has been bound to your hero and can only be salvaged.");
         }
@@ -65,6 +69,10 @@ class RelicActionService
         $this->guardLockedDominion($dominion);
         $this->guardActionsDuringTick($dominion);
         $this->guardHeldBy($dominion, $relic);
+
+        if ($relic->isTreasureMap()) {
+            throw new GameException("{$relic->name} can't be salvaged.");
+        }
 
         if (!$relic->is_bound) {
             throw new GameException("Only bound {$this->pluralName()} can be salvaged. Sell {$relic->name} instead.");
@@ -98,7 +106,9 @@ class RelicActionService
         $this->guardHeldBy($dominion, $relic);
 
         if ($relic->is_bound) {
-            throw new GameException("{$relic->name} has been bound to your hero and can't be sold.");
+            throw new GameException($relic->isTreasureMap()
+                ? "Your expedition with {$relic->name} is already under way, so it can't be listed."
+                : "{$relic->name} has been bound to your hero and can't be sold.");
         }
 
         if ($relic->is_listed) {

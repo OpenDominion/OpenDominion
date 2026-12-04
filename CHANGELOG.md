@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
   - Equipment relics can be equipped in your hero's gear slots, but equipping binds them: bound relics can't be sold or stolen, only salvaged
   - You can hold up to 8 relics
   - New Spy Operation: Steal Relic, takes a random unbound relic from the target (10% spy strength). Targets are on high alert for 12 hours after a successful theft
+  - Treasure Maps: some finds are a treasure map instead (rare from info ops, more common from Search). Maps can't be sold: follow one and dig for the treasure before your supplies run out to win two relics above the map's rarity. Unstarted maps can be listed for realmmates or stolen
 
 ### Removed
 - Valuables, investigations and intel transfers

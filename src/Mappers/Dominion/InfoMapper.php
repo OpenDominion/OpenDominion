@@ -448,7 +448,7 @@ class InfoMapper
                 'equipped' => in_array($relic->loadoutKey(), $equippedKeys, true),
                 'listed' => $relic->is_listed,
                 'bound' => $relic->is_bound,
-                'value' => $relic->is_bound ? null : $relicCalculator->getMarketPrice($relic),
+                'value' => $relic->is_bound || $relic->isTreasureMap() ? null : $relicCalculator->getMarketPrice($relic),
             ])
             ->all();
     }

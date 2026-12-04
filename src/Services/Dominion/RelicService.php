@@ -4,6 +4,7 @@ namespace OpenDominion\Services\Dominion;
 
 use OpenDominion\Calculators\Dominion\RelicCalculator;
 use OpenDominion\Helpers\RelicHelper;
+use OpenDominion\Helpers\TreasureMapHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Relic;
 use OpenDominion\Models\RelicTracking;
@@ -13,14 +14,16 @@ class RelicService
     public function __construct(
         protected RelicCalculator $relicCalculator,
         protected RelicHelper $relicHelper,
+        protected TreasureMapHelper $treasureMapHelper,
+        protected TreasureMapService $treasureMapService,
     ) {
     }
 
     /**
      * Whether a dominion can receive a relic right now: a human dominion past the round lock
-     * with a free inventory slot.
+     * with a free inventory slot (unless the cap is ignored, as for treasure map rewards).
      */
-    public function canReceive(Dominion $dominion): bool
+    public function canReceive(Dominion $dominion, bool $ignoreInventoryCap = false): bool
     {
         if ($dominion->user_id === null) {
             return false;
@@ -30,22 +33,29 @@ class RelicService
             return false;
         }
 
-        return !$this->relicCalculator->isInventoryFull($dominion);
+        return $ignoreInventoryCap || !$this->relicCalculator->isInventoryFull($dominion);
     }
 
     /**
-     * Creates a relic in the dominion's inventory. Every find goes through here. Returns null
-     * when the dominion can't receive one.
+     * Creates a relic in the dominion's inventory. Every find goes through here. Some info-op
+     * and Search finds are a treasure map instead. Returns null when the dominion can't
+     * receive one.
      *
      * @param string|null $rarity the rarity to grant; rolled from the finder when null
+     * @param bool $ignoreInventoryCap grant even into a full inventory (treasure map rewards)
      */
-    public function grant(Dominion $dominion, string $source, ?string $rarity = null): ?Relic
+    public function grant(Dominion $dominion, string $source, ?string $rarity = null, bool $ignoreInventoryCap = false): ?Relic
     {
-        if (!$this->canReceive($dominion)) {
+        if (!$this->canReceive($dominion, $ignoreInventoryCap)) {
             return null;
         }
 
         $rarity ??= $this->rollUpgrade($this->relicCalculator->getFinderRarity($dominion));
+
+        if ($this->rollTreasureMap($source)) {
+            return $this->grantTreasureMap($dominion, $source, $rarity);
+        }
+
         $category = Relic::CATEGORIES[array_rand(Relic::CATEGORIES)];
         $equipment = $this->relicHelper->getEquipmentOfRarity($rarity);
 
@@ -69,6 +79,45 @@ class RelicService
             $relic->name = $this->relicHelper->generateName($category, $rarity);
         }
 
+        $relic->save();
+
+        return $relic;
+    }
+
+    /**
+     * Whether a find from this source turns out to be a treasure map.
+     */
+    public function rollTreasureMap(string $source): bool
+    {
+        if (!$this->relicHelper->isSourceEnabled('treasure_maps')) {
+            return false;
+        }
+
+        $chance = config("relics.treasure_maps.chance.{$source}");
+
+        if ($chance === null || $chance <= 0) {
+            return false;
+        }
+
+        return random_chance($chance);
+    }
+
+    /**
+     * Creates an unstarted treasure map of the given rarity in the dominion's inventory.
+     */
+    public function grantTreasureMap(Dominion $dominion, string $source, string $rarity): Relic
+    {
+        $relic = new Relic();
+        $relic->round_id = $dominion->round_id;
+        $relic->dominion_id = $dominion->id;
+        $relic->category = Relic::CATEGORY_TREASURE_MAP;
+        $relic->name = $this->treasureMapHelper->generateName();
+        $relic->rarity = $rarity;
+        $relic->source = $source;
+        $relic->acquired_at = now();
+        $relic->is_bound = false;
+        $relic->is_listed = false;
+        $relic->map_state = $this->treasureMapService->generateMapState();
         $relic->save();
 
         return $relic;

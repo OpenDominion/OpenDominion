@@ -223,6 +223,8 @@ $router->group(['middleware' => 'auth'], static function (Router $router) {
             $router->post('relics/{relic}/list')->uses('Dominion\RelicsController@postList')->name('relics.list');
             $router->post('relics/{relic}/unlist')->uses('Dominion\RelicsController@postUnlist')->name('relics.unlist');
             $router->post('relics/{relic}/purchase')->uses('Dominion\RelicsController@postPurchase')->name('relics.purchase');
+            $router->get('relics/{relic}/map')->uses('Dominion\RelicsController@getTreasureMap')->name('relics.map');
+            $router->post('relics/{relic}/dig')->uses('Dominion\RelicsController@postDig')->name('relics.dig');
 
             // Black Guard
             $router->get('black-guard')->uses('Dominion\BlackGuardController@getBlackGuard')->name('black-guard');

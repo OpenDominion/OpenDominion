@@ -76,7 +76,7 @@ class RelicHelper
 
     public function getCategoryLabel(string $category): string
     {
-        return ucfirst($category);
+        return ucwords(str_replace('_', ' ', $category));
     }
 
     /**
@@ -88,6 +88,7 @@ class RelicHelper
             Relic::CATEGORY_EQUIPMENT => 'piece of equipment',
             Relic::CATEGORY_JEWELRY => 'item of jewelry',
             Relic::CATEGORY_ARTWORK => 'work of art',
+            Relic::CATEGORY_TREASURE_MAP => 'treasure map',
             default => $category,
         };
 

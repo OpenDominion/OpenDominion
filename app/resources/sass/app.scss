@@ -1929,3 +1929,68 @@ html.hourchange:after {
     padding-bottom: 0.3em;
   }
 }
+
+// Treasure map dig game (pages/dominion/relics/treasure-map). Theme-neutral: colours come
+// from Bootstrap variables so every colour scheme works.
+.treasure-map-supplies {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.treasure-map-rations {
+  display: inline-flex;
+  gap: 3px;
+  font-size: 18px;
+  color: var(--bs-warning);
+
+  i {
+    transition: opacity .4s, transform .4s;
+  }
+
+  .spent {
+    opacity: .2;
+    transform: translateY(3px) rotate(-12deg);
+  }
+}
+
+.treasure-map-site {
+  position: relative;
+  border-color: color-mix(in srgb, var(--bs-emphasis-color) 15%, transparent);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--bs-emphasis-color) 10%, transparent);
+  transition: transform .2s, opacity .2s;
+
+  .row > :nth-child(odd) > & {
+    transform: rotate(-.5deg);
+  }
+
+  .row > :nth-child(even) > & {
+    transform: rotate(.5deg);
+  }
+
+  &.dug {
+    opacity: .65;
+  }
+
+  .card-title {
+    padding-right: 3.5rem;
+  }
+}
+
+.treasure-map-stamp {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  transform: rotate(8deg);
+}
+
+.treasure-map-log li {
+  margin: 4px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .treasure-map-rations i,
+  .treasure-map-site {
+    transition: none;
+  }
+}
