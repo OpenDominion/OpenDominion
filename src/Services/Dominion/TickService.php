@@ -840,7 +840,7 @@ class TickService
 
     /**
      * Unbound relics in the round whose market value reached its maximum during the last
-     * hour, grouped by owner.
+     * hour, grouped by owner. Treasure maps have no market value.
      *
      * @return Collection<int, Collection<int, Relic>>
      */
@@ -852,6 +852,7 @@ class TickService
             ->held()
             ->where('round_id', $round->id)
             ->where('is_bound', false)
+            ->where('category', '!=', Relic::CATEGORY_TREASURE_MAP)
             ->where('acquired_at', '>', $maxedAt->copy()->subHour())
             ->where('acquired_at', '<=', $maxedAt)
             ->get()

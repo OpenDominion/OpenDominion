@@ -56,7 +56,9 @@
                                             @if ($isEquipped)
                                                 <span class="badge text-bg-success">Equipped</span>
                                             @endif
-                                            @if ($relic->is_bound)
+                                            @if ($relic->isTreasureMap() && $relic->is_bound)
+                                                <span class="badge text-bg-primary" data-bs-toggle="tooltip" title="Your crew is digging: it can't be listed or stolen.">Expedition under way</span>
+                                            @elseif ($relic->is_bound)
                                                 <span class="badge text-bg-secondary" data-bs-toggle="tooltip" title="Bound to your hero: it can't be sold, listed or stolen.">Bound</span>
                                             @endif
                                             @if ($relic->is_listed)
@@ -67,7 +69,14 @@
                                             @endif
                                         </td>
                                         <td>
-                                            @if ($relic->is_bound)
+                                            @if ($relic->isTreasureMap())
+                                                @if ($relic->is_bound)
+                                                    &mdash;
+                                                @else
+                                                    {{ number_format($relicCalculator->getRealmPrice($relic->rarity)) }}p
+                                                    <small class="text-muted">realm</small>
+                                                @endif
+                                            @elseif ($relic->is_bound)
                                                 {{ number_format($relicCalculator->getSalvageValue($relic->rarity)) }}p
                                                 <small class="text-muted">salvage</small>
                                             @else
@@ -80,6 +89,23 @@
                                         <td class="text-end">
                                             @if ($isEquipped)
                                                 <a href="{{ route('dominion.heroes') }}" class="btn btn-sm btn-secondary">Hero</a>
+                                            @elseif ($relic->isTreasureMap())
+                                                <a href="{{ route('dominion.relics.map', $relic->id) }}" class="btn btn-sm btn-primary" data-tm-follow>
+                                                    <i class="ra ra-shovel"></i> {{ $relic->is_bound ? 'Continue' : 'Follow Map' }}
+                                                </a>
+                                                @if (!$relic->is_bound)
+                                                    @if ($relic->is_listed)
+                                                        <form action="{{ route('dominion.relics.unlist', $relic->id) }}" method="post" class="d-inline">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-sm btn-secondary">Unlist</button>
+                                                        </form>
+                                                    @else
+                                                        <form action="{{ route('dominion.relics.list', $relic->id) }}" method="post" class="d-inline">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-sm btn-secondary" data-bs-toggle="tooltip" title="Offer to realmmates for {{ number_format($relicCalculator->getRealmPrice($relic->rarity)) }}p">List</button>
+                                                        </form>
+                                                    @endif
+                                                @endif
                                             @elseif ($relic->is_bound)
                                                 <form action="{{ route('dominion.relics.salvage', $relic->id) }}" method="post" class="d-inline">
                                                     @csrf
@@ -214,6 +240,9 @@
                     <p>You own a {{ strtolower($singular) }} the moment you find it. Its market value climbs from its rarity's minimum to its maximum over {{ config('relics.appreciation_hours') }} hours.</p>
                     <p><strong>Sell</strong> for its current value, or <strong>List</strong> it for realmmates at its rarity's minimum.</p>
                     <p>Equipment can be equipped on your hero, which <strong>binds</strong> it: bound {{ strtolower($plural) }} can't be sold, listed or stolen, only salvaged for {{ config('relics.salvage_ratio') * 100 }}% of their minimum.</p>
+                    @if ($relicHelper->isSourceEnabled('treasure_maps'))
+                        <p><strong>Treasure maps</strong> can't be sold. Follow one to dig for two better {{ strtolower($plural) }}, or list it for realmmates before you start.</p>
+                    @endif
                     <p class="text-warning">Unbound {{ strtolower($plural) }} can be stolen by rival spies, even while listed.</p>
                     <p class="mb-0"><a href="{{ route('dominion.relics.history') }}">View round history &raquo;</a></p>
                 </div>

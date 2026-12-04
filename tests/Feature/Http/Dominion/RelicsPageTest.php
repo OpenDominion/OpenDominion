@@ -89,4 +89,77 @@ class RelicsPageTest extends AbstractTestCase
             ->assertOk()
             ->assertSee('Lacquered Hardwood Wand');
     }
+
+    public function testRelicsPageLinksTreasureMapsToTheirDigPage(): void
+    {
+        $map = Relic::factory()->ownedBy($this->dominion)->treasureMap()->create();
+
+        $this->get(route('dominion.relics'))
+            ->assertOk()
+            ->assertSee('data-tm-follow', false)
+            ->assertSee(route('dominion.relics.map', $map->id))
+            ->assertDontSee(route('dominion.relics.sell', $map->id));
+    }
+
+    public function testTreasureMapPageHidesTheTreasureUntilTheEnd(): void
+    {
+        $map = Relic::factory()->ownedBy($this->dominion)->treasureMap()->create();
+
+        $this->get(route('dominion.relics.map', $map->id))
+            ->assertOk()
+            ->assertSee('data-tm-sites', false)
+            ->assertDontSee('"role":"treasure"', false)
+            ->assertDontSee('"role":"trap"', false);
+    }
+
+    public function testTreasureMapPageIsOnlyForTheOwnersMaps(): void
+    {
+        $other = $this->createDominion($this->createUser(), $this->round);
+        $othersMap = Relic::factory()->ownedBy($other)->treasureMap()->create();
+        $ordinary = Relic::factory()->ownedBy($this->dominion)->create();
+
+        $this->get(route('dominion.relics.map', $othersMap->id))->assertNotFound();
+        $this->get(route('dominion.relics.map', $ordinary->id))->assertNotFound();
+    }
+
+    public function testDigReturnsTheResultAsJson(): void
+    {
+        $map = Relic::factory()->ownedBy($this->dominion)->treasureMap()->create();
+
+        $this->postJson(route('dominion.relics.dig', $map->id), ['site' => 0])
+            ->assertOk()
+            ->assertJsonStructure(['message', 'result', 'site', 'log', 'days', 'status', 'sites', 'rewards']);
+
+        $this->assertNotEquals(Relic::MAP_STATUS_UNSTARTED, $map->refresh()->mapStatus());
+    }
+
+    public function testInvalidDigsAreRejected(): void
+    {
+        $map = Relic::factory()->ownedBy($this->dominion)->treasureMap()->create();
+
+        $this->postJson(route('dominion.relics.dig', $map->id), ['site' => 99])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('site');
+
+        $this->postJson(route('dominion.relics.dig', $map->id), ['site' => 0])->assertOk();
+        $this->postJson(route('dominion.relics.dig', $map->id), ['site' => 0])
+            ->assertUnprocessable()
+            ->assertJsonStructure(['message']);
+    }
+
+    public function testFinishedMapShowsItsRewardsAndAppearsInHistory(): void
+    {
+        $map = Relic::factory()->ownedBy($this->dominion)->treasureMap()->create();
+        $treasureSite = collect($map->map_state['sites'])->search(fn ($site) => $site['role'] === 'treasure');
+
+        $rewards = $this->postJson(route('dominion.relics.dig', $map->id), ['site' => $treasureSite])->json('rewards');
+
+        $this->get(route('dominion.relics.map', $map->id))
+            ->assertOk()
+            ->assertViewHas('game', fn (array $game) => $game['status'] === Relic::MAP_STATUS_WON && $game['rewards'] === $rewards);
+
+        $this->get(route('dominion.relics.history'))
+            ->assertOk()
+            ->assertSee(route('dominion.relics.map', $map->id));
+    }
 }

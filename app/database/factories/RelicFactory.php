@@ -5,6 +5,7 @@ namespace Database\Factories;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Relic;
+use OpenDominion\Services\Dominion\TreasureMapService;
 
 /**
  * @extends Factory<Relic>
@@ -47,6 +48,18 @@ class RelicFactory extends Factory
             'category' => Relic::CATEGORY_EQUIPMENT,
             'item_key' => $itemKey,
             'rarity' => $rarity,
+        ]);
+    }
+
+    /**
+     * An unstarted treasure map, with a freshly generated layout unless one is given.
+     */
+    public function treasureMap(?array $mapState = null): static
+    {
+        return $this->state(fn () => [
+            'category' => Relic::CATEGORY_TREASURE_MAP,
+            'name' => 'Tattered Treasure Map',
+            'map_state' => $mapState ?? app(TreasureMapService::class)->generateMapState(),
         ]);
     }
 

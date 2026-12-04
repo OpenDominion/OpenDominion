@@ -31,7 +31,8 @@ Every game action has a dedicated service class. All follow the same pattern:
 | `WonderActionService` | Wonder attacks | Units available, wonder exists |
 | `DailyBonusesActionService` | Claim daily bonus | Not already claimed today |
 | `RaidActionService` | Raid participation; espionage and magic tactics give hero ops XP like operations (`grantOpsExperience()`) | Active raid, valid tactic |
-| `RelicActionService` | Sell, salvage, list, unlist, buy relics; Search settings | Owner holds it; sell/list only unbound; salvage only bound and unequipped; purchase from realmmate listing, free inventory slot, round lock |
+| `RelicActionService` | Sell, salvage, list, unlist, buy relics; Search settings | Owner holds it; sell/list only unbound; salvage only bound and unequipped; treasure maps never sold or salvaged; purchase from realmmate listing, free inventory slot, round lock |
+| `TreasureMapActionService` | Dig at a site of a treasure map (`dig`) | Owner holds the map, expedition not over, site on the map and not dug yet; locks the relic row. First dig binds and unlists; a win grants 2 relics past the cap; win or loss uses the map up |
 
 ### InvadeActionService (most complex)
 
@@ -130,6 +131,10 @@ The one path that creates relics and moves them between owners.
 - `attemptInfoOpFind()` (info ops and info spells on fresh/stale intel), `attemptPlunder()` (successful invasions at 75%+ range when `relics.sources.attacks` is on), `completeSearch()` (tick, meter at 100)
 - `transfer()` — purchase and theft: unbinds, unlists, resets `acquired_at`, sets `previous_owner_dominion_id`
 - `stopSearchIfFull()` — turns Search off once the inventory is full
+- `grant()` can ignore the inventory cap (treasure map rewards); `rollTreasureMap()` / `grantTreasureMap()` turn some info-op and Search finds into treasure maps
+
+### TreasureMapService
+Rules of the treasure map dig game on `map_state` arrays; never saves. `generateMapState()` (fair layout, retries up to 1000 times), `applyDig()` (treasure/trap/decoy, supplies, win/loss), `chooseHintTag()` (`random` or `smart` hint mode), `getRewardRarities()`. Text and client-safe views (sites without hidden roles, the captain's log) come from `TreasureMapHelper`
 
 ### InfoOpService
 Manages espionage/magic intelligence results.

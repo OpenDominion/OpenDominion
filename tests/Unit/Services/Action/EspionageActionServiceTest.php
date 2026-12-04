@@ -56,6 +56,8 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
 
         global $mockRandomChance;
         $mockRandomChance = false;
+
+        config(['relics.sources.treasure_maps' => false]);
     }
 
     public function testPerformOperation_SameSpa_LoseQuarterPercent()
@@ -640,6 +642,24 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->assertEquals($this->target->id, $bound->refresh()->dominion_id);
 
         Notification::assertSentTo($this->target, WebNotification::class);
+    }
+
+    public function testStealRelic_TakesAnUnstartedTreasureMapButNotAStartedOne()
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 5000;
+        $started = Relic::factory()->ownedBy($this->target)->treasureMap()->bound()->create();
+        $unstarted = Relic::factory()->ownedBy($this->target)->treasureMap()->create();
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'steal_relic', $this->target);
+
+        $this->assertTrue($result['success']);
+        $this->assertEquals($this->dominion->id, $unstarted->refresh()->dominion_id);
+        $this->assertEquals(Relic::MAP_STATUS_UNSTARTED, $unstarted->mapStatus());
+        $this->assertEquals($this->target->id, $started->refresh()->dominion_id);
     }
 
     public function testStealRelic_NothingToTake_CostsStrengthButNoSpies()
