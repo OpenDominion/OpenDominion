@@ -4,6 +4,7 @@ namespace OpenDominion\Calculators\Dominion;
 
 use OpenDominion\Models\Dominion;
 use OpenDominion\Services\Dominion\GuardMembershipService;
+use OpenDominion\Services\Dominion\QueueService;
 
 class ProductionCalculator
 {
@@ -15,6 +16,9 @@ class ProductionCalculator
 
     /** @var LandCalculator */
     protected $landCalculator;
+
+    /** @var MilitaryCalculator */
+    protected $militaryCalculator;
 
     /** @var PopulationCalculator */
     protected $populationCalculator;
@@ -28,6 +32,9 @@ class ProductionCalculator
     /** @var GuardMembershipService */
     private $guardMembershipService;
 
+    /** @var QueueService */
+    protected $queueService;
+
     /**
      * ProductionCalculator constructor.
      *
@@ -38,6 +45,8 @@ class ProductionCalculator
      * @param PrestigeCalculator $prestigeCalculator
      * @param SpellCalculator $spellCalculator
      * @param GuardMembershipService $guardMembershipService
+     * @param MilitaryCalculator $militaryCalculator
+     * @param QueueService $queueService
      */
     public function __construct(
         HeroCalculator $heroCalculator,
@@ -46,7 +55,9 @@ class ProductionCalculator
         PopulationCalculator $populationCalculator,
         PrestigeCalculator $prestigeCalculator,
         SpellCalculator $spellCalculator,
-        GuardMembershipService $guardMembershipService
+        GuardMembershipService $guardMembershipService,
+        MilitaryCalculator $militaryCalculator,
+        QueueService $queueService
     )
     {
         $this->heroCalculator = $heroCalculator;
@@ -56,6 +67,8 @@ class ProductionCalculator
         $this->prestigeCalculator = $prestigeCalculator;
         $this->spellCalculator = $spellCalculator;
         $this->guardMembershipService = $guardMembershipService;
+        $this->militaryCalculator = $militaryCalculator;
+        $this->queueService = $queueService;
     }
 
     //<editor-fold desc="Platinum">
@@ -77,6 +90,7 @@ class ProductionCalculator
      * Platinum is produced by:
      * - Employed Peasants (2.7 per)
      * - Building: Alchemy (45 per, or 60 with Alchemist Flame racial spell active)
+     * - Round Perk: Unprotected boats (per boat not protected by docks, including boats returning home)
      *
      * @param Dominion $dominion
      * @return float
@@ -97,7 +111,27 @@ class ProductionCalculator
         $platinumPerAlchemy += $dominion->getRoundPerkValue('alchemy_platinum_production_raw');
         $platinum += ($dominion->building_alchemy * $platinumPerAlchemy);
 
+        // Round Perk: Unprotected Boats
+        $platinumPerUnprotectedBoat = $dominion->getRoundPerkValue('unprotected_boat_platinum_production');
+        if ($platinumPerUnprotectedBoat != 0) {
+            $platinum += ($this->getUnprotectedBoats($dominion) * $platinumPerUnprotectedBoat);
+        }
+
         return $platinum;
+    }
+
+    /**
+     * Returns the number of boats (home and returning) not protected by docks.
+     *
+     * @param Dominion $dominion
+     * @return float
+     */
+    public function getUnprotectedBoats(Dominion $dominion): float
+    {
+        $boatsTotal = $dominion->resource_boats
+            + $this->queueService->getInvasionQueueTotalByResource($dominion, 'resource_boats');
+
+        return max(0, $boatsTotal - $this->militaryCalculator->getBoatsProtected($dominion));
     }
 
     /**

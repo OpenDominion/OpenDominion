@@ -7,12 +7,14 @@ use Mockery\Mock;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Calculators\Dominion\ImprovementCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
+use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
 use OpenDominion\Calculators\Dominion\PrestigeCalculator;
 use OpenDominion\Calculators\Dominion\ProductionCalculator;
 use OpenDominion\Calculators\Dominion\SpellCalculator;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Services\Dominion\GuardMembershipService;
+use OpenDominion\Services\Dominion\QueueService;
 use OpenDominion\Tests\AbstractBrowserKitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -64,6 +66,8 @@ class ProductionCalculatorTest extends AbstractBrowserKitTestCase
             $this->prestigeCalculator = m::mock(PrestigeCalculator::class),
             $this->spellCalculator = m::mock(SpellCalculator::class),
             $this->guardMembershipService = m::mock(GuardMembershipService::class),
+            m::mock(MilitaryCalculator::class),
+            m::mock(QueueService::class),
         ])->makePartial();
     }
 

@@ -46,6 +46,7 @@ class RoundPerkHelper
             'alchemy_platinum_production_raw' => ['label' => 'Platinum per alchemy', 'unit' => '', 'negativeBenefit' => false],
             'farm_food_production_raw' => ['label' => 'Food per farm', 'unit' => '', 'negativeBenefit' => false],
             'tower_mana_production_raw' => ['label' => 'Mana per tower', 'unit' => '', 'negativeBenefit' => false],
+            'unprotected_boat_platinum_production' => ['label' => 'Platinum per unprotected boat', 'unit' => '', 'negativeBenefit' => false],
 
             // Building availability (values are comma delimited building keys)
             'enable_building' => ['label' => 'Buildings enabled', 'unit' => '', 'negativeBenefit' => false],
