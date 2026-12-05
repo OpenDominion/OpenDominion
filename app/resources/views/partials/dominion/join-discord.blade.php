@@ -22,13 +22,9 @@
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
-                        <p>The round Discord server is shared between all realms. Your realm's channels are visible only to members of your own realm and they are named so that nobody can tell which realm they belong to. Currently, Discord leaks some information about private channels through the API and has the following limitations:</p>
-                        <ul>
-                            <li>A determined player using modified Discord software may be able to tell which accounts share a realm, though not <em>which</em> realm.</li>
-                            <li>Everyone in your realm can see that you've joined the server and anything you post in your realm's channels, even after you leave the server.</li>
-                        </ul>
-                        <p>The first item above is temporary. Discord has <a href="https://docs.discord.com/developers/change-log#august-12-2026" target="_blank" rel="noopener">announced a change</a> which hides private channel information from anyone without access, closing the loophole. Bots are slated to lose access after November 16th 2026, but the timing is unclear for other Discord clients.</p>
-                        <p class="mb-0">If your realm would rather not rely on any of this, create your own Discord server and share the invite with your realmies in the <a href="{{ route('dominion.council') }}">Council</a>.</p>
+                        <p><b>The recent issues with Discord's API have been resolved!</b> Users can no longer see the names or permissions of channels they are not a member of themselves.</p>
+                        <p>Each round, there is <i>one</i> Discord server that is shared between all realms. Your realm's channels are visible only to members of your own realm. Everyone in your realm can see that you've joined the server and anything you post in your realm's channels, even after you leave the server.</p>
+                        <p class="mb-0">You are welcome to create your own Discord server and share the invite with your realmies in the <a href="{{ route('dominion.council') }}">Council</a>.</p>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-dark" data-bs-dismiss="modal">Cancel</button>
