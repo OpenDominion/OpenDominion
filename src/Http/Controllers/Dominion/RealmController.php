@@ -48,6 +48,7 @@ class RealmController extends AbstractDominionController
         }
 
         $isOwnRealm = ($realmNumber === (int)$dominion->realm->number);
+        $showPlayerIdentities = ($round->hasOffensiveActionsDisabled() || $round->hasEnded());
 
         if ($round->start_date > now() && !$isOwnRealm) {
             $request->session()->flash('alert-warning', 'You cannot view other realms before the round begins.');
@@ -64,7 +65,7 @@ class RealmController extends AbstractDominionController
             'dominions.round',
         ];
 
-        if ($isOwnRealm) {
+        if ($isOwnRealm || $showPlayerIdentities) {
             $with[] = 'dominions.user';
         }
 
@@ -130,6 +131,7 @@ class RealmController extends AbstractDominionController
             'prevRealm',
             'nextRealm',
             'isOwnRealm',
+            'showPlayerIdentities',
             'realmCount'
         ));
     }
