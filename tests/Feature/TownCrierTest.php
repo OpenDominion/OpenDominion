@@ -292,6 +292,64 @@ class TownCrierTest extends AbstractTestCase
         );
     }
 
+    public function testRecentAttackTimesIncludeEveryAttackTypeFromDominions(): void
+    {
+        $raider = $this->createDominion($this->createUser(), $this->round, null, $this->otherRealm);
+        $wonderAttacker = $this->createDominion($this->createUser(), $this->round, null, $this->realm);
+        $this->createEvent($this->human, $this->viewer, 'invasion', now()->subHours(3));
+        $this->createEvent($raider, null, 'raid_attacked', now()->subHours(4));
+        $this->createEvent($wonderAttacker, null, 'wonder_attacked', now()->subHours(5));
+        $this->createEvent($this->bot, null, 'abandoned', now()->subHour());
+        $this->createEvent($this->otherRealm, $this->realm, 'war_declared', now()->subHour());
+
+        $recentAttackTimes = $this->service->getRecentAttackTimes($this->round);
+
+        $this->assertEqualsCanonicalizing(
+            [$this->human->id, $raider->id, $wonderAttacker->id],
+            array_keys($recentAttackTimes)
+        );
+        $this->assertTrue($recentAttackTimes[$this->human->id]->equalTo(now()->subHours(3)));
+        $this->assertTrue($recentAttackTimes[$raider->id]->equalTo(now()->subHours(4)));
+        $this->assertTrue($recentAttackTimes[$wonderAttacker->id]->equalTo(now()->subHours(5)));
+    }
+
+    public function testRecentAttackTimesUseTheMostRecentAttackWithinTheWindow(): void
+    {
+        $this->createEvent($this->human, $this->viewer, 'invasion', now()->subHours(11));
+        $this->createEvent($this->human, null, 'raid_attacked', now()->subHours(2));
+        $this->createEvent($this->human, $this->bot, 'invasion', now()->subHours(6));
+        $this->createEvent($this->bot, $this->viewer, 'invasion', now()->subHours(12));
+        $this->createEvent($this->bot, $this->viewer, 'invasion', now()->subHours(20));
+
+        $recentAttackTimes = $this->service->getRecentAttackTimes($this->round);
+
+        $this->assertSame([$this->human->id], array_keys($recentAttackTimes));
+        $this->assertTrue($recentAttackTimes[$this->human->id]->equalTo(now()->subHours(2)));
+        $this->assertArrayHasKey($this->bot->id, $this->service->getRecentAttackTimes($this->round, 24));
+    }
+
+    public function testRecentAttackTimesDropAttacksOnceTwelveTicksHavePassed(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-10-25 12:30:00'));
+        $this->createEvent($this->human, $this->viewer, 'invasion', Carbon::parse('2026-10-25 00:45:00'));
+        $this->createEvent($this->bot, $this->viewer, 'invasion', Carbon::parse('2026-10-25 01:15:00'));
+
+        $this->assertSame([$this->bot->id], array_keys($this->service->getRecentAttackTimes($this->round)));
+
+        Carbon::setTestNow(Carbon::parse('2026-10-25 13:00:00'));
+
+        $this->assertSame([], $this->service->getRecentAttackTimes($this->round));
+    }
+
+    public function testRecentAttackTimesAreScopedToTheRound(): void
+    {
+        $otherRound = $this->createTownCrierRound();
+        $this->createEvent($this->human, $this->viewer, 'invasion', now()->subHour(), $otherRound);
+
+        $this->assertSame([], $this->service->getRecentAttackTimes($this->round));
+        $this->assertSame([$this->human->id], array_keys($this->service->getRecentAttackTimes($otherRound)));
+    }
+
     protected function createTownCrierRound(): Round
     {
         $league = RoundLeague::firstOrCreate(['key' => 'standard'], ['description' => 'Standard']);

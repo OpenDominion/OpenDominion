@@ -99,6 +99,7 @@
                                 <col width="100">
                                 <col width="100">
                                 <col width="100">
+                                <col width="60">
                                 <col width="100" class="d-none">
                                 <col width="100" class="d-none">
                             </colgroup>
@@ -109,6 +110,7 @@
                                     <th class="text-center">Race</th>
                                     <th class="text-center">Land</th>
                                     <th class="text-center">Networth</th>
+                                    <th class="text-center"><span title="Invaded, raided or attacked a wonder within the last 12 ticks, so troops may still be out" data-bs-toggle="tooltip">Out</span></th>
                                     <th class="text-center d-none">My Range</th>
                                     <th class="text-center d-none">Bot</th>
                                 </tr>
@@ -147,6 +149,14 @@
                                                 </td>
                                                 <td class="text-center" data-order="{{ $networthCalculator->getDominionNetworth($dominion) }}" data-search="{{ $networthCalculator->getDominionNetworth($dominion) }}">
                                                     {{ number_format($networthCalculator->getDominionNetworth($dominion)) }}
+                                                </td>
+                                                @php
+                                                    $lastAttackAt = $recentAttackTimes[$dominion->id] ?? null;
+                                                @endphp
+                                                <td class="text-center recent-attack" data-order="{{ $lastAttackAt?->timestamp ?? 0 }}">
+                                                    @if ($lastAttackAt !== null)
+                                                        <i class="ra ra-crossed-swords" title="{{ $selectedDominion->round->getDateTooltip($lastAttackAt->copy()) }}" data-bs-toggle="tooltip"></i>
+                                                    @endif
                                                 </td>
                                                 <td class="d-none">
                                                     @if ($rangeCalculator->isInRange($selectedDominion, $dominion) && $selectedDominion->realm_id != $dominion->realm_id)
@@ -235,11 +245,11 @@
                 }
 
                 var range = $('select[name=range]').val();
-                if (range && data[5] != "true") return false;
+                if (range && data[6] != "true") return false;
 
                 var bots = $('select[name=bots]').val();
-                if (bots == "true" && data[6] == "false") return false;
-                if (bots == "false" && data[6] == "true") return false;
+                if (bots == "true" && data[7] == "false") return false;
+                if (bots == "false" && data[7] == "true") return false;
 
                 return true;
             }
@@ -247,6 +257,9 @@
         (function ($) {
             var table = $('#dominions-table').DataTable({
                 order: [[3, 'desc']],
+                columnDefs: [
+                    { targets: 5, orderSequence: ['desc', 'asc'] }
+                ],
                 paging: false
             });
             $('#dominion-search').click(function() {
