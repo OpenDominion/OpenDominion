@@ -15,7 +15,7 @@
                         <colgroup>
                             <col width="50">
                             <col>
-                            @if ($isOwnRealm || $round->hasEnded())
+                            @if ($isOwnRealm || $showPlayerIdentities)
                                 <col width="200">
                             @endif
                             <col width="100">
@@ -26,7 +26,7 @@
                             <tr>
                                 <th class="text-center">#</th>
                                 <th>Dominion</th>
-                                @if ($isOwnRealm || $round->hasEnded())
+                                @if ($isOwnRealm || $showPlayerIdentities)
                                     <th class="text-center">Player</th>
                                 @endif
                                 <th class="text-center">Race</th>
@@ -43,7 +43,7 @@
                                 @if ($dominion === null)
                                     <tr>
                                         <td>&nbsp;</td>
-                                        @if ($isOwnRealm || $round->hasEnded())
+                                        @if ($isOwnRealm || $showPlayerIdentities)
                                             <td colspan="5"><i>Vacant</i></td>
                                         @else
                                             <td colspan="4"><i>Vacant</i></td>
@@ -112,8 +112,8 @@
                                                 </a>
                                             @endif
                                         </td>
-                                        @if ($isOwnRealm || $round->hasEnded())
-                                            @if ($dominion->user_id !== null && ($round->hasEnded() ||  ($isOwnRealm && $selectedDominion->inRealmAndSharesAdvisors($dominion) && $selectedDominion->sharesUsername($dominion))))
+                                        @if ($isOwnRealm || $showPlayerIdentities)
+                                            @if ($dominion->user_id !== null && ($showPlayerIdentities || ($isOwnRealm && $selectedDominion->inRealmAndSharesAdvisors($dominion) && $selectedDominion->sharesUsername($dominion))))
                                                 <td class="text-center">
                                                     <a href="{{ route('valhalla.user', $dominion->user_id) }}"
                                                         @if ($isOwnRealm && !$round->hasEnded())
