@@ -361,6 +361,19 @@ class TownCrierTest extends AbstractTestCase
         $this->assertArrayHasKey($this->bot->id, $this->service->getRecentAttackTimes($this->round, 24));
     }
 
+    public function testRecentAttackTimesDropAttacksOnceTwelveTicksHavePassed(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-10-25 12:30:00'));
+        $this->createEvent($this->human, $this->viewer, 'invasion', Carbon::parse('2026-10-25 00:45:00'));
+        $this->createEvent($this->bot, $this->viewer, 'invasion', Carbon::parse('2026-10-25 01:15:00'));
+
+        $this->assertSame([$this->bot->id], array_keys($this->service->getRecentAttackTimes($this->round)));
+
+        Carbon::setTestNow(Carbon::parse('2026-10-25 13:00:00'));
+
+        $this->assertSame([], $this->service->getRecentAttackTimes($this->round));
+    }
+
     public function testRecentAttackTimesAreScopedToTheRound(): void
     {
         $otherRound = $this->createTownCrierRound();

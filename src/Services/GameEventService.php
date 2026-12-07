@@ -37,20 +37,24 @@ class GameEventService
     ];
 
     /**
-     * Returns when each dominion in the round last attacked within the given window.
+     * Returns when each dominion in the round last attacked, for attacks fewer
+     * than the given number of ticks ago.
+     *
+     * Ticks run on the hour, so an attack at 10:30 has had 12 ticks by 22:00.
+     * Returning units take at most 12 ticks, so by then they are home.
      *
      * Only public Town Crier events are used, so this reveals nothing the
      * Town Crier doesn't already show.
      *
      * @return array<int, Carbon> Most recent attack time, keyed by dominion id
      */
-    public function getRecentAttackTimes(Round $round, int $hours = 12): array
+    public function getRecentAttackTimes(Round $round, int $ticks = 12): array
     {
         return GameEvent::query()
             ->where('round_id', $round->id)
             ->where('source_type', Dominion::class)
             ->whereIn('type', self::ATTACK_EVENT_TYPES)
-            ->where('created_at', '>', now()->subHours($hours))
+            ->where('created_at', '>', now()->subHours($ticks)->endOfHour())
             ->groupBy('source_id')
             ->selectRaw('source_id, MAX(created_at) as last_attack_at')
             ->pluck('last_attack_at', 'source_id')

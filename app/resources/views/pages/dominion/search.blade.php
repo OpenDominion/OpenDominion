@@ -99,7 +99,7 @@
                                 <col width="100">
                                 <col width="100">
                                 <col width="100">
-                                <col width="50">
+                                <col width="60">
                                 <col width="100" class="d-none">
                                 <col width="100" class="d-none">
                             </colgroup>
@@ -110,7 +110,7 @@
                                     <th class="text-center">Race</th>
                                     <th class="text-center">Land</th>
                                     <th class="text-center">Networth</th>
-                                    <th class="text-center"><i class="ra ra-crossed-swords" title="Attacked in the last 12 hours" data-bs-toggle="tooltip"></i></th>
+                                    <th class="text-center"><span title="Invaded, raided or attacked a wonder within the last 12 ticks, so troops may still be out" data-bs-toggle="tooltip">Out</span></th>
                                     <th class="text-center d-none">My Range</th>
                                     <th class="text-center d-none">Bot</th>
                                 </tr>
@@ -155,7 +155,7 @@
                                                 @endphp
                                                 <td class="text-center recent-attack" data-order="{{ $lastAttackAt?->timestamp ?? 0 }}">
                                                     @if ($lastAttackAt !== null)
-                                                        <i class="ra ra-crossed-swords text-red" title="{{ $selectedDominion->round->getDateTooltip($lastAttackAt->copy()) }}" data-bs-toggle="tooltip"></i>
+                                                        <i class="ra ra-crossed-swords" title="{{ $selectedDominion->round->getDateTooltip($lastAttackAt->copy()) }}" data-bs-toggle="tooltip"></i>
                                                     @endif
                                                 </td>
                                                 <td class="d-none">
@@ -257,6 +257,9 @@
         (function ($) {
             var table = $('#dominions-table').DataTable({
                 order: [[3, 'desc']],
+                columnDefs: [
+                    { targets: 5, orderSequence: ['desc', 'asc'] }
+                ],
                 paging: false
             });
             $('#dominion-search').click(function() {

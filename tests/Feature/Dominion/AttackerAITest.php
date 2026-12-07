@@ -18,6 +18,7 @@ use OpenDominion\Models\Race;
 use OpenDominion\Models\Realm;
 use OpenDominion\Models\Round;
 use OpenDominion\Services\Dominion\Actions\InvadeActionService;
+use OpenDominion\Services\Dominion\Actions\SpellActionService;
 use OpenDominion\Services\Dominion\AIService;
 use OpenDominion\Services\Dominion\InvasionService;
 use OpenDominion\Services\Dominion\QueueService;
@@ -127,6 +128,27 @@ class AttackerAITest extends AbstractBrowserKitTestCase
 
         $this->queueService->queueResources('training', $this->attacker, ['military_unit3' => 100], 9);
         $this->assertGreaterThan($homeGuardDefense, $this->aiService->getHomeGuardDefense($this->attacker->refresh()));
+    }
+
+    public function testHomeGuardDefenseCountsAresCallWhileItIsNotActive(): void
+    {
+        $config = $this->attacker->ai_config;
+        $this->assertContains('ares_call', $config['spells']);
+
+        $this->attacker->spells()->detach();
+        $this->attacker->refresh();
+        $withoutSpell = $this->aiService->getHomeGuardDefense($this->attacker);
+        $withAresConfigured = $this->aiService->getHomeGuardDefense($this->attacker, $config);
+        $this->assertGreaterThan($withoutSpell, $withAresConfigured);
+
+        $configWithoutAres = $config;
+        $configWithoutAres['spells'] = array_values(array_diff($config['spells'], ['ares_call']));
+        $this->assertEquals($withoutSpell, $this->aiService->getHomeGuardDefense($this->attacker, $configWithoutAres));
+
+        $this->app->make(SpellActionService::class)->castSpell($this->attacker, 'ares_call');
+        $this->attacker->refresh();
+        $this->assertEqualsWithDelta($withAresConfigured, $this->aiService->getHomeGuardDefense($this->attacker), 0.001);
+        $this->assertEqualsWithDelta($withAresConfigured, $this->aiService->getHomeGuardDefense($this->attacker, $config), 0.001);
     }
 
     public function testUnitSwapAppliesAtPrestigeThreshold(): void
