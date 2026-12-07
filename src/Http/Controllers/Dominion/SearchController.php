@@ -8,6 +8,7 @@ use OpenDominion\Calculators\NetworthCalculator;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Services\Dominion\GuardMembershipService;
 use OpenDominion\Services\Dominion\ProtectionService;
+use OpenDominion\Services\GameEventService;
 
 class SearchController extends AbstractDominionController
 {
@@ -33,13 +34,16 @@ class SearchController extends AbstractDominionController
             })
             ->get();
 
+        $recentAttackTimes = app(GameEventService::class)->getRecentAttackTimes($dominion->round);
+
         return view('pages.dominion.search', compact(
             'guardMembershipService',
             'landCalculator',
             'networthCalculator',
             'protectionService',
             'rangeCalculator',
-            'dominions'
+            'dominions',
+            'recentAttackTimes'
         ));
     }
 }
