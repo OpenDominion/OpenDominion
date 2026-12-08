@@ -27,6 +27,7 @@ use OpenDominion\Models\Dominion;
 use OpenDominion\Models\GameEvent;
 use OpenDominion\Models\Round;
 use OpenDominion\Models\Spell;
+use OpenDominion\Services\Dominion\Actions\BankActionService;
 use OpenDominion\Services\Dominion\Actions\ConstructActionService;
 use OpenDominion\Services\Dominion\Actions\DailyBonusesActionService;
 use OpenDominion\Services\Dominion\Actions\ExploreActionService;
@@ -137,6 +138,9 @@ class AIService
     /** @var ConstructionCalculator */
     protected $constructionCalculator;
 
+    /** @var BankActionService */
+    protected $bankActionService;
+
     /** @var DailyBonusesActionService */
     protected $dailyBonusesActionService;
 
@@ -228,6 +232,7 @@ class AIService
         $this->queueService = app(QueueService::class);
 
         // Action Services
+        $this->bankActionService = app(BankActionService::class);
         $this->changeDraftRateActionService = app(ChangeDraftRateActionService::class);
         $this->constructActionService = app(ConstructActionService::class);
         $this->dailyBonusesActionService = app(DailyBonusesActionService::class);
@@ -340,6 +345,19 @@ class AIService
         return '-' . $datetime->copy()->startOfHour()->timestamp;
     }
 
+    /**
+     * Resolves a scheduled resource amount, where an empty amount means everything held.
+     */
+    protected function resolveAutomatedResourceAmount(mixed $requested, int $held): int
+    {
+        $requested = (int) $requested;
+        if ($requested <= 0) {
+            return max(0, $held);
+        }
+
+        return max(0, min($requested, $held));
+    }
+
     public function performActions(Dominion $dominion)
     {
         $actionsTaken = 0;
@@ -356,6 +374,15 @@ class AIService
                     $dominion->refresh();
                     try {
                         switch ($instruction['action']) {
+                            case 'bank':
+                                if (!app(AutomationService::class)->isValidAutomatedExchange($dominion, $instruction['key'] ?? null, $instruction['key2'] ?? null)) {
+                                    throw new GameException('Automated resource exchange is no longer available.');
+                                }
+                                $amount = $this->resolveAutomatedResourceAmount($instruction['amount'] ?? null, $dominion->{$instruction['key']});
+                                if ($amount > 0) {
+                                    $this->bankActionService->exchange($dominion, $instruction['key'], $instruction['key2'], $amount);
+                                }
+                                break;
                             case 'construct':
                                 $landType = $this->landHelper->getLandTypeForBuildingByRace($instruction['key'], $dominion->race);
                                 $barrenLand = $this->landCalculator->getBarrenLandByLandType($dominion)[$landType];
@@ -387,6 +414,15 @@ class AIService
                                 );
                                 if ($maxAfford > 0) {
                                     $this->exploreActionService->explore($dominion, ['land_' . $instruction['key'] => $maxAfford]);
+                                }
+                                break;
+                            case 'invest':
+                                if (!app(AutomationService::class)->isValidAutomatedInvestment($instruction['key'] ?? null, $instruction['key2'] ?? null)) {
+                                    throw new GameException('Automated investment is no longer available.');
+                                }
+                                $amount = $this->resolveAutomatedResourceAmount($instruction['amount'] ?? null, $dominion->{'resource_' . $instruction['key']});
+                                if ($amount > 0) {
+                                    $this->improveActionService->improve($dominion, $instruction['key'], [$instruction['key2'] => $amount]);
                                 }
                                 break;
                             case 'release':

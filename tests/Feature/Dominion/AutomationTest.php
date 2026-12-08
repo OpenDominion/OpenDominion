@@ -64,6 +64,91 @@ class AutomationTest extends AbstractBrowserKitTestCase
         $this->assertGreaterThan(0, $this->crawler->filter('[role="combobox"]')->count());
     }
 
+    public function testAutomationFormOffersResourceExchangesAndInvestments(): void
+    {
+        $currentTick = $this->dominion->round->getTick();
+        $this->dominion->update([
+            'ai_config' => [
+                $currentTick + 1 => [
+                    ['action' => 'bank', 'key' => 'resource_ore', 'key2' => 'resource_platinum', 'amount' => null],
+                    ['action' => 'invest', 'key' => 'gems', 'key2' => 'keep', 'amount' => 5000],
+                ],
+            ],
+        ]);
+
+        $this->visitRoute('dominion.bonuses.actions')
+            ->seeStatusCode(200);
+
+        $this->assertGreaterThan(0, $this->crawler->filter('select[name="action"] option[value="bank"]')->count());
+        $this->assertGreaterThan(0, $this->crawler->filter('select[name="action"] option[value="invest"]')->count());
+        $this->assertGreaterThan(0, $this->crawler->filter('.action-options.bank select[name="key"] option[value="resource_ore"]')->count());
+        $this->assertCount(0, $this->crawler->filter('.action-options.bank select[name="key"] option[value="resource_food"]'));
+        $this->assertGreaterThan(0, $this->crawler->filter('.action-options.bank select[name="key2"] option[value="resource_food"]')->count());
+        $this->assertCount(0, $this->crawler->filter('.action-options.bank select[name="key2"] option[value="resource_gems"]'));
+        $this->assertGreaterThan(0, $this->crawler->filter('.action-options.invest select[name="key"] option[value="gems"]')->count());
+        $this->assertGreaterThan(0, $this->crawler->filter('.action-options.invest select[name="key2"] option[value="keep"]')->count());
+    }
+
+    public function testSchedulingAnExchangeWithABlankAmountStoresItAsEverything(): void
+    {
+        $tick = $this->dominion->round->getTick() + 2;
+
+        $this->post(route('dominion.bonuses.actions'), [
+            'tick' => $tick,
+            'action' => 'bank',
+            'key' => 'resource_ore',
+            'key2' => 'resource_platinum',
+            'amount' => '',
+        ]);
+
+        $this->assertSame(
+            [['action' => 'bank', 'key' => 'resource_ore', 'key2' => 'resource_platinum', 'amount' => null]],
+            $this->dominion->refresh()->ai_config[$tick]
+        );
+    }
+
+    public function testResourceActionsAcceptAmountsAboveTheStandardCap(): void
+    {
+        $tick = $this->dominion->round->getTick() + 2;
+
+        $this->post(route('dominion.bonuses.actions'), [
+            'tick' => $tick,
+            'action' => 'invest',
+            'key' => 'gems',
+            'key2' => 'keep',
+            'amount' => 250000,
+        ]);
+
+        $this->assertEquals(250000, $this->dominion->refresh()->ai_config[$tick][0]['amount']);
+    }
+
+    public function testOtherActionsKeepTheStandardAmountCap(): void
+    {
+        $tick = $this->dominion->round->getTick() + 2;
+
+        $this->post(route('dominion.bonuses.actions'), [
+            'tick' => $tick,
+            'action' => 'release',
+            'amount' => 250000,
+        ]);
+
+        $this->assertArrayNotHasKey($tick, $this->dominion->refresh()->ai_config);
+    }
+
+    public function testResourceActionsRequireATarget(): void
+    {
+        $tick = $this->dominion->round->getTick() + 2;
+
+        $this->post(route('dominion.bonuses.actions'), [
+            'tick' => $tick,
+            'action' => 'bank',
+            'key' => 'resource_ore',
+            'amount' => 1000,
+        ]);
+
+        $this->assertArrayNotHasKey($tick, $this->dominion->refresh()->ai_config);
+    }
+
     public function testAutomationTickRowsDisplayTheirClockTime(): void
     {
         Carbon::setTestNow(now()->startOfHour()->addMinutes(10));

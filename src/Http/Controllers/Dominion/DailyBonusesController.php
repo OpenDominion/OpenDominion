@@ -3,8 +3,10 @@
 namespace OpenDominion\Http\Controllers\Dominion;
 
 use Illuminate\Http\Request;
+use OpenDominion\Calculators\Dominion\Actions\BankingCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Helpers\BuildingHelper;
+use OpenDominion\Helpers\ImprovementHelper;
 use OpenDominion\Helpers\LandHelper;
 use OpenDominion\Helpers\SpellHelper;
 use OpenDominion\Helpers\UnitHelper;
@@ -15,6 +17,7 @@ use OpenDominion\Http\Requests\Dominion\Actions\AutomationTickCopyRequest;
 use OpenDominion\Http\Requests\Dominion\Actions\DailyBonusesLandActionRequest;
 use OpenDominion\Http\Requests\Dominion\Actions\DailyBonusesPlatinumActionRequest;
 use OpenDominion\Services\Dominion\Actions\DailyBonusesActionService;
+use OpenDominion\Services\Dominion\Actions\ImproveActionService;
 use OpenDominion\Services\Dominion\AutomationService;
 use OpenDominion\Services\Dominion\LogParserService;
 
@@ -84,6 +87,22 @@ class DailyBonusesController extends AbstractDominionController
             ->forget(['amplify_magic', 'ares_call', 'fools_gold'])
             ->sortBy('key');
         $unitTypes = $unitHelper->getUnitTypes();
+
+        $bankResources = collect(app(BankingCalculator::class)->getResources($dominion));
+        $bankSources = $bankResources->filter(fn (array $resource): bool => $resource['sell'] > 0)
+            ->map(fn (array $resource, string $key): array => ['key' => $key, 'label' => $resource['label']])
+            ->values();
+        $bankTargets = $bankResources->filter(fn (array $resource): bool => $resource['buy'] > 0)
+            ->map(fn (array $resource, string $key): array => ['key' => $key, 'label' => $resource['label']])
+            ->values();
+        $investResources = collect(array_keys(app(ImproveActionService::class)->getImprovementWorth()))
+            ->map(fn (string $resource): array => ['key' => $resource, 'label' => ucwords($resource)])
+            ->values();
+        $improvementHelper = app(ImprovementHelper::class);
+        $improvements = collect($improvementHelper->getImprovementTypes())
+            ->map(fn (string $improvement): array => ['key' => $improvement, 'label' => $improvementHelper->getImprovementName($improvement)])
+            ->values();
+
         $quickFillOptions = [
             'race' => $dominion->race->name,
             'storageKey' => 'opendominion.automationQuickFills.v1.user.' . $request->user()->id,
@@ -103,6 +122,10 @@ class DailyBonusesController extends AbstractDominionController
                 ['key' => 'land', 'label' => 'Land'],
                 ['key' => 'platinum', 'label' => 'Platinum'],
             ]),
+            'bankSources' => $bankSources,
+            'bankTargets' => $bankTargets,
+            'investResources' => $investResources,
+            'improvements' => $improvements,
         ];
 
         return view('pages.dominion.automation', [
@@ -111,7 +134,12 @@ class DailyBonusesController extends AbstractDominionController
             'unitHelper' => $unitHelper,
             'allowedActions' => AutomationService::DAILY_ACTIONS,
             'automationTemplates' => $automationService->getTemplates($dominion),
+            'bankSources' => $bankSources,
+            'bankTargets' => $bankTargets,
             'buildings' => $buildings,
+            'improvementHelper' => $improvementHelper,
+            'improvements' => $improvements,
+            'investResources' => $investResources,
             'landTypes' => $landTypes,
             'maxActionsPerTick' => AutomationService::MAX_ACTIONS_PER_TICK,
             'maxScheduleHours' => AutomationService::MAX_SCHEDULE_HOURS,

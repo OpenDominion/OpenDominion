@@ -315,5 +315,6 @@ Pre-round player distribution (RealmAssignmentService):
 
 ### Player Automation
 - Players can define `ai_config` with tick-based action instructions
-- Limited to `DAILY_ACTIONS` = 3 automated actions per day
-- Supports: spell casting, building, training, exploring, investing, releasing
+- Limited to `DAILY_ACTIONS` = 3 paid ticks per day (any tick holding a non-`daily_bonus` action)
+- Supports (`AutomationService::AUTOMATABLE_ACTIONS`): bank, construct, daily_bonus, draft_rate, explore, invest, release, rezone, spell, train. Each action is `{action, key, key2, amount}`; amounts are ceilings reduced to what the dominion can afford at execution
+- `bank`: key = source `resource_*` (sell > 0), key2 = target `resource_*` (buy > 0), per `BankingCalculator::getResources()`. `invest`: key = platinum/lumber/ore/gems, key2 = improvement type. For both a null/0 amount means the whole stockpile, amounts go up to 999,999,999, and `AutomationService::isValidAutomatedExchange()` / `isValidAutomatedInvestment()` check them at save and again at execution (in `AIService::performActions()`)
