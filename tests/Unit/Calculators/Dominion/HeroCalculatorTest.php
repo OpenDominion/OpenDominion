@@ -78,11 +78,11 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
     public function testRenownComesFromLevelsAndShrinesLessRanksBought()
     {
         $hero = $this->heroWithSkills(4, ['alchemist' => 2, 'farmer' => 1]);
-        $this->dominion->hero_renown = 250.5;
+        $hero->shrine_renown = 250;
 
         $this->assertEquals(4000, $this->heroCalculator->getLevelRenown($hero));
         $this->assertEquals(3000, $this->heroCalculator->getSpentRenown($hero));
-        $this->assertEqualsWithDelta(1250.5, $this->heroCalculator->getAvailableRenown($hero), 0.0001);
+        $this->assertEquals(1250, $this->heroCalculator->getAvailableRenown($hero));
     }
 
     public function testMaxSkillRankFollowsLevelUpToTen()
@@ -103,7 +103,7 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         $this->assertFalse($this->heroCalculator->canRankUpSkill($hero, 'farmer'), 'No Renown left');
         $this->assertFalse($this->heroCalculator->canRankUpAnySkill($hero));
 
-        $this->dominion->hero_renown = 1000;
+        $hero->shrine_renown = 1000;
 
         $this->assertTrue($this->heroCalculator->canRankUpSkill($hero, 'farmer'));
         $this->assertFalse($this->heroCalculator->canRankUpSkill($hero, 'steward'), 'Disabled');
@@ -111,21 +111,46 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         $this->assertTrue($this->heroCalculator->canRankUpAnySkill($hero));
     }
 
-    public function testShrineRenownGrowsWithShrinesUpToTheCap()
+    /**
+     * @return array<string, array{float, int}>
+     */
+    public static function levelUpRenownByShrines(): array
     {
-        $totalLand = app(\OpenDominion\Calculators\Dominion\LandCalculator::class)->getTotalLand($this->dominion);
+        return [
+            'no shrines' => [0, 1000],
+            '2.5% shrines' => [0.025, 2000],
+            '5% shrines' => [0.05, 3000],
+            '20% shrines are capped' => [0.2, 3000],
+        ];
+    }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('levelUpRenownByShrines')]
+    public function testLevelUpRenownGrowsWithShrinesUpToTheCap(float $shrineRatio, int $expected)
+    {
+        $this->withShrineRatio($shrineRatio);
+
+        $this->assertEquals($expected, $this->heroCalculator->getLevelUpRenown($this->dominion));
+        $this->assertEquals($expected - HeroCalculator::RENOWN_PER_LEVEL, $this->heroCalculator->getShrineLevelUpRenown($this->dominion));
+    }
+
+    public function testLevelUpRenownCountsEveryLevelGained()
+    {
+        $this->withShrineRatio(0.05);
+
+        $this->assertEquals(9000, $this->heroCalculator->getLevelUpRenown($this->dominion, 3));
+        $this->assertEquals(6000, $this->heroCalculator->getShrineLevelUpRenown($this->dominion, 3));
+    }
+
+    /**
+     * Sets the dominion's shrines to this share of its land, rounding to land that gives it exactly.
+     */
+    protected function withShrineRatio(float $ratio): void
+    {
         $this->dominion->building_shrine = 0;
-        $this->assertEquals(0, $this->heroCalculator->getShrineRenownPerHour($this->dominion));
-
-        $this->dominion->building_shrine = (int) round($totalLand * 0.025);
-        $this->assertEqualsWithDelta(HeroCalculator::SHRINE_RENOWN_PER_HOUR / 2, $this->heroCalculator->getShrineRenownPerHour($this->dominion), HeroCalculator::SHRINE_RENOWN_PER_HOUR * 20 / $totalLand);
-
-        $this->dominion->building_shrine = (int) ceil($totalLand * HeroCalculator::SHRINE_RENOWN_MAX_RATIO);
-        $this->assertEquals(HeroCalculator::SHRINE_RENOWN_PER_HOUR, $this->heroCalculator->getShrineRenownPerHour($this->dominion));
-
-        $this->dominion->building_shrine = (int) round($totalLand * 0.2);
-        $this->assertEquals(HeroCalculator::SHRINE_RENOWN_PER_HOUR, $this->heroCalculator->getShrineRenownPerHour($this->dominion), 'Capped');
+        $this->dominion->land_plain = 0;
+        $totalLand = app(\OpenDominion\Calculators\Dominion\LandCalculator::class)->getTotalLand($this->dominion);
+        $this->dominion->land_plain = 1000 - $totalLand;
+        $this->dominion->building_shrine = (int) round(1000 * $ratio);
     }
 
     public function testCalculatePassiveBonus_DifferentLevels()

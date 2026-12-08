@@ -108,7 +108,7 @@
                             $passiveBonusMultiplier = $heroCalculator->getPassiveBonusMultiplier($selectedDominion);
                             $availableRenown = $heroCalculator->getAvailableRenown($hero);
                             $maxSkillRank = $heroCalculator->getMaxSkillRank($hero);
-                            $shrineRenownPerHour = $heroCalculator->getShrineRenownPerHour($selectedDominion);
+                            $shrineRenownBonus = $heroCalculator->getShrineMultiplierBonus($selectedDominion);
                             $rankedSkills = [];
                             $unrankedSkills = [];
                             foreach ($heroHelper->getSkills() as $skill) {
@@ -151,8 +151,8 @@
                                     Skills
                                     <span class="float-end hero-renown" data-hero-renown="{{ floor($availableRenown) }}">
                                         <b>{{ number_format(floor($availableRenown)) }}</b> Renown
-                                        @if ($shrineRenownPerHour > 0)
-                                            · +{{ number_format($shrineRenownPerHour, 1) }}/hr from shrines
+                                        @if ($shrineRenownBonus > 0)
+                                            · <span data-shrine-renown-bonus="{{ $shrineRenownBonus * 100 }}">+{{ number_format($shrineRenownBonus * 100, 1) }}% per level from shrines</span>
                                         @endif
                                     </span>
                                 </div>
@@ -386,7 +386,7 @@
                             @endforeach
                         </ul>
                     @endif
-                    <p>Each hero level is worth {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_LEVEL) }} Renown, and shrines generate more over time. Spend {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_RANK) }} Renown to raise a skill one rank. A skill's rank can't exceed your hero's level, up to rank {{ \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK }}. Every skill gives its full bonus, and rank {{ \OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts::SIGNATURE_RANK }} unlocks its signature for your combat loadout. Ranks are <b>permanent</b>.</p>
+                    <p>Each hero level is worth {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_LEVEL) }} Renown, and shrines add up to 200% more when the level is gained. Spend {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_RANK) }} Renown to raise a skill one rank. A skill's rank can't exceed your hero's level, up to rank {{ \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK }}. Every skill gives its full bonus, and rank {{ \OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts::SIGNATURE_RANK }} unlocks its signature for your combat loadout. Ranks are <b>permanent</b>.</p>
                     <p>Before the round starts you can change class freely. After that, your hero can change class once: it drops to half its level, upgrades above that level are cleared, and every skill rank is refunded. A Scion cannot invade or change class again.</p>
                     @if ($hero !== null)
                         <p id="hero-class-change">

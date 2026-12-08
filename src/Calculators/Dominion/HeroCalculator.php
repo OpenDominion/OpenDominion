@@ -34,22 +34,12 @@ class HeroCalculator
     public const MAX_SKILL_RANK = 10;
 
     /**
-     * @var int Renown shrines generate each hour at SHRINE_RENOWN_MAX_RATIO or more
-     */
-    public const SHRINE_RENOWN_PER_HOUR = 20;
-
-    /**
-     * @var float Shrine share of total land at which shrine Renown stops growing
-     */
-    public const SHRINE_RENOWN_MAX_RATIO = 0.05;
-
-    /**
-     * @var int Percentage added to the hero experience and bonus multipliers per 1% shrines
+     * @var int Percentage added to the hero bonus multiplier and level-up Renown per 1% shrines
      */
     protected const SHRINE_MULTIPLIER_PER_PERCENT = 40;
 
     /**
-     * @var int Maximum percentage shrines add to the hero experience and bonus multipliers
+     * @var int Maximum percentage shrines add to the hero bonus multiplier and level-up Renown
      */
     protected const SHRINE_MULTIPLIER_MAX = 200;
 
@@ -286,10 +276,10 @@ class HeroCalculator
     }
 
     /**
-     * What shrines add to the hero experience and bonus multipliers: 40% per 1% shrines,
-     * up to 200%.
+     * What shrines add to the hero bonus multiplier and to the Renown of each level gained:
+     * 40% per 1% shrines, up to 200%.
      */
-    protected function getShrineMultiplierBonus(Dominion $dominion): float
+    public function getShrineMultiplierBonus(Dominion $dominion): float
     {
         return min(
             self::SHRINE_MULTIPLIER_PER_PERCENT * $this->getShrineRatio($dominion),
@@ -344,16 +334,25 @@ class HeroCalculator
      */
     public function getAvailableRenown(Hero $hero): float
     {
-        return $this->getLevelRenown($hero) + $hero->dominion->hero_renown - $this->getSpentRenown($hero);
+        return $this->getLevelRenown($hero) + $hero->shrine_renown - $this->getSpentRenown($hero);
     }
 
     /**
-     * Renown shrines add each hour: rising linearly with the shrine share of land, up to
-     * SHRINE_RENOWN_PER_HOUR at SHRINE_RENOWN_MAX_RATIO.
+     * Renown gained for this many levels at the dominion's current shrines: RENOWN_PER_LEVEL
+     * each, plus the shrine bonus (up to 3,000 per level at 5% shrines).
      */
-    public function getShrineRenownPerHour(Dominion $dominion): float
+    public function getLevelUpRenown(Dominion $dominion, int $levels = 1): int
     {
-        return self::SHRINE_RENOWN_PER_HOUR * min($this->getShrineRatio($dominion) / self::SHRINE_RENOWN_MAX_RATIO, 1);
+        return $levels * self::RENOWN_PER_LEVEL + $this->getShrineLevelUpRenown($dominion, $levels);
+    }
+
+    /**
+     * The shrine bonus on the Renown for this many levels. The hero keeps it as shrine Renown,
+     * fixed at the shrines it had when it gained the levels.
+     */
+    public function getShrineLevelUpRenown(Dominion $dominion, int $levels = 1): int
+    {
+        return (int) round($levels * self::RENOWN_PER_LEVEL * $this->getShrineMultiplierBonus($dominion));
     }
 
     /**

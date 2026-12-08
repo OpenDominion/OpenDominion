@@ -554,8 +554,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testHeroesPageShowsWhetherEachSkillCanRankUp(int $experience, array $skills, int $shrineRenown, string $skill, string $status, bool $disabled): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => $experience, 'skills' => $skills]);
-        $dominion->update(['hero_renown' => $shrineRenown]);
+        $dominion->hero->update(['experience' => $experience, 'skills' => $skills, 'shrine_renown' => $shrineRenown]);
 
         $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.heroes'))->assertOk()->getContent());
 
@@ -565,29 +564,42 @@ class HeroBattlePagesTest extends AbstractTestCase
         $this->assertEquals('Rank up', trim($button->text()));
     }
 
-    public function testStatisticsAdvisorShowsShrineRenownPerHour(): void
+    public function testStatisticsAdvisorShowsRenownPerLevelWithShrines(): void
     {
         $dominion = $this->heroDominion();
         $dominion->update(['building_shrine' => 50]);
-        $expected = app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getShrineRenownPerHour($dominion->fresh());
+        $expected = app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getLevelUpRenown($dominion->fresh());
 
         $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.advisors.statistics'))->assertOk()->getContent());
 
-        $this->assertGreaterThan(0, $expected);
-        $this->assertEquals(number_format($expected, 1), $page->filter('[data-stat="hero-renown"] strong')->text());
+        $this->assertGreaterThan(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_LEVEL, $expected);
+        $this->assertEquals(number_format($expected), $page->filter('[data-stat="hero-renown"] strong')->text());
     }
 
-    public function testHeroesPageShowsShrineRenownWithoutLeakingBladeDirectives(): void
+    public function testHeroesPageShowsTheShrineRenownBonusWithoutLeakingBladeDirectives(): void
     {
         $dominion = $this->heroDominion();
         $dominion->update(['building_shrine' => 50]);
+        $expected = app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getShrineMultiplierBonus($dominion->fresh());
 
         $content = $this->get(route('dominion.heroes'))->assertOk()->getContent();
-        $renown = (new \Symfony\Component\DomCrawler\Crawler($content))->filter('[data-hero-renown]')->text();
+        $bonus = (new \Symfony\Component\DomCrawler\Crawler($content))->filter('[data-hero-renown] [data-shrine-renown-bonus]');
 
         $this->assertStringNotContainsString('@if', $content);
         $this->assertStringNotContainsString('@endif', $content);
-        $this->assertMatchesRegularExpression('/\/hr from shrines/', $renown);
+        $this->assertCount(1, $bonus);
+        $this->assertEqualsWithDelta($expected * 100, (float) $bonus->attr('data-shrine-renown-bonus'), 0.0001);
+    }
+
+    public function testHeroesPageHidesTheShrineRenownBonusWithoutShrines(): void
+    {
+        $dominion = $this->heroDominion();
+        $dominion->update(['building_shrine' => 0]);
+
+        $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.heroes'))->assertOk()->getContent());
+
+        $this->assertCount(1, $page->filter('[data-hero-renown]'));
+        $this->assertCount(0, $page->filter('[data-shrine-renown-bonus]'));
     }
 
     public function testHeroesPageLinksToTheClassChangePage(): void

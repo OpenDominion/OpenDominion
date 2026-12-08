@@ -9,7 +9,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Log;
 use OpenDominion\Calculators\Dominion\CasualtiesCalculator;
-use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\OpsCalculator;
@@ -52,9 +51,6 @@ class TickService
 
     /** @var HeroBattleService */
     protected $heroBattleService;
-
-    /** @var HeroCalculator */
-    protected $heroCalculator;
 
     /** @var HeroTournamentService */
     protected $heroTournamentService;
@@ -112,7 +108,6 @@ class TickService
         $this->now = now();
         $this->casualtiesCalculator = app(CasualtiesCalculator::class);
         $this->heroBattleService = app(HeroBattleService::class);
-        $this->heroCalculator = app(HeroCalculator::class);
         $this->heroTournamentService = app(HeroTournamentService::class);
         $this->landCalculator = app(LandCalculator::class);
         $this->militaryCalculator = app(MilitaryCalculator::class);
@@ -253,7 +248,6 @@ class TickService
                     'dominions.fireball_meter' => DB::raw('dominions.fireball_meter + dominion_tick.fireball_meter'),
                     'dominions.lightning_bolt_meter' => DB::raw('dominions.lightning_bolt_meter + dominion_tick.lightning_bolt_meter'),
                     'dominions.relic_search_meter' => DB::raw('dominions.relic_search_meter + dominion_tick.relic_search_meter'),
-                    'dominions.hero_renown' => DB::raw('dominions.hero_renown + dominion_tick.hero_renown'),
                     'dominions.resource_platinum' => DB::raw('dominions.resource_platinum + dominion_tick.resource_platinum'),
                     'dominions.resource_food' => DB::raw('dominions.resource_food + dominion_tick.resource_food'),
                     'dominions.resource_lumber' => DB::raw('dominions.resource_lumber + dominion_tick.resource_lumber'),
@@ -387,14 +381,10 @@ class TickService
                     );
                 }
 
-                $heroRenownGained = (float) $dominion->tick?->hero_renown;
-
                 $this->cleanupActiveSpells($dominion);
                 $this->cleanupQueues($dominion);
 
                 $this->precalculateTick($dominion, true);
-
-                $this->queueHeroRenownNotification($dominion, $heroRenownGained);
             }, 5);
 
             $this->notificationService->sendNotifications($dominion, 'hourly_dominion');
@@ -465,29 +455,6 @@ class TickService
                 'source_type' => Dominion::class,
                 'source_id' => $dominion->id,
                 'type' => 'abandoned',
-            ]);
-        }
-    }
-
-    /**
-     * Tells the player when this tick's shrine Renown made a skill rank-up affordable. Runs
-     * after precalculateTick, which reloads the dominion and its hero.
-     */
-    protected function queueHeroRenownNotification(Dominion $dominion, float $renownGained): void
-    {
-        $hero = $dominion->hero;
-
-        if ($hero === null || $renownGained <= 0) {
-            return;
-        }
-
-        $hero->setRelation('dominion', $dominion);
-        $availableRenown = $this->heroCalculator->getAvailableRenown($hero);
-        $rankCost = HeroCalculator::RENOWN_PER_RANK;
-
-        if ($availableRenown - $renownGained < $rankCost && $availableRenown >= $rankCost && $this->heroCalculator->canRankUpAnySkill($hero)) {
-            $this->notificationService->queueNotification('hero_renown', [
-                'renown' => floor($availableRenown),
             ]);
         }
     }
@@ -1174,9 +1141,6 @@ class TickService
             $tick->spy_strength += min($spyStrengthAdded, 100 - $dominion->spy_strength);
         }
         $tick->relic_search_meter = $searchDrain > 0 ? $this->relicCalculator->getSearchProgress($dominion) : 0;
-
-        // Shrine Renown, kept on the dominion so the hero needs no write of its own
-        $tick->hero_renown = $dominion->hero !== null ? $this->heroCalculator->getShrineRenownPerHour($dominion) : 0;
 
         // Wizard Strength
         if ($dominion->wizard_strength < 100) {

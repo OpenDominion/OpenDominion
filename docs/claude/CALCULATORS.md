@@ -130,8 +130,8 @@ Hero XP and perk computation. (Battle stats and damage live in the hero combat e
 - `getDailyBattleExperience(hero)` / `getTournamentWinExperience(hero)`: the class's flat `daily_battle_xp` / `tournament_win_xp` (Champion only; 0 otherwise)
 - Upgrades: `getUpgradeSlots()`/`canUnlockUpgrade()` key on `heroes.class`; inactive upgrades (the old doctrines, Martyrdom) and level-0 upgrades (class change only) can't be picked. `getTechRefund(dominion, upgrade)`: research points a `tech_refund` upgrade returns
 - `getHeroPerkMultiplier()`, `getPassiveBonus()` (skill coefficient × rank; every ranked skill gives its full bonus), `getPassiveBonusMultiplier()` (shrines)
-- Skills and Renown: `getSkillRank()`, `getReachedSkills()` (rank ≥ 1), `getMaxSkillRank()` (min(level, `MAX_SKILL_RANK` = 10)), `getLevelRenown()` (`RENOWN_PER_LEVEL` = 1000 × level), `getSpentRenown()` (`RENOWN_PER_RANK` = 1000 × Σ ranks), `getAvailableRenown()` (level + `dominions.hero_renown` − spent), `getShrineRenownPerHour()` (`SHRINE_RENOWN_PER_HOUR` = 20 at `SHRINE_RENOWN_MAX_RATIO` = 5% shrines, linear below), `canRankUpSkill()`/`canRankUpAnySkill()`/`getRankUpBlocker()`
-- `getShrineRatio()` feeds both the shrine multipliers and shrine Renown
+- Skills and Renown: `getSkillRank()`, `getReachedSkills()` (rank ≥ 1), `getMaxSkillRank()` (min(level, `MAX_SKILL_RANK` = 10)), `getLevelRenown()` (`RENOWN_PER_LEVEL` = 1000 × level), `getSpentRenown()` (`RENOWN_PER_RANK` = 1000 × Σ ranks), `getAvailableRenown()` (level + `heroes.shrine_renown` − spent), `getLevelUpRenown()` (1,000 per level × (1 + shrine bonus), up to 3,000 at 5% shrines), `getShrineLevelUpRenown()` (the shrine part only, stored on level-up), `canRankUpSkill()`/`canRankUpAnySkill()`/`getRankUpBlocker()`
+- `getShrineRatio()` → `getShrineMultiplierBonus()` (40% per 1% shrines, max 200%) feeds both the hero bonus multiplier and level-up Renown
 - `getCombatLevel()` = hero level
 - `getAvailableLoadoutOptions()` merges `getRelicLoadoutOptions()` (held, unlisted equipment relics as gear keyed `relic_{id}`) into the gear slot
 

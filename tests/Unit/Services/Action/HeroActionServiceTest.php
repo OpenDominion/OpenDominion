@@ -135,15 +135,14 @@ class HeroActionServiceTest extends AbstractBrowserKitTestCase
     public function testChangeClass_RefundsEverySkillRank(): void
     {
         $hero = $this->createHero(8, ['alchemist' => 5, 'farmer' => 3]);
-        $this->dominion->hero_renown = 6000;
-        $this->dominion->save();
+        $hero->update(['shrine_renown' => 6000]);
 
         $this->heroActionService->changeClass($this->dominion->refresh(), 'shadow');
 
         $hero->refresh()->setRelation('dominion', $this->dominion->refresh());
         $this->assertSame([], $hero->skills);
         $this->assertEquals(4000 + 6000, $this->heroCalculator->getAvailableRenown($hero), 'Level 4 Renown plus shrine Renown');
-        $this->assertEquals(6000, $this->dominion->hero_renown, 'Shrine Renown is untouched');
+        $this->assertEquals(6000, $hero->shrine_renown, 'Shrine Renown is untouched');
     }
 
     public function testChangeClass_ClearsUpgradePicksAboveTheNewLevel(): void
@@ -352,8 +351,7 @@ class HeroActionServiceTest extends AbstractBrowserKitTestCase
     public function testRankUpSkill_CanSpendShrineRenown(): void
     {
         $hero = $this->createHero(1, ['alchemist' => 1]);
-        $this->dominion->hero_renown = 1000;
-        $this->dominion->save();
+        $hero->update(['shrine_renown' => 1000]);
 
         $this->heroActionService->rankUpSkill($this->dominion->refresh(), 'farmer');
 
@@ -370,9 +368,9 @@ class HeroActionServiceTest extends AbstractBrowserKitTestCase
 
     public function testRankUpSkill_RankCannotPassHeroLevel(): void
     {
-        $this->createHero(1, ['alchemist' => 1]);
-        $this->dominion->hero_renown = 5000;
-        $this->dominion->save();
+        $hero = $this->createHero(1, ['alchemist' => 1]);
+        $hero->update(['shrine_renown' => 5000]);
+        $this->dominion->load('hero');
 
         $this->assertRankUpFails('alchemist');
     }

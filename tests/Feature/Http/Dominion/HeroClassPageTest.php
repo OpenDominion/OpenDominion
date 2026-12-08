@@ -229,8 +229,8 @@ class HeroClassPageTest extends AbstractTestCase
     {
         $hero = $this->giveHero('shadow', 9, ['alchemist' => 6, 'farmer' => 2], ['illusion', 'divination', 'evocation']);
         $hero->loadout = ['gear' => ['greatsword']];
+        $hero->shrine_renown = 750;
         $hero->save();
-        $this->dominion->hero_renown = 750;
         $this->dominion->stat_total_land_conquered = 600;
         $this->dominion->save();
 

@@ -135,12 +135,6 @@ class NotificationHelper
                 'route' => route('dominion.relics'),
                 'iconClass' => 'ra ra-gold-bar text-green',
             ],
-            'hero_renown' => [
-                'label' => 'Your hero can rank up a skill',
-                'defaults' => ['email' => false, 'ingame' => true],
-                'route' => route('dominion.heroes'),
-                'iconClass' => 'ra ra-knight-helmet text-green',
-            ],
         ];
     }
 
@@ -441,12 +435,6 @@ class NotificationHelper
                     $count === 1 ? 'One of your ' . strtolower(config('relics.name_plural')) : number_format($count) . ' of your ' . strtolower(config('relics.name_plural')),
                     $count === 1 ? 'its' : 'their',
                     implode(', ', $data['relicNames'])
-                );
-
-            case 'hourly_dominion.hero_renown':
-                return sprintf(
-                    'Your hero has %s Renown, enough to rank up a skill.',
-                    number_format($data['renown'])
                 );
 
             case 'hourly_dominion.starvation_occurred':

@@ -16,6 +16,7 @@ use OpenDominion\Services\NotificationService;
  * @property string|null $class playstyle class key (vanguard, shadow, champion, scion)
  * @property int $experience
  * @property array<string, int>|null $skills skill key => rank
+ * @property int $shrine_renown Renown earned from shrines on level-ups; level Renown and Renown spent on skill ranks are derived
  * @property array{technique?: string|null, ability?: string|null, gear?: string[]}|null $loadout equipped combat option keys by slot
  * @property \Illuminate\Support\Carbon|null $class_changed_at when the hero used its one class change after round start
  * @property \Illuminate\Support\Carbon|null $last_pvp_reward_at when the hero last earned its daily PvP battle experience
@@ -38,12 +39,14 @@ class Hero extends AbstractModel
         'class',
         'experience',
         'skills',
+        'shrine_renown',
         'loadout',
         'class_changed_at',
     ];
 
     protected $casts = [
         'skills' => 'array',
+        'shrine_renown' => 'integer',
         'loadout' => 'array',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -149,10 +152,13 @@ class Hero extends AbstractModel
             $previousLevel = $heroCalculator->getExperienceLevel($original['experience']);
             $currentLevel = $heroCalculator->getHeroLevel($this);
             if ($currentLevel > $previousLevel) {
+                $levelsGained = (int) ($currentLevel - $previousLevel);
+                $this->shrine_renown += $heroCalculator->getShrineLevelUpRenown($this->dominion, $levelsGained);
+
                 $notificationService = app(NotificationService::class);
                 $notificationService->queueNotification('hero_level', [
                     'level' => $currentLevel,
-                    'renown' => ($currentLevel - $previousLevel) * HeroCalculator::RENOWN_PER_LEVEL,
+                    'renown' => $heroCalculator->getLevelUpRenown($this->dominion, $levelsGained),
                     'unlocks' => $heroCalculator->getNewLoadoutSlots($this, $original['experience']),
                 ])->sendNotifications($this->dominion, 'irregular_dominion');
             }

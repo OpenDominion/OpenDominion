@@ -123,7 +123,7 @@ Round-wide perks configured by admins (no perk-type table; `key` is a plain stri
 
 ### Hero (`heroes`)
 - **Relations**: dominion, battles (btm HeroBattle), upgrades (btm HeroUpgrade), combatants, queue
-- **Columns**: `class` (playstyle: vanguard, shadow, champion, scion; definitions in `HeroHelper::getClasses()`), `skills` (skill key => rank), `class_changed_at` (the one class change after round start). The old focus-class columns (`skill`, `skill_data`, `last_skill_change_at`) were converted and dropped (`2026_12_03_141703`). Shrine Renown is `dominions.hero_renown`, accrued through `dominion_tick`
+- **Columns**: `class` (playstyle: vanguard, shadow, champion, scion; definitions in `HeroHelper::getClasses()`), `skills` (skill key => rank), `class_changed_at` (the one class change after round start). The old focus-class columns (`skill`, `skill_data`, `last_skill_change_at`) were converted and dropped (`2026_12_03_141703`). `shrine_renown` is the shrine bonus Renown earned on level-ups (added in `Hero::save()`)
 - **Casts**: skills (array), class_changed_at, loadout (array: equipped combat option keys by slot, see HERO_COMBAT.md), last_pvp_reward_at (Champion daily battle experience)
 - **Key methods**: `combatActionRequired()`, `getPerkValue()`, `getPerkMultiplier()`
 
