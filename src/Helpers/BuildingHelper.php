@@ -188,13 +188,14 @@ class BuildingHelper
     protected function getShipyardHelpString(): string
     {
         return sprintf(
-            'Readies %s ships per hour, up to %s ship per shipyard owned.<br>'
+            'Readies %s ships per hour, up to %s ship per shipyard owned. Shipyards beyond %s%% of your land ready no ships.<br>'
             . 'Can be used as warships during invasion or sent on expeditions.<br><br>'
             . 'Warships increase offensive power by %s%% per 1%% ships per acre sent, up to a maximum of %s%% at %s%% ships per acre sent.<br>'
             . 'Expeditions reduce exploration platinum costs for %s hours by %s%% per 1%% ships per acre sent, up to a maximum of %s%% at %s%% ships per acre sent.<br>'
-            . 'Ships must be readied again upon return.',
+            . 'Ships sent out do not return; shipyards ready new ones in their place.',
             ShipCalculator::PRODUCTION_PER_SHIPYARD,
             ShipCalculator::MAX_PER_SHIPYARD,
+            ShipCalculator::MAX_SHIPYARD_PERCENTAGE,
             ShipCalculator::OFFENSE_PER_SHIP_PERCENT,
             ShipCalculator::MAX_OFFENSE * 100,
             ShipCalculator::MAX_OFFENSE * 100 / ShipCalculator::OFFENSE_PER_SHIP_PERCENT,

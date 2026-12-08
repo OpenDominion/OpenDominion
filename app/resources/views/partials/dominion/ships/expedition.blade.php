@@ -17,7 +17,7 @@
                 <tr>
                     <td>Ships available</td>
                     <td class="text-end">
-                        <span data-bs-toggle="tooltip" title="Shipyards ready ships up to 1 per shipyard, counting ships away">
+                        <span data-bs-toggle="tooltip" title="Shipyards ready ships up to 1 per shipyard at home, counting shipyards up to {{ \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_SHIPYARD_PERCENTAGE }}% of your land">
                             {{ number_format($shipsAvailable) }} / {{ number_format($shipCalculator->getMaxShips($selectedDominion)) }}
                         </span>
                     </td>
@@ -31,7 +31,7 @@
                     <td class="text-end">
                         {{ number_format($shipCalculator->getShipsOnExpedition($selectedDominion)) }}
                         @foreach ($expeditions as $expedition)
-                            <br><small class="text-muted">{{ number_format($expedition->amount) }} returning in {{ $expedition->hours }} {{ str_plural('hour', $expedition->hours) }}</small>
+                            <br><small class="text-muted">{{ number_format($expedition->amount) }} at sea, finishing in {{ $expedition->hours }} {{ str_plural('hour', $expedition->hours) }}</small>
                         @endforeach
                     </td>
                 </tr>
@@ -53,13 +53,13 @@
                 Ships sent on an expedition set sail for <b>{{ \OpenDominion\Calculators\Dominion\ShipCalculator::EXPEDITION_HOURS }} hours</b>.
                 While away, each ship reduces exploration platinum cost by {{ number_format($discountPerShip, 3) }}%
                 (up to {{ number_format(\OpenDominion\Calculators\Dominion\ShipCalculator::MAX_EXPLORE_DISCOUNT * 100) }}% at {{ number_format($shipsForMaxDiscount) }} ships).
-                Ships must be readied again upon return, and only one expedition can be at sea at a time.
+                Ships sent out do not return; shipyards ready new ones in their place. Only one expedition can be at sea at a time.
                 @if (config('relics.sources.treasure_maps'))
                     Every expedition finds a treasure map as it sets sail, if you have room for it.
                 @endif
             </p>
             @if ($expeditionAtSea)
-                <p class="form-text text-warning">Your expedition must return before another can set sail.</p>
+                <p class="form-text text-warning">Your expedition must finish before another can set sail.</p>
             @endif
             <div class="input-group">
                 <input type="number" name="ships" class="form-control text-center" placeholder="0" min="1" max="{{ $shipsAvailable }}" value="{{ old('ships', $shipsAvailable) }}" {{ $selectedDominion->isLocked() || $shipsAvailable < 1 || $expeditionAtSea ? 'disabled' : null }}>

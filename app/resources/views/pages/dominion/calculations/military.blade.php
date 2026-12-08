@@ -911,7 +911,7 @@
                                             class="form-control text-center"
                                             placeholder="0"
                                             min="0"
-                                            value="{{ ($targetDominion !== null && $targetInfoOps->has('survey_dominion')) ? round(array_get($targetInfoOps['survey_dominion']->data, "constructed.shipyard", 0) * \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_PER_SHIPYARD / array_get($targetInfoOps['survey_dominion']->data, "total_land") * 100, 6) : null }}" />
+                                            value="{{ ($targetDominion !== null && $targetInfoOps->has('survey_dominion')) ? round(min(array_get($targetInfoOps['survey_dominion']->data, "constructed.shipyard", 0) * \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_PER_SHIPYARD / array_get($targetInfoOps['survey_dominion']->data, "total_land") * 100, \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_SHIPYARD_PERCENTAGE), 6) : null }}" />
                                 </div>
                             </div>
                         @endif

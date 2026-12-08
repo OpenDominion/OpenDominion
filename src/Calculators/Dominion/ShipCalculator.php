@@ -9,17 +9,20 @@ use OpenDominion\Services\Dominion\QueueService;
 /**
  * Ships are readied by Shipyards and used up when outfitted for exploration or war.
  *
- * Ships away are queued as resource_ships (source 'expedition' or 'invasion') and are
- * retired, not delivered, when they return. They still count toward the shipyard cap
- * while away, so a shipyard readies a new ship only once its last one is back.
+ * Ships away are queued as resource_ships (source 'expedition' or 'invasion') and never
+ * return: the queue row expires without delivering them. Only ships at home count toward
+ * the shipyard cap, so shipyards ready new ships as soon as others are sent away.
  */
 class ShipCalculator
 {
     /** Ships readied per shipyard per hour. */
     public const PRODUCTION_PER_SHIPYARD = 0.025;
 
-    /** Ships each shipyard can hold, counting ships at home and away. */
+    /** Ships each shipyard can hold at home; ships away do not count. */
     public const MAX_PER_SHIPYARD = 1;
+
+    /** Percentage of total land in shipyards that ready ships; shipyards beyond it add nothing. */
+    public const MAX_SHIPYARD_PERCENTAGE = 20;
 
     /** Resources each ship outfitted for war brings back from a successful invasion. */
     public const CARGO = [
@@ -38,13 +41,13 @@ class ShipCalculator
     public const OFFENSE_PER_SHIP_PERCENT = 2;
 
     /** Maximum offensive power multiplier from ships. */
-    public const MAX_OFFENSE = 0.20;
+    public const MAX_OFFENSE = 0.40;
 
     /** Exploration platinum cost reduction per 1% of land in ships on expedition. */
-    public const EXPLORE_DISCOUNT_PER_SHIP_PERCENT = 1;
+    public const EXPLORE_DISCOUNT_PER_SHIP_PERCENT = 2;
 
     /** Maximum exploration platinum cost reduction from ships. */
-    public const MAX_EXPLORE_DISCOUNT = 0.10;
+    public const MAX_EXPLORE_DISCOUNT = 0.40;
 
     public function __construct(
         protected BuildingHelper $buildingHelper,
@@ -72,9 +75,19 @@ class ShipCalculator
             || $this->getShipsAway($dominion) > 0;
     }
 
+    /**
+     * Shipyards that ready ships: those owned, up to MAX_SHIPYARD_PERCENTAGE of total land.
+     */
+    public function getEffectiveShipyards(Dominion $dominion): float
+    {
+        $maxShipyards = $this->landCalculator->getTotalLand($dominion) * static::MAX_SHIPYARD_PERCENTAGE / 100;
+
+        return min($dominion->building_shipyard, $maxShipyards);
+    }
+
     public function getMaxShips(Dominion $dominion): int
     {
-        return $dominion->building_shipyard * static::MAX_PER_SHIPYARD;
+        return (int)floor($this->getEffectiveShipyards($dominion) * static::MAX_PER_SHIPYARD);
     }
 
     /**
@@ -109,12 +122,12 @@ class ShipCalculator
     }
 
     /**
-     * Ships readied this hour, stopping at the cap of ships at home plus away.
+     * Ships readied this hour, stopping at the cap of ships at home.
      */
     public function getShipsReadiedPerHour(Dominion $dominion): float
     {
-        $production = $dominion->building_shipyard * static::PRODUCTION_PER_SHIPYARD;
-        $room = $this->getMaxShips($dominion) - $dominion->resource_ships - $this->getShipsAway($dominion);
+        $production = $this->getEffectiveShipyards($dominion) * static::PRODUCTION_PER_SHIPYARD;
+        $room = $this->getMaxShips($dominion) - $dominion->resource_ships;
 
         return max(0, min($production, $room));
     }

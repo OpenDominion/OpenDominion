@@ -221,7 +221,7 @@
                                                         <i class="fa fa-question-circle"
                                                            data-bs-toggle="tooltip"
                                                            data-bs-placement="top"
-                                                           title="Warships add {{ \OpenDominion\Calculators\Dominion\ShipCalculator::OFFENSE_PER_SHIP_PERCENT }}% offensive power per 1% of your land (max {{ \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_OFFENSE * 100 }}%). Ships must be readied again upon return."></i>
+                                                           title="Warships add {{ \OpenDominion\Calculators\Dominion\ShipCalculator::OFFENSE_PER_SHIP_PERCENT }}% offensive power per 1% of your land (max {{ \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_OFFENSE * 100 }}%). Ships sent do not return."></i>
                                                     </td>
                                                     <td>
                                                         <input type="number"

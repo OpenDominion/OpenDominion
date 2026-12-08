@@ -109,18 +109,72 @@ class ShipyardTest extends AbstractTestCase
         $this->assertEqualsWithDelta(40, $this->dominion->resource_ships, 0.0001);
     }
 
-    public function testShipsAwayCountTowardTheCap(): void
+    public function testShipyardsBeyondTheLandCapReadyNoShips(): void
+    {
+        $totalLand = app(LandCalculator::class)->getTotalLand($this->dominion);
+        $this->setShips(shipyards: $totalLand, ships: 0);
+
+        $this->assertEqualsWithDelta($totalLand / 200, $this->shipCalculator->getShipsReadiedPerHour($this->dominion), 0.0001);
+
+        $this->tick();
+
+        $this->assertEqualsWithDelta($totalLand / 200, $this->dominion->resource_ships, 0.0001);
+    }
+
+    public function testShipsAtHomeStopAtTheLandCap(): void
+    {
+        $totalLand = app(LandCalculator::class)->getTotalLand($this->dominion);
+        $maxShips = (int)floor($totalLand * ShipCalculator::MAX_SHIPYARD_PERCENTAGE / 100);
+        $this->setShips(shipyards: $totalLand, ships: $maxShips - 0.5);
+
+        $this->assertEquals($maxShips, $this->shipCalculator->getMaxShips($this->dominion));
+
+        $this->tick();
+        $this->assertEqualsWithDelta($maxShips, $this->dominion->resource_ships, 0.0001);
+
+        $this->tick();
+        $this->assertEqualsWithDelta($maxShips, $this->dominion->resource_ships, 0.0001);
+    }
+
+    public function testShipsAwayDoNotCountTowardTheCap(): void
     {
         $this->setShips(shipyards: 50, ships: 50);
 
         $this->sendExpedition(25);
         $this->tick();
 
-        $this->assertEqualsWithDelta(25, $this->dominion->resource_ships, 0.0001);
+        $this->assertEqualsWithDelta(25 + 50 * ShipCalculator::PRODUCTION_PER_SHIPYARD, $this->dominion->resource_ships, 0.0001);
         $this->assertEquals(25, $this->shipCalculator->getShipsOnExpedition($this->dominion));
     }
 
-    public function testReturningShipsAreRetiredAndProductionResumes(): void
+    public function testShipsAtHomeRefillToTheCapWhileShipsAreAway(): void
+    {
+        $this->setShips(shipyards: 50, ships: 50);
+        $this->sendExpedition(5);
+
+        for ($i = 0; $i < 6; $i++) {
+            $this->tick();
+        }
+
+        $this->assertEqualsWithDelta(50, $this->dominion->resource_ships, 0.0001);
+        $this->assertEquals(5, $this->shipCalculator->getShipsOnExpedition($this->dominion));
+        $this->assertEquals(0, $this->shipCalculator->getShipsReadiedPerHour($this->dominion));
+    }
+
+    public function testShipsAtWarDoNotCountTowardTheCap(): void
+    {
+        $this->setShips(shipyards: 100, ships: 100);
+
+        $this->invade(ships: 60);
+        $this->dominion->load('queues');
+        $this->assertEquals(60, $this->shipCalculator->getShipsAtWar($this->dominion));
+
+        $this->tick();
+
+        $this->assertEqualsWithDelta(40 + 100 * ShipCalculator::PRODUCTION_PER_SHIPYARD, $this->dominion->resource_ships, 0.0001);
+    }
+
+    public function testShipsDoNotReturnFromExpeditions(): void
     {
         $this->setShips(shipyards: 50, ships: 50);
         $this->sendExpedition(25);
@@ -128,16 +182,17 @@ class ShipyardTest extends AbstractTestCase
         $ticks = 0;
         while ($this->shipCalculator->getShipsOnExpedition($this->dominion) > 0 && $ticks < 20) {
             $this->tick();
+            $this->assertLessThanOrEqual(50, $this->dominion->resource_ships);
             $ticks++;
         }
 
         $this->assertEquals(0, app(QueueService::class)->getExpeditionQueueTotal($this->dominion));
-        $this->assertLessThan(50, $this->dominion->resource_ships, 'Returning ships must not be added back');
-
-        $shipsBefore = $this->dominion->resource_ships;
-        $this->tick();
-
-        $this->assertEqualsWithDelta($shipsBefore + 50 * ShipCalculator::PRODUCTION_PER_SHIPYARD, $this->dominion->resource_ships, 0.0001);
+        $this->assertEqualsWithDelta(
+            25 + $ticks * 50 * ShipCalculator::PRODUCTION_PER_SHIPYARD,
+            $this->dominion->resource_ships,
+            0.0001,
+            'Ships sent out must not be added back'
+        );
         $this->assertTrue(
             $this->dominion->notifications->contains(fn ($notification) => $notification->data['type'] === 'expedition_completed')
         );
@@ -479,6 +534,18 @@ class ShipyardTest extends AbstractTestCase
         $this->setShips(shipyards: 155, ships: 0);
         $this->selectDominion($this->dominion);
         $expected = round(155 / app(LandCalculator::class)->getTotalLand($this->dominion) * 100, 6);
+
+        $html = $this->get(route('dominion.calculations.military', ['dominion' => $this->dominion->id]))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/name="calc\[ships_percent\]"[^>]*value="' . preg_quote((string)$expected, '/') . '"/s', $html);
+    }
+
+    public function testOffenseCalculatorCapsTheTargetsShipyardsAtTheLandCap(): void
+    {
+        $this->enableShipyards();
+        $this->setShips(shipyards: app(LandCalculator::class)->getTotalLand($this->dominion), ships: 0);
+        $this->selectDominion($this->dominion);
+        $expected = ShipCalculator::MAX_SHIPYARD_PERCENTAGE;
 
         $html = $this->get(route('dominion.calculations.military', ['dominion' => $this->dominion->id]))->assertOk()->getContent();
 

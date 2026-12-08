@@ -426,9 +426,9 @@
                         </li>
                         <li>
                             <code>resources.ships</code> counts ships readied at home. Ships outfitted for
-                            exploration or war are used up, so they are never listed as returning;
+                            exploration or war never return, so they are never listed as returning;
                             <code>hourly.production.ships</code> is ships readied per hour, which stops at
-                            1 ship per shipyard (counting ships away).
+                            1 ship per shipyard (counting ships at home only); shipyards beyond {{ \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_SHIPYARD_PERCENTAGE }}% of total land ready no ships.
                         </li>
                         <li>
                             <code>military</code> counts units at home only. Units returning from invasion or in

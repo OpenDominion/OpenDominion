@@ -95,7 +95,7 @@ class NotificationHelper
                 'iconClass' => 'ra ra-muscle-up text-green',
             ],
             'expedition_completed' => [
-                'label' => 'Ships returned from an expedition',
+                'label' => 'Expedition completed',
                 'defaults' => ['email' => false, 'ingame' => true],
                 'route' => route('dominion.explore'),
                 'iconClass' => 'fa fa-ship text-green',
@@ -382,7 +382,7 @@ class NotificationHelper
                 $ships = array_sum($data);
 
                 return sprintf(
-                    '%s %s returned from an expedition and must be readied again.',
+                    'Your expedition of %s %s has completed.',
                     number_format($ships),
                     Str::plural('ship', $ships)
                 );

@@ -49,7 +49,7 @@ class MiscHelper
             'gems' => 'Produced via diamond mines.<br>Only used for improvements.',
             'tech' => 'Produced via schools or invasions.<br>Used to gain techs.',
             'boats' => 'Produced via docks.<br>Used by <i>most</i> races during invasions.<br>Each boat carries 30 units (35 for Halfling, 40 for Kobold, 50 for Undead).',
-            'ships' => 'Readied by shipyards.<br>Outfitted for exploration or for war, and retired when they return.',
+            'ships' => 'Readied by shipyards.<br>Outfitted for exploration or for war, and do not return.',
         ];
 
         return $helpStrings[$resource] ?: null;

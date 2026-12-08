@@ -28,7 +28,7 @@ class ShipActionService
 
     /**
      * Outfits ships for an exploration expedition. While they are away, exploring costs
-     * less platinum; they are retired when they return and must be readied again. Only one
+     * less platinum; they never return, and shipyards ready new ones meanwhile. Only one
      * expedition can be at sea at a time. With treasure maps on, every expedition finds one
      * as it sets sail.
      *
@@ -53,7 +53,7 @@ class ShipActionService
         }
 
         if ($this->shipCalculator->hasExpeditionAtSea($dominion)) {
-            throw new GameException('You already have an expedition at sea. Wait for it to return before sending another.');
+            throw new GameException('You already have an expedition at sea. Wait for it to finish before sending another.');
         }
 
         $hours = ShipCalculator::EXPEDITION_HOURS;

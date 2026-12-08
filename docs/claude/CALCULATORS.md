@@ -156,8 +156,9 @@ Attack range for invasions.
 
 ### ShipCalculator
 Ships readied by Shipyards (see GAME_SYSTEMS.md, Ships). Depends only on `BuildingHelper`, `LandCalculator` and `QueueService`, because `MilitaryCalculator` and `ExplorationCalculator` depend on it.
-- Constants: `PRODUCTION_PER_SHIPYARD` 0.025, `MAX_PER_SHIPYARD` 1, `CARGO`, `EXPEDITION_HOURS` / `RETURN_HOURS` 12, `OFFENSE_PER_SHIP_PERCENT` 2, `MAX_OFFENSE` 0.20, `EXPLORE_DISCOUNT_PER_SHIP_PERCENT` 1, `MAX_EXPLORE_DISCOUNT` 0.10
-- `getShipsReadiedPerHour()` (capped, counts ships away), `getShipsAvailable()` (whole ships at home), `getShipsOnExpedition()` / `getShipsAtWar()` (queue totals)
+- Constants: `PRODUCTION_PER_SHIPYARD` 0.025, `MAX_PER_SHIPYARD` 1, `MAX_SHIPYARD_PERCENTAGE` 20, `CARGO`, `EXPEDITION_HOURS` / `RETURN_HOURS` 12, `OFFENSE_PER_SHIP_PERCENT` 2, `MAX_OFFENSE` 0.40, `EXPLORE_DISCOUNT_PER_SHIP_PERCENT` 2, `MAX_EXPLORE_DISCOUNT` 0.40
+- `getEffectiveShipyards()` (shipyards owned, up to 20% of total land), used by `getMaxShips()` and production
+- `getShipsReadiedPerHour()` (capped by ships at home; ships away do not count), `getShipsAvailable()` (whole ships at home), `getShipsOnExpedition()` / `getShipsAtWar()` (queue totals)
 - `getOffensivePowerMultiplier(d, ships)` / `getOffensivePowerMultiplierForShipsPercentage(pct)`, `getExplorePlatinumCostReduction()`, `getCargo()`, `getReturnHours()`
 - `isEnabled()` (shipyards enabled in the round), `showShips()` (enabled, or has ships at home or away)
 
