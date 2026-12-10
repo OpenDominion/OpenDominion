@@ -190,6 +190,25 @@ class RoundPerkPagesTest extends AbstractTestCase
             ->assertSee('All races, Ending Day 15');
     }
 
+    public function testStatusPageInformationOmitsBuildingPerks(): void
+    {
+        $user = $this->createAndImpersonateUser();
+        $dominion = $this->createDominion($user, $this->round, Race::where('key', 'human')->firstOrFail(), null, [
+            'protection_finished' => true,
+        ]);
+
+        app(RoundPerkService::class)->create($this->round, ['key' => 'enable_building', 'value' => 'shipyard']);
+        app(RoundPerkService::class)->create($this->round, ['key' => 'disable_building', 'value' => 'factory']);
+
+        $this->selectDominion($dominion->fresh());
+
+        $html = $this->get(route('dominion.status'))->assertOk()->getContent();
+
+        $information = substr($html, strpos($html, 'card-title">Information'), strpos($html, 'My Rankings') - strpos($html, 'card-title">Information'));
+        $this->assertStringNotContainsString('<th>Round Perks</th>', $information);
+        $this->assertStringContainsString('<th>Event</th>', $html);
+    }
+
     public function testStatusPageHidesRoundPerksWhenNoneExist(): void
     {
         $user = $this->createAndImpersonateUser();
