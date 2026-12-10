@@ -35,6 +35,8 @@ class SearchController extends AbstractDominionController
             ->get();
 
         $recentAttackTimes = app(GameEventService::class)->getRecentAttackTimes($dominion->round);
+        $observeDominionIds = $dominion->realm->getSetting('observeDominionIds') ?? [];
+        $canToggleObservation = $dominion->isMonarch() || $dominion->isSpymaster();
 
         return view('pages.dominion.search', compact(
             'guardMembershipService',
@@ -43,7 +45,9 @@ class SearchController extends AbstractDominionController
             'protectionService',
             'rangeCalculator',
             'dominions',
-            'recentAttackTimes'
+            'recentAttackTimes',
+            'observeDominionIds',
+            'canToggleObservation'
         ));
     }
 }
