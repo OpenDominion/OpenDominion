@@ -233,11 +233,11 @@ class MilitaryCalculator
 
         // Warships
         if ($dominion->calc !== null && !isset($dominion->calc['invasion'])) {
-            if (isset($dominion->calc['ships_percent'])) {
-                $multiplier += $this->shipCalculator->getOffensivePowerMultiplierForShipsPercentage((float)$dominion->calc['ships_percent']);
+            if (isset($dominion->calc['warships_percent'])) {
+                $multiplier += $this->shipCalculator->getOffensivePowerMultiplierForWarshipsPercentage((float)$dominion->calc['warships_percent']);
             }
         } else {
-            $multiplier += $this->shipCalculator->getOffensivePowerMultiplier($dominion, $dominion->shipsSent);
+            $multiplier += $this->shipCalculator->getOffensivePowerMultiplier($dominion, $dominion->warshipsSent);
         }
 
         return $multiplier;

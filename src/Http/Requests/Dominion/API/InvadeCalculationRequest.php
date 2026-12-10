@@ -15,7 +15,7 @@ class InvadeCalculationRequest extends AbstractDominionRequest
             'target_dominion' => 'nullable|integer',
             'unit' => 'nullable|array',
             'calc' => 'nullable|array',
-            'ships' => 'nullable|integer|min:0',
+            'warships' => 'nullable|integer|min:0',
         ];
     }
 }

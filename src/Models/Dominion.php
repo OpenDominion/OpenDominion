@@ -250,7 +250,7 @@ class Dominion extends AbstractModel
      * Warships sent with the attack being made or previewed. Not a column:
      * set by InvadeActionService and InvadeCalculationService, read by MilitaryCalculator.
      */
-    public int $shipsSent = 0;
+    public int $warshipsSent = 0;
 
     // Relations
 

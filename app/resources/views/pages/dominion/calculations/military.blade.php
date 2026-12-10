@@ -907,7 +907,7 @@
                                 <div class="col-3 text-start">
                                     <input type="number"
                                             step="any"
-                                            name="calc[ships_percent]"
+                                            name="calc[warships_percent]"
                                             class="form-control text-center"
                                             placeholder="0"
                                             min="0"

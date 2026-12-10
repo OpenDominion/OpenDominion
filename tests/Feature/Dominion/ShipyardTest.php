@@ -150,25 +150,25 @@ class ShipyardTest extends AbstractTestCase
         $totalLand = app(LandCalculator::class)->getTotalLand($this->dominion);
         $baseMultiplier = $militaryCalculator->getOffensivePowerMultiplier($this->dominion);
 
-        $this->dominion->shipsSent = (int)round($totalLand * 0.05);
-        $expectedBonus = $this->dominion->shipsSent / $totalLand * ShipCalculator::OFFENSE_PER_SHIP_PERCENT;
+        $this->dominion->warshipsSent = (int)round($totalLand * 0.05);
+        $expectedBonus = $this->dominion->warshipsSent / $totalLand * ShipCalculator::OFFENSE_PER_SHIP_PERCENT;
         $this->assertEqualsWithDelta($baseMultiplier + $expectedBonus, $militaryCalculator->getOffensivePowerMultiplier($this->dominion), 0.0001);
 
-        $this->dominion->shipsSent = $totalLand;
+        $this->dominion->warshipsSent = $totalLand;
         $this->assertEqualsWithDelta($baseMultiplier + ShipCalculator::MAX_OFFENSE, $militaryCalculator->getOffensivePowerMultiplier($this->dominion), 0.0001);
     }
 
-    public function testOffenseSimulatorUsesShipsPercentage(): void
+    public function testOffenseSimulatorUsesWarshipsPercentage(): void
     {
         $militaryCalculator = app(MilitaryCalculator::class);
 
         $this->dominion->calc = ['tech_offense' => 0];
         $baseMultiplier = $militaryCalculator->getOffensivePowerMultiplier($this->dominion);
 
-        $this->dominion->calc = ['tech_offense' => 0, 'ships_percent' => 4];
+        $this->dominion->calc = ['tech_offense' => 0, 'warships_percent' => 4];
         $this->assertEqualsWithDelta($baseMultiplier + 0.08, $militaryCalculator->getOffensivePowerMultiplier($this->dominion), 0.0001);
 
-        $this->dominion->calc = ['tech_offense' => 0, 'ships_percent' => 50];
+        $this->dominion->calc = ['tech_offense' => 0, 'warships_percent' => 50];
         $this->assertEqualsWithDelta($baseMultiplier + ShipCalculator::MAX_OFFENSE, $militaryCalculator->getOffensivePowerMultiplier($this->dominion), 0.0001);
     }
 
@@ -179,10 +179,10 @@ class ShipyardTest extends AbstractTestCase
         $result = $this->invade(warships: 60);
 
         $this->assertTrue($result['result']['success'], 'Fixture assumption: the invasion lands');
-        $this->assertEquals(60, $result['attacker']['shipsSent']);
-        $this->assertEquals(60 * ShipCalculator::CARGO['ore'], $result['attacker']['shipsCargo']['resource_ore']);
+        $this->assertEquals(60, $result['attacker']['warshipsSent']);
+        $this->assertEquals(60 * ShipCalculator::CARGO['ore'], $result['attacker']['warshipsCargo']['resource_ore']);
         $this->assertEqualsWithDelta(40, $this->dominion->resource_warships, 0.0001);
-        $this->assertEquals(0, $this->dominion->shipsSent);
+        $this->assertEquals(0, $this->dominion->warshipsSent);
 
         $this->assertQueued('resource_warships', 60, ShipCalculator::RETURN_HOURS);
         $this->assertQueued('resource_ore', 60 * ShipCalculator::CARGO['ore'], ShipCalculator::RETURN_HOURS);
@@ -216,7 +216,7 @@ class ShipyardTest extends AbstractTestCase
         $withoutShips = $this->invade(warships: 0, target: $this->createTarget());
         $withShips = $this->invade(warships: 60, target: $this->createTarget());
 
-        $this->assertArrayNotHasKey('shipsSent', $withoutShips['attacker']);
+        $this->assertArrayNotHasKey('warshipsSent', $withoutShips['attacker']);
         $this->assertGreaterThan($withoutShips['attacker']['op'], $withShips['attacker']['op']);
     }
 
@@ -227,8 +227,8 @@ class ShipyardTest extends AbstractTestCase
         $result = $this->invade(warships: 30, targetDefenders: 22000);
 
         $this->assertFalse($result['result']['success'], 'Fixture assumption: the invasion fails');
-        $this->assertEquals(30, $result['attacker']['shipsSent']);
-        $this->assertArrayNotHasKey('shipsCargo', $result['attacker']);
+        $this->assertEquals(30, $result['attacker']['warshipsSent']);
+        $this->assertArrayNotHasKey('warshipsCargo', $result['attacker']);
         $this->assertEqualsWithDelta(70, $this->dominion->resource_warships, 0.0001);
         $this->assertQueued('resource_warships', 30, ShipCalculator::RETURN_HOURS);
         $this->assertEquals(0, app(QueueService::class)->getInvasionQueueTotalByResource($this->dominion->fresh(), 'resource_gems'));
@@ -242,7 +242,7 @@ class ShipyardTest extends AbstractTestCase
             $this->invade(warships: 10);
             $this->fail('Expected the invasion to be refused');
         } catch (GameException $e) {
-            $this->assertEquals(0, $this->dominion->shipsSent);
+            $this->assertEquals(0, $this->dominion->warshipsSent);
             $this->assertEqualsWithDelta(9.9, $this->dominion->fresh()->resource_warships, 0.0001);
         }
     }
@@ -288,7 +288,7 @@ class ShipyardTest extends AbstractTestCase
     {
         $this->selectDominion($this->dominion);
 
-        $this->get(route('dominion.invade'))->assertOk()->assertDontSee('name="ships"', false);
+        $this->get(route('dominion.invade'))->assertOk()->assertDontSee('name="warships"', false);
     }
 
     public function testInvadePageOffersWarshipsWhenShipyardsAreEnabled(): void
@@ -296,7 +296,26 @@ class ShipyardTest extends AbstractTestCase
         $this->enableShipyards();
         $this->selectDominion($this->dominion);
 
-        $this->get(route('dominion.invade'))->assertOk()->assertSee('name="ships"', false);
+        $html = $this->get(route('dominion.invade'))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/name="unit\[\d\]".*name="warships".*id="invasion-force-op"/s', $html);
+    }
+
+    public function testInvasionCalculationEndpointAcceptsWarships(): void
+    {
+        $this->enableShipyards();
+        $this->setWarships(shipyards: 40, warships: 20);
+        $this->dominion->military_unit4 = 1000;
+        $this->dominion->save();
+        $this->selectDominion($this->dominion);
+
+        $response = $this->getJson(route('api.dominion.invasion', ['unit' => [4 => 100], 'warships' => 20]))->assertOk();
+
+        $this->assertEqualsWithDelta(
+            $this->shipCalculator->getOffensivePowerMultiplier($this->dominion, 20) * 100,
+            $response->json('warships_offense'),
+            0.0001
+        );
     }
 
     public function testInvadePageDefaultsToAllWarshipsReadied(): void
@@ -307,7 +326,7 @@ class ShipyardTest extends AbstractTestCase
 
         $html = $this->get(route('dominion.invade'))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/<input[^>]*name="ships"[^>]*value="20"/s', $html);
+        $this->assertMatchesRegularExpression('/<input[^>]*name="warships"[^>]*value="20"/s', $html);
     }
 
     public function testInvasionCalculationReportsShipOffenseOnly(): void
@@ -318,9 +337,9 @@ class ShipyardTest extends AbstractTestCase
         $result = app(\OpenDominion\Services\Dominion\API\InvadeCalculationService::class)
             ->calculate($this->dominion, null, [4 => 100], null, 20);
 
-        $this->assertEqualsWithDelta($this->shipCalculator->getOffensivePowerMultiplier($this->dominion, 20) * 100, $result['ships_offense'], 0.0001);
+        $this->assertEqualsWithDelta($this->shipCalculator->getOffensivePowerMultiplier($this->dominion, 20) * 100, $result['warships_offense'], 0.0001);
         $this->assertArrayNotHasKey('ships_cargo', $result);
-        $this->assertEquals(0, $this->dominion->shipsSent);
+        $this->assertEquals(0, $this->dominion->warshipsSent);
     }
 
     public function testOffenseCalculatorDefaultsWarshipsToTheTargetsShipyards(): void
@@ -332,7 +351,7 @@ class ShipyardTest extends AbstractTestCase
 
         $html = $this->get(route('dominion.calculations.military', ['dominion' => $this->dominion->id]))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/name="calc\[ships_percent\]"[^>]*value="' . preg_quote((string)$expected, '/') . '"/s', $html);
+        $this->assertMatchesRegularExpression('/name="calc\[warships_percent\]"[^>]*value="' . preg_quote((string)$expected, '/') . '"/s', $html);
     }
 
     public function testOffenseCalculatorCapsTheTargetsShipyardsAtTheLandCap(): void
@@ -344,7 +363,7 @@ class ShipyardTest extends AbstractTestCase
 
         $html = $this->get(route('dominion.calculations.military', ['dominion' => $this->dominion->id]))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/name="calc\[ships_percent\]"[^>]*value="' . preg_quote((string)$expected, '/') . '"/s', $html);
+        $this->assertMatchesRegularExpression('/name="calc\[warships_percent\]"[^>]*value="' . preg_quote((string)$expected, '/') . '"/s', $html);
     }
 
     protected function enableShipyards(): void

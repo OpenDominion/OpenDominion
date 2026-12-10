@@ -75,7 +75,7 @@ class MilitaryCalculatorTest extends AbstractBrowserKitTestCase
             $this->shipCalculator = m::mock(ShipCalculator::class)
         ])->makePartial();
         $this->shipCalculator->shouldReceive('getOffensivePowerMultiplier')->andReturn(0.0)->byDefault();
-        $this->shipCalculator->shouldReceive('getOffensivePowerMultiplierForShipsPercentage')->andReturn(0.0)->byDefault();
+        $this->shipCalculator->shouldReceive('getOffensivePowerMultiplierForWarshipsPercentage')->andReturn(0.0)->byDefault();
     }
 
     public function testConstructor()

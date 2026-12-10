@@ -221,15 +221,15 @@ class ShipCalculator
             return 0;
         }
 
-        return $this->getOffensivePowerMultiplierForShipsPercentage($this->getShipsPercentage($dominion, $warships));
+        return $this->getOffensivePowerMultiplierForWarshipsPercentage($this->getWarshipsPercentage($dominion, $warships));
     }
 
     /**
      * Offensive power multiplier for warships sent as a percentage of total land.
      */
-    public function getOffensivePowerMultiplierForShipsPercentage(float $shipsPercentage): float
+    public function getOffensivePowerMultiplierForWarshipsPercentage(float $warshipsPercentage): float
     {
-        return min(static::MAX_OFFENSE, max(0, $shipsPercentage) * static::OFFENSE_PER_SHIP_PERCENT / 100);
+        return min(static::MAX_OFFENSE, max(0, $warshipsPercentage) * static::OFFENSE_PER_SHIP_PERCENT / 100);
     }
 
     /**
@@ -445,16 +445,16 @@ class ShipCalculator
     }
 
     /**
-     * Ships as a percentage of the dominion's total land.
+     * Warships as a percentage of the dominion's total land.
      */
-    protected function getShipsPercentage(Dominion $dominion, int $ships): float
+    protected function getWarshipsPercentage(Dominion $dominion, int $warships): float
     {
         $totalLand = $this->landCalculator->getTotalLand($dominion);
         if ($totalLand <= 0) {
             return 0;
         }
 
-        return $ships / $totalLand * 100;
+        return $warships / $totalLand * 100;
     }
 
     /**

@@ -26,7 +26,7 @@ class APIController extends AbstractDominionController
                 Dominion::find($request->get('target_dominion')),
                 $request->get('unit'),
                 $request->get('calc'),
-                (int)$request->get('ships', 0)
+                (int)$request->get('warships', 0)
             );
         } catch (GameException $e) {
             return [

@@ -197,12 +197,12 @@ class InvadeActionService
      * @param Dominion $dominion
      * @param Dominion $target
      * @param array $units
-     * @param int $ships Ships outfitted for war with this attack
+     * @param int $warships Warships outfitted for war with this attack
      * @param bool $skirmish Bot-only invasion that succeeds without breaking the target (see isBotInvasion())
      * @return array
      * @throws GameException
      */
-    public function invade(Dominion $dominion, Dominion $target, array $units, bool|null $cancel_leave_range, int $ships = 0, bool $skirmish = false): array
+    public function invade(Dominion $dominion, Dominion $target, array $units, bool|null $cancel_leave_range, int $warships = 0, bool $skirmish = false): array
     {
         $this->invasionResult = static::INITIAL_INVASION_RESULT;
         $this->invasionEvent = null;
@@ -213,9 +213,9 @@ class InvadeActionService
         $this->guardActionsDuringTick($dominion, 5);
 
         try {
-            $this->runInvasion($dominion, $target, $units, $cancel_leave_range, $ships, $skirmish);
+            $this->runInvasion($dominion, $target, $units, $cancel_leave_range, $warships, $skirmish);
         } finally {
-            $dominion->shipsSent = 0;
+            $dominion->warshipsSent = 0;
         }
 
         $this->notificationService->sendNotifications($target, 'irregular_dominion');
@@ -257,9 +257,9 @@ class InvadeActionService
      * @param array<int, int> $units
      * @throws GameException
      */
-    protected function runInvasion(Dominion $dominion, Dominion $target, array $units, bool|null $cancel_leave_range, int $ships, bool $skirmish): void
+    protected function runInvasion(Dominion $dominion, Dominion $target, array $units, bool|null $cancel_leave_range, int $warships, bool $skirmish): void
     {
-        DB::transaction(function () use ($dominion, $target, $units, $cancel_leave_range, $ships, $skirmish) {
+        DB::transaction(function () use ($dominion, $target, $units, $cancel_leave_range, $warships, $skirmish) {
             if ($dominion->round->hasOffensiveActionsDisabled()) {
                 throw new GameException('Invasions have been disabled for the remainder of the round');
             }
@@ -298,10 +298,10 @@ class InvadeActionService
             // Sanitize input
             $units = array_map('intval', array_filter($units));
 
-            if ($ships < 0 || $ships > $this->shipCalculator->getWarshipsAvailable($dominion)) {
+            if ($warships < 0 || $warships > $this->shipCalculator->getWarshipsAvailable($dominion)) {
                 throw new GameException('You do not have enough warships readied to send this many');
             }
-            $dominion->shipsSent = $ships;
+            $dominion->warshipsSent = $warships;
 
             $this->invasionResult['attacker']['landSize'] = $this->landCalculator->getTotalLand($dominion);
             $this->invasionResult['defender']['landSize'] = $this->landCalculator->getTotalLand($target);
@@ -370,7 +370,7 @@ class InvadeActionService
 
             $survivingUnits = $this->handleOffensiveCasualties($dominion, $target, $units);
             $this->handleAfterInvasionUnitPerks($dominion, $target, $survivingUnits);
-            $this->handleShips($dominion);
+            $this->handleWarships($dominion);
 
             $convertedUnits = $this->handleConversions($dominion, $target, $units, $survivingUnits);
             $this->handleReturningUnits($dominion, $survivingUnits, $convertedUnits);
@@ -1383,29 +1383,29 @@ class InvadeActionService
      * Warships are used up: they leave now and are retired when they return, bringing their
      * cargo back with them from a successful invasion.
      */
-    protected function handleShips(Dominion $dominion): void
+    protected function handleWarships(Dominion $dominion): void
     {
-        $ships = $dominion->shipsSent;
-        if ($ships <= 0) {
+        $warships = $dominion->warshipsSent;
+        if ($warships <= 0) {
             return;
         }
 
         $returnHours = $this->shipCalculator->getReturnHours($dominion);
-        $returning = ['resource_warships' => $ships];
+        $returning = ['resource_warships' => $warships];
 
-        $this->invasionResult['attacker']['shipsSent'] = $ships;
-        $this->invasionResult['attacker']['shipsOffense'] = round(
-            $this->shipCalculator->getOffensivePowerMultiplier($dominion, $ships) * 100,
+        $this->invasionResult['attacker']['warshipsSent'] = $warships;
+        $this->invasionResult['attacker']['warshipsOffense'] = round(
+            $this->shipCalculator->getOffensivePowerMultiplier($dominion, $warships) * 100,
             2
         );
 
         if ($this->invasionResult['result']['success']) {
-            $cargo = $this->shipCalculator->getCargo($ships);
+            $cargo = $this->shipCalculator->getCargo($warships);
             $returning += $cargo;
-            $this->invasionResult['attacker']['shipsCargo'] = $cargo;
+            $this->invasionResult['attacker']['warshipsCargo'] = $cargo;
         }
 
-        $dominion->resource_warships -= $ships;
+        $dominion->resource_warships -= $warships;
 
         $this->queueService->queueResources('invasion', $dominion, $returning, $returnHours);
     }

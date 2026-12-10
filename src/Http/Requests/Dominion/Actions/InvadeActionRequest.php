@@ -13,7 +13,7 @@ class InvadeActionRequest extends AbstractDominionRequest
     {
         $rules = [
             'target_dominion' => 'required|integer|exists:dominions,id',
-            'ships' => 'integer|nullable|min:0',
+            'warships' => 'integer|nullable|min:0',
         ];
 
         for ($i = 1; $i <= 4; $i++) {

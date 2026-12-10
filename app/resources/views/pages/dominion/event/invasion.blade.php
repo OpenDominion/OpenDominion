@@ -282,14 +282,14 @@
                                         @endif
                                     </p>
                                 @endif
-                                @if (isset($event->data['attacker']['shipsSent']))
+                                @if (isset($event->data['attacker']['warshipsSent']))
                                     <p class="text-center">
-                                        {{ number_format($event->data['attacker']['shipsSent']) }} {{ Str::plural('warship', $event->data['attacker']['shipsSent']) }} added {{ number_format($event->data['attacker']['shipsOffense'], 2) }}% offensive power.
+                                        {{ number_format($event->data['attacker']['warshipsSent']) }} {{ Str::plural('warship', $event->data['attacker']['warshipsSent']) }} added {{ number_format($event->data['attacker']['warshipsOffense'], 2) }}% offensive power.
                                     </p>
                                 @endif
-                                @if (isset($event->data['attacker']['shipsCargo']))
+                                @if (isset($event->data['attacker']['warshipsCargo']))
                                     <p class="text-center text-green">
-                                        Their cargo holds {{ number_format($event->data['attacker']['shipsCargo']['resource_ore']) }} ore, {{ number_format($event->data['attacker']['shipsCargo']['resource_lumber']) }} lumber and {{ number_format($event->data['attacker']['shipsCargo']['resource_gems']) }} gems.
+                                        Their cargo holds {{ number_format($event->data['attacker']['warshipsCargo']['resource_ore']) }} ore, {{ number_format($event->data['attacker']['warshipsCargo']['resource_lumber']) }} lumber and {{ number_format($event->data['attacker']['warshipsCargo']['resource_gems']) }} gems.
                                     </p>
                                 @endif
                                 @if (isset($event->data['attacker']['conversion']))

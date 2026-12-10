@@ -50,7 +50,7 @@ class InvasionController extends AbstractDominionController
                 Dominion::withGameRelations()->findOrFail($request->get('target_dominion')),
                 $request->get('unit'),
                 $request->get('cancel_leave_range'),
-                (int)$request->get('ships', 0)
+                (int)$request->get('warships', 0)
             );
 
         } catch (GameException $e) {
