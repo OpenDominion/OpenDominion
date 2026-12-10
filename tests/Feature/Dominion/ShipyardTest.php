@@ -387,7 +387,7 @@ class ShipyardTest extends AbstractTestCase
         $this->assertEquals(0, $this->dominion->warshipsSent);
     }
 
-    public function testOffenseCalculatorDefaultsWarshipsToTheTargetsWarshipsAtHome(): void
+    public function testOffenseCalculatorCurrentWarshipsAreTheTargetsWarshipsAtHome(): void
     {
         $this->enableShipyards();
         $this->setWarships(shipyards: 155, warships: 60.75);
@@ -396,10 +396,10 @@ class ShipyardTest extends AbstractTestCase
 
         $html = $this->get(route('dominion.calculations.military', ['dominion' => $this->dominion->id]))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/name="calc\[warships_percent\]"[^>]*value="' . preg_quote((string)$expected, '/') . '"/s', $html);
+        $this->assertMatchesRegularExpression('/name="calc\[warships_percent\]"[^>]*data-current="' . preg_quote((string)$expected, '/') . '"/s', $html);
     }
 
-    public function testOffenseCalculatorIgnoresShipyardsWithoutWarships(): void
+    public function testOffenseCalculatorCurrentWarshipsIgnoresShipyardsWithoutWarships(): void
     {
         $this->enableShipyards();
         $this->setWarships(shipyards: 155, warships: 0);
@@ -407,7 +407,40 @@ class ShipyardTest extends AbstractTestCase
 
         $html = $this->get(route('dominion.calculations.military', ['dominion' => $this->dominion->id]))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/name="calc\[warships_percent\]"[^>]*value="0"/s', $html);
+        $this->assertMatchesRegularExpression('/name="calc\[warships_percent\]"[^>]*data-current="0"/s', $html);
+    }
+
+    public function testMaxWarshipsPercentageIsCappedAtTheShipyardLimit(): void
+    {
+        $this->assertEqualsWithDelta(10, $this->shipCalculator->getMaxWarshipsPercentage(100, 1000), 0.000001);
+        $this->assertEquals(ShipCalculator::MAX_SHIPYARD_PERCENTAGE, $this->shipCalculator->getMaxWarshipsPercentage(500, 1000));
+        $this->assertEquals(0, $this->shipCalculator->getMaxWarshipsPercentage(100, 0));
+    }
+
+    public function testOffenseCalculatorIncomingWarshipsCountsShipyardsUnderConstructionAndIncomingLand(): void
+    {
+        $this->enableShipyards();
+        $this->setWarships(shipyards: 100, warships: 10);
+        $this->queueShipyards(50, 6);
+        app(QueueService::class)->queueResources('exploration', $this->dominion, ['land_water' => 200], 9);
+        $this->selectDominion($this->dominion);
+        $totalLand = app(LandCalculator::class)->getTotalLand($this->dominion);
+        $expected = round(150 / ($totalLand + 200) * 100, 6);
+
+        $html = $this->get(route('dominion.calculations.military', ['dominion' => $this->dominion->id]))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/name="calc\[warships_percent\]"[^>]*data-incoming="' . preg_quote((string)$expected, '/') . '"[^>]*value="' . preg_quote((string)$expected, '/') . '"/s', $html);
+    }
+
+    public function testOffenseCalculatorIncomingWarshipsIsCappedAtTheShipyardLimit(): void
+    {
+        $this->enableShipyards();
+        $this->setWarships(shipyards: 2000, warships: 0);
+        $this->selectDominion($this->dominion);
+
+        $html = $this->get(route('dominion.calculations.military', ['dominion' => $this->dominion->id]))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/name="calc\[warships_percent\]"[^>]*data-incoming="' . ShipCalculator::MAX_SHIPYARD_PERCENTAGE . '"/s', $html);
     }
 
     protected function enableShipyards(): void
