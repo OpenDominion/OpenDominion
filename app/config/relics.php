@@ -40,7 +40,7 @@ return [
     'inventory_cap' => 8,
 
     /* Hours for a relic's market value to climb from its rarity's min to its max. */
-    'appreciation_hours' => 72,
+    'appreciation_hours' => 48,
 
     /* Share of the rarity's min paid for salvaging a bound relic. */
     'salvage_ratio' => 0.25,
@@ -101,6 +101,6 @@ return [
     'steal' => [
         'spy_strength_cost' => 10,
         /* Hours a dominion is on high alert, immune to Steal Relic, after a successful theft. */
-        'high_alert_hours' => 12,
+        'high_alert_hours' => 3,
     ],
 ];
