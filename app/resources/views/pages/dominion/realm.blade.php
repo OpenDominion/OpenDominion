@@ -341,6 +341,9 @@
                 $.get(
                     anchorElem.href, {},
                     function(response) {
+                        if (response.result === 'error') {
+                            return;
+                        }
                         if (endorsed) {
                             $(anchorElem).siblings().removeClass('text-red');
                             $(anchorElem).addClass('text-green');

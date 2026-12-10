@@ -234,6 +234,18 @@ class APIController extends AbstractDominionController
         $endorsed = (bool) $request->get('endorsed');
 
         try {
+            if ($targetId === $user->id) {
+                throw new GameException('You cannot rate yourself.');
+            }
+
+            $targetIsRealmmate = $dominion->realm->dominions()
+                ->where('user_id', $targetId)
+                ->exists();
+
+            if (!$targetIsRealmmate) {
+                throw new GameException('You can only rate players in your realm.');
+            }
+
             $result = UserFeedback::updateOrCreate([
                 'source_id' => $user->id,
                 'target_id' => $targetId,
