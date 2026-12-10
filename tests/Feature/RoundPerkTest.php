@@ -7,6 +7,7 @@ use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Calculators\Dominion\ImprovementCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\ProductionCalculator;
+use OpenDominion\Helpers\RoundPerkHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Race;
 use OpenDominion\Models\RealmWar;
@@ -346,6 +347,16 @@ class RoundPerkTest extends AbstractTestCase
         $this->createPerk(['key' => 'farm_food_production_raw', 'value' => '20']);
 
         $this->assertEqualsWithDelta($baseline + 200, $productionCalculator->getFoodProductionRaw($this->goodDominion), 0.0001);
+    }
+
+    public function testFlagPerkValueIsNotShownAsANumber(): void
+    {
+        $perk = $this->createPerk(['key' => 'sabotage_boats_black_op', 'value' => '1']);
+        $roundPerkHelper = app(RoundPerkHelper::class);
+
+        $this->assertContains('sabotage_boats_black_op', $roundPerkHelper->getFlagPerkKeys());
+        $this->assertStringNotContainsString('+1', $roundPerkHelper->getPerkValueHtml($perk));
+        $this->assertStringNotContainsString('+1', $roundPerkHelper->getPerkValueHtml($perk, false));
     }
 
     public function testServiceReportsStatusForEachPerk(): void

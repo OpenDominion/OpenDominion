@@ -880,7 +880,7 @@ class InvadeActionService
     /**
      * Applies the attacker's land re-zoning spells to the acres gained, keyed by land type.
      *
-     * Drought re-zones water into the home land type and takes precedence on water: while it
+     * Low Tide re-zones water into the home land type and takes precedence on water: while it
      * applies, the racial spell (Verdant Bloom, or else Erosion) re-zones every other land type.
      * Land already of a spell's land type is never counted as re-zoned.
      *
@@ -890,11 +890,11 @@ class InvadeActionService
     protected function rezoneLandGained(Dominion $dominion, array $landGainedPerLandType): array
     {
         $homeLandType = $dominion->race->home_land_type;
-        $droughtPercentage = $dominion->getSpellPerkValue('auto_rezone_water_to_home');
-        $droughtApplies = $droughtPercentage && $homeLandType !== 'water';
+        $lowTidePercentage = $dominion->getSpellPerkValue('auto_rezone_water_to_home');
+        $lowTideApplies = $lowTidePercentage && $homeLandType !== 'water';
 
-        if ($droughtApplies) {
-            $landGainedPerLandType = $this->rezoneLand($landGainedPerLandType, ['water'], $homeLandType, $droughtPercentage, 'landDrought');
+        if ($lowTideApplies) {
+            $landGainedPerLandType = $this->rezoneLand($landGainedPerLandType, ['water'], $homeLandType, $lowTidePercentage, 'landLowTide');
         }
 
         if ($dominion->getSpellPerkValue('auto_rezone_forest')) {
@@ -906,7 +906,7 @@ class InvadeActionService
         if (isset($racialRezone)) {
             [$eventName, $rezoneLandType, $percentage] = $racialRezone;
             $sourceLandTypes = array_keys($landGainedPerLandType);
-            if ($droughtApplies) {
+            if ($lowTideApplies) {
                 $sourceLandTypes = array_diff($sourceLandTypes, ['water']);
             }
             $landGainedPerLandType = $this->rezoneLand($landGainedPerLandType, $sourceLandTypes, $rezoneLandType, $percentage, $eventName);

@@ -48,6 +48,9 @@ class RoundPerkHelper
             'tower_mana_production_raw' => ['label' => 'Mana per tower', 'unit' => '', 'negativeBenefit' => false],
             'unprotected_boat_platinum_production' => ['label' => 'Platinum per unprotected boat', 'unit' => '', 'negativeBenefit' => false],
 
+            // Espionage
+            'sabotage_boats_black_op' => ['label' => 'Sabotage Boats outside of war', 'unit' => '', 'negativeBenefit' => false],
+
             // Building availability (values are comma delimited building keys)
             'enable_building' => ['label' => 'Buildings enabled', 'unit' => '', 'negativeBenefit' => false],
             'disable_building' => ['label' => 'Buildings disabled', 'unit' => '', 'negativeBenefit' => false],
@@ -62,6 +65,16 @@ class RoundPerkHelper
     public function getBuildingPerkKeys(): array
     {
         return ['enable_building', 'disable_building'];
+    }
+
+    /**
+     * Perk keys that switch a feature on rather than adding a number.
+     *
+     * @return string[]
+     */
+    public function getFlagPerkKeys(): array
+    {
+        return ['sabotage_boats_black_op'];
     }
 
     /**
@@ -91,6 +104,10 @@ class RoundPerkHelper
                 [$buildingHelper, 'getBuildingName'],
                 $perk->getValueParts()
             )));
+        }
+
+        if (in_array($perk->key, $this->getFlagPerkKeys(), true)) {
+            return ($colored ? '<span class="text-green">Enabled</span>' : 'Enabled');
         }
 
         if ($perkType === null || !is_numeric($perk->value)) {

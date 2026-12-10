@@ -6,6 +6,7 @@ use DB;
 use Exception;
 use Illuminate\Support\Str;
 use LogicException;
+use OpenDominion\Calculators\Dominion\EspionageCalculator;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Calculators\Dominion\ImprovementCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
@@ -44,6 +45,9 @@ class EspionageActionService
 
     /** @var BuildingHelper */
     protected $buildingHelper;
+
+    /** @var EspionageCalculator */
+    protected $espionageCalculator;
 
     /** @var EspionageHelper */
     protected $espionageHelper;
@@ -112,6 +116,7 @@ class EspionageActionService
     {
         $this->bountyService = app(BountyService::class);
         $this->buildingHelper = app(BuildingHelper::class);
+        $this->espionageCalculator = app(EspionageCalculator::class);
         $this->espionageHelper = app(EspionageHelper::class);
         $this->governmentService = app(GovernmentService::class);
         $this->guardMembershipService = app(GuardMembershipService::class);
@@ -749,7 +754,7 @@ class EspionageActionService
 
         $warDeclared = $this->governmentService->isAtWar($dominion->realm, $target->realm);
         $blackGuard = $this->guardMembershipService->isBlackGuardMember($dominion) && $this->guardMembershipService->isBlackGuardMember($target);
-        if ($this->espionageHelper->isWarOperation($operationKey)) {
+        if ($this->espionageCalculator->isWarOperation($dominion, $operationKey)) {
             $recentlyInvaded = in_array($target->id, $this->militaryCalculator->getRecentlyInvadedBy($dominion, 12));
             if (!$warDeclared && !$recentlyInvaded) {
                 if ($blackGuard) {
@@ -902,8 +907,8 @@ class EspionageActionService
 
         $warRewardsString = '';
         if ($totalDamage > 0 && (
-            $this->espionageHelper->isWarOperation($operationKey) ||
-            ($this->espionageHelper->isBlackOperation($operationKey) && ($warDeclared || $blackGuard))
+            $this->espionageCalculator->isWarOperation($dominion, $operationKey) ||
+            ($this->espionageCalculator->isBlackOperation($dominion, $operationKey) && ($warDeclared || $blackGuard))
         )) {
             $results = $this->handleWarResults($dominion, $target, $operationKey);
             $warRewardsString = $results['warRewards'];

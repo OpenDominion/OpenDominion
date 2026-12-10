@@ -387,6 +387,7 @@ class HeroHelper
             'enemy_spell_duration' => '%+g enemy spell duration',
             'invasion_morale' => '%+g%% morale loss from invasion',
             'land_spy_strength_cost' => 'Survey Dominion and Land Spy now cost 1%% spy strength',
+            'sabotage_boats_black_op' => 'Sabotage Boats outside of war',
             'retal_prestige' => '%+g prestige gains from invasion if the target realm has attacked your realm (doubled if in the last 24 hours)',
             'tech_production_invasion' => '%+g%% research point gains from invasion',
             'wonder_attack_damage' => '%+g%% attack damage against wonders',

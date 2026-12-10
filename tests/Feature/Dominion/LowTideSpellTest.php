@@ -13,7 +13,7 @@ use OpenDominion\Services\Dominion\Actions\InvadeActionService;
 use OpenDominion\Services\Dominion\Actions\SpellActionService;
 use OpenDominion\Tests\AbstractBrowserKitTestCase;
 
-class DroughtSpellTest extends AbstractBrowserKitTestCase
+class LowTideSpellTest extends AbstractBrowserKitTestCase
 {
     protected Round $round;
 
@@ -46,7 +46,7 @@ class DroughtSpellTest extends AbstractBrowserKitTestCase
         $mockRandomChance = false;
     }
 
-    public function testDroughtIsAvailableToEveryRaceWithoutAWaterHome(): void
+    public function testLowTideIsAvailableToEveryRaceWithoutAWaterHome(): void
     {
         $spellHelper = app(SpellHelper::class);
         $races = Race::where('playable', true)->get();
@@ -57,27 +57,27 @@ class DroughtSpellTest extends AbstractBrowserKitTestCase
             $selfSpells = $spellHelper->getSpells($race, 'self')->all();
 
             if ($race->home_land_type === 'water') {
-                $this->assertArrayNotHasKey('drought', $selfSpells, $race->key);
+                $this->assertArrayNotHasKey('low_tide', $selfSpells, $race->key);
             } else {
-                $this->assertArrayHasKey('drought', $selfSpells, $race->key);
+                $this->assertArrayHasKey('low_tide', $selfSpells, $race->key);
             }
         }
 
-        $this->assertFalse($spellHelper->isRacialSelfSpell($spellHelper->getSpellByKey('drought')));
+        $this->assertFalse($spellHelper->isRacialSelfSpell($spellHelper->getSpellByKey('low_tide')));
     }
 
-    public function testWaterHomeRacesCannotCastDrought(): void
+    public function testWaterHomeRacesCannotCastLowTide(): void
     {
         $merfolk = $this->createDominionWithRace('merfolk');
 
         $this->expectException(LogicException::class);
 
-        app(SpellActionService::class)->castSpell($merfolk, 'drought');
+        app(SpellActionService::class)->castSpell($merfolk, 'low_tide');
     }
 
-    public function testDroughtRezonesEightyPercentOfWaterGainedIntoTheHomeLandType(): void
+    public function testLowTideRezonesEightyPercentOfWaterGainedIntoTheHomeLandType(): void
     {
-        $this->castSpell($this->dominion, 'drought');
+        $this->castSpell($this->dominion, 'low_tide');
 
         $result = $this->invade();
 
@@ -86,16 +86,16 @@ class DroughtSpellTest extends AbstractBrowserKitTestCase
         $waterGained = $result['attacker']['landConquered']['water'] + $result['attacker']['landGenerated']['water'];
         $this->assertGreaterThan(0, $waterGained, 'Fixture assumption: water is conquered');
 
-        $droughtAcres = (int)round($waterGained * 0.8);
+        $lowTideAcres = (int)round($waterGained * 0.8);
 
-        $this->assertEquals($droughtAcres, $result['attacker']['landDrought']);
-        $this->assertEquals($droughtAcres, $this->queuedLand('swamp'));
-        $this->assertEquals($waterGained - $droughtAcres, $this->queuedLand('water'));
+        $this->assertEquals($lowTideAcres, $result['attacker']['landLowTide']);
+        $this->assertEquals($lowTideAcres, $this->queuedLand('swamp'));
+        $this->assertEquals($waterGained - $lowTideAcres, $this->queuedLand('water'));
     }
 
-    public function testDroughtLeavesOtherLandTypesAlone(): void
+    public function testLowTideLeavesOtherLandTypesAlone(): void
     {
-        $this->castSpell($this->dominion, 'drought');
+        $this->castSpell($this->dominion, 'low_tide');
 
         $result = $this->invade();
 
@@ -105,19 +105,19 @@ class DroughtSpellTest extends AbstractBrowserKitTestCase
         $this->assertEquals($plainGained, $this->queuedLand('plain'));
     }
 
-    public function testDroughtDoesNotChangeTheTotalLandGained(): void
+    public function testLowTideDoesNotChangeTheTotalLandGained(): void
     {
-        $this->castSpell($this->dominion, 'drought');
+        $this->castSpell($this->dominion, 'low_tide');
 
         $result = $this->invade();
 
-        $this->assertArrayHasKey('landDrought', $result['attacker']);
+        $this->assertArrayHasKey('landLowTide', $result['attacker']);
         $this->assertEquals($result['attacker']['landGained'], $this->totalQueuedLand());
     }
 
     public function testRezonedLandGeneratesNoExtraAcresOnRepeatInvasions(): void
     {
-        $this->castSpell($this->dominion, 'drought');
+        $this->castSpell($this->dominion, 'low_tide');
         $this->prepareInvasion();
 
         $invadeActionService = $this->app->build(InvadeActionService::class);
@@ -135,22 +135,22 @@ class DroughtSpellTest extends AbstractBrowserKitTestCase
 
         $this->assertGreaterThan(0, $waterConquered, 'Fixture assumption: water is conquered');
         $this->assertEquals(array_sum($result['attacker']['landConquered']), $this->totalQueuedLand());
-        $this->assertEquals((int)round($waterConquered * 0.8), $result['attacker']['landDrought']);
+        $this->assertEquals((int)round($waterConquered * 0.8), $result['attacker']['landLowTide']);
         $this->assertEquals([], array_filter($result['attacker']['landGenerated']));
     }
 
-    public function testInvadingWithoutDroughtRezonesNothing(): void
+    public function testInvadingWithoutLowTideRezonesNothing(): void
     {
         $result = $this->invade();
 
-        $this->assertArrayNotHasKey('landDrought', $result['attacker']);
+        $this->assertArrayNotHasKey('landLowTide', $result['attacker']);
         $this->assertEquals(0, $this->queuedLand('swamp'));
     }
 
-    public function testDroughtDoesNothingForWaterHomeRaces(): void
+    public function testLowTideDoesNothingForWaterHomeRaces(): void
     {
         $merfolk = $this->createDominionWithRace('merfolk');
-        $this->castSpell($merfolk, 'drought');
+        $this->castSpell($merfolk, 'low_tide');
 
         [$landGained, $events] = $this->rezoneLandGained($merfolk, ['water' => 100, 'plain' => 100]);
 
@@ -158,19 +158,19 @@ class DroughtSpellTest extends AbstractBrowserKitTestCase
         $this->assertEquals([], $events);
     }
 
-    public function testDroughtTakesPrecedenceOverVerdantBloomOnWater(): void
+    public function testLowTideTakesPrecedenceOverVerdantBloomOnWater(): void
     {
         $sylvan = $this->createDominionWithRace('sylvan');
-        $this->castSpell($sylvan, 'drought');
+        $this->castSpell($sylvan, 'low_tide');
         $this->castSpell($sylvan, 'verdant_bloom');
 
         [$landGained, $events] = $this->rezoneLandGained($sylvan, ['water' => 100, 'plain' => 100, 'forest' => 50]);
 
         $this->assertEquals(['water' => 20, 'plain' => 65, 'forest' => 165], $landGained);
-        $this->assertEquals(['landDrought' => 80, 'landVerdantBloom' => 35], $events);
+        $this->assertEquals(['landLowTide' => 80, 'landVerdantBloom' => 35], $events);
     }
 
-    public function testVerdantBloomStillRezonesWaterWithoutDrought(): void
+    public function testVerdantBloomStillRezonesWaterWithoutLowTide(): void
     {
         $sylvan = $this->createDominionWithRace('sylvan');
         $this->castSpell($sylvan, 'verdant_bloom');

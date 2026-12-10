@@ -67,7 +67,7 @@ class SpellHelper
 
     /**
      * Whether a spell can do nothing for a race, so it is left out of that race's spells.
-     * Drought re-zones water into the home land type, which is already water for some races.
+     * Low Tide re-zones water into the home land type, which is already water for some races.
      */
     protected function isSpellUselessForRace(Spell $spell, Race $race): bool
     {

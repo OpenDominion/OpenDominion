@@ -121,7 +121,7 @@ Beneficial spells cast on realmmates. Restricted to designated realm roles (Gran
 | Surreal Perception | 12h | Reveals who is casting spells and operations on you |
 | Energy Mirror | 12h | Reduces incoming hostile spell damage and duration |
 | Amplify Magic | 6h | Doubles mana cost and boosts duration of next self spell; consumed on use |
-| Drought | 12h | Auto-rezones 80% of conquered water to your home land type; not offered to races with a water home |
+| Low Tide | 12h | Auto-rezones 80% of conquered water to your home land type; not offered to races with a water home |
 
 ### Racial Self Spells (Selected)
 

@@ -153,6 +153,7 @@ Attack range for invasions.
 
 ### EspionageCalculator
 - `canPerform()` - spy/wizard strength >= 30
+- Dominion-aware op classification: `isConvertedToBlackOperation()`, `isWarOperation()`, `isBlackOperation()`, `getWarOperations()`, `getBlackOperations()`. A war op becomes a black op for a dominion with a `{op_key}_black_op` round perk or hero perk (only `sabotage_boats_black_op` is registered). `EspionageActionService` and the espionage page use these instead of `EspionageHelper` so a converted op is allowed outside war and only gives mastery at war or in the Chaos League
 
 ### ShipCalculator
 Warships (Shipyards) and treasure ships (Factories); see GAME_SYSTEMS.md, Ships. Constructor deps: `BuildingHelper`, `ConstructionCalculator`, `LandCalculator`, `QueueService`, `RelicHelper`. `RelicCalculator` is resolved on use (`getRelicCalculator()`), because `MilitaryCalculator` depends on this class and `RelicCalculator` on `MilitaryCalculator`.

@@ -6,18 +6,23 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use LogicException;
 use Notification;
+use OpenDominion\Calculators\Dominion\EspionageCalculator;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\DominionSpell;
 use OpenDominion\Models\Hero;
+use OpenDominion\Models\HeroHeroUpgrade;
+use OpenDominion\Models\HeroUpgrade;
 use OpenDominion\Models\Race;
+use OpenDominion\Models\RealmWar;
 use OpenDominion\Models\Relic;
 use OpenDominion\Models\RelicTracking;
 use OpenDominion\Models\Round;
 use OpenDominion\Models\Spell;
 use OpenDominion\Notifications\WebNotification;
 use OpenDominion\Services\Dominion\Actions\EspionageActionService;
+use OpenDominion\Services\RoundPerkService;
 use OpenDominion\Tests\AbstractBrowserKitTestCase;
 
 class EspionageActionServiceTest extends AbstractBrowserKitTestCase
@@ -799,6 +804,127 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->expectExceptionMessage("Cannot perform unknown operation 'locate_valuables'");
 
         $this->espionageActionService->performOperation($this->dominion, 'locate_valuables', $this->target);
+    }
+
+    public function testSabotageBoats_WithoutPerk_OutsideWar_Throws()
+    {
+        $this->prepareSabotageBoats();
+
+        $this->expectException(GameException::class);
+
+        $this->espionageActionService->performOperation($this->dominion, 'sabotage_boats', $this->target);
+    }
+
+    public function testSabotageBoats_RoundPerk_OutsideWar_DestroysBoatsWithoutMastery()
+    {
+        $this->prepareSabotageBoats();
+        $this->createRoundPerk(['key' => 'sabotage_boats_black_op', 'value' => '1']);
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'sabotage_boats', $this->target);
+
+        $this->assertTrue($result['success']);
+        $this->assertLessThan(1000, $this->target->resource_boats);
+        $this->assertEquals(0, $this->dominion->spy_mastery);
+    }
+
+    public function testSabotageBoats_HeroPerk_OutsideWar_DestroysBoats()
+    {
+        $this->prepareSabotageBoats();
+
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('shadow')->create();
+        $upgrade = HeroUpgrade::create([
+            'key' => 'test_sabotage_boats_black_op',
+            'name' => 'Test Upgrade',
+            'level' => 2,
+            'type' => 'item',
+            'icon' => 'ra-anchor',
+            'classes' => [],
+            'active' => true,
+        ]);
+        $upgrade->perks()->create(['key' => 'sabotage_boats_black_op', 'value' => '1']);
+        HeroHeroUpgrade::create(['hero_id' => $hero->id, 'hero_upgrade_id' => $upgrade->id]);
+        $this->dominion->load('hero');
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'sabotage_boats', $this->target);
+
+        $this->assertTrue($result['success']);
+        $this->assertLessThan(1000, $this->target->resource_boats);
+    }
+
+    public function testSabotageBoats_RoundPerkForOtherAlignment_OutsideWar_Throws()
+    {
+        $this->prepareSabotageBoats();
+        $otherAlignment = ($this->dominion->race->alignment === 'good' ? 'evil' : 'good');
+        $this->createRoundPerk(['key' => 'sabotage_boats_black_op', 'value' => '1', 'alignment' => $otherAlignment]);
+
+        $this->expectException(GameException::class);
+
+        $this->espionageActionService->performOperation($this->dominion, 'sabotage_boats', $this->target);
+    }
+
+    public function testSabotageBoats_ExpiredRoundPerk_OutsideWar_Throws()
+    {
+        $this->prepareSabotageBoats();
+        $this->createRoundPerk(['key' => 'sabotage_boats_black_op', 'value' => '1', 'until_day' => 1]);
+
+        $this->expectException(GameException::class);
+
+        $this->espionageActionService->performOperation($this->dominion, 'sabotage_boats', $this->target);
+    }
+
+    public function testSabotageBoats_RoundPerk_AtWar_GainsMastery()
+    {
+        $this->prepareSabotageBoats();
+        $this->createRoundPerk(['key' => 'sabotage_boats_black_op', 'value' => '1']);
+        RealmWar::create([
+            'source_realm_id' => $this->dominion->realm_id,
+            'target_realm_id' => $this->target->realm_id,
+        ]);
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'sabotage_boats', $this->target);
+
+        $this->assertTrue($result['success']);
+        $this->assertGreaterThan(0, $this->dominion->spy_mastery);
+    }
+
+    public function testSabotageBoats_RoundPerk_MovesToBlackOperations()
+    {
+        $espionageCalculator = app(EspionageCalculator::class);
+
+        $this->assertContains('sabotage_boats', $espionageCalculator->getWarOperations($this->dominion)->pluck('key'));
+        $this->assertNotContains('sabotage_boats', $espionageCalculator->getBlackOperations($this->dominion)->pluck('key'));
+
+        $this->createRoundPerk(['key' => 'sabotage_boats_black_op', 'value' => '1']);
+
+        $this->assertNotContains('sabotage_boats', $espionageCalculator->getWarOperations($this->dominion)->pluck('key'));
+        $this->assertContains('sabotage_boats', $espionageCalculator->getBlackOperations($this->dominion)->pluck('key'));
+        $this->assertContains('assassinate_draftees', $espionageCalculator->getBlackOperations($this->dominion)->pluck('key'));
+    }
+
+    /**
+     * Helper: a successful Sabotage Boats setup against a target with unprotected boats.
+     */
+    protected function prepareSabotageBoats(): void
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->military_spies = 5000;
+        $this->dominion->spy_mastery = 0;
+        $this->target->military_spies = 5000;
+        $this->target->resource_boats = 1000;
+        $this->target->building_dock = 0;
+    }
+
+    /**
+     * Helper: adds a round perk and reloads it onto the attacker's round.
+     *
+     * @param array<string, mixed> $attributes
+     */
+    protected function createRoundPerk(array $attributes): void
+    {
+        app(RoundPerkService::class)->create($this->round, $attributes);
+        $this->dominion->round->load('perks');
     }
 
     /**
