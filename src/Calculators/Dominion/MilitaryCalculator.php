@@ -231,7 +231,7 @@ class MilitaryCalculator
             $multiplier += $dominion->hero->getPerkMultiplier('offense');
         }
 
-        // Ships outfitted for war
+        // Warships
         if ($dominion->calc !== null && !isset($dominion->calc['invasion'])) {
             if (isset($dominion->calc['ships_percent'])) {
                 $multiplier += $this->shipCalculator->getOffensivePowerMultiplierForShipsPercentage((float)$dominion->calc['ships_percent']);

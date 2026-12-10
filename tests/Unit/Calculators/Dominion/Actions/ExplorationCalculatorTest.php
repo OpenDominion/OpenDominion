@@ -7,7 +7,6 @@ use Mockery\Mock;
 use OpenDominion\Calculators\Dominion\Actions\ExplorationCalculator;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
-use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Race;
 use OpenDominion\Services\Dominion\GuardMembershipService;
@@ -31,9 +30,6 @@ class ExplorationCalculatorTest extends AbstractBrowserKitTestCase
     /** @var Mock|GuardMembershipService */
     protected $guardMembershipService;
 
-    /** @var Mock|ShipCalculator */
-    protected $shipCalculator;
-
     /** @var Mock|ExplorationCalculator */
     protected $sut;
 
@@ -49,9 +45,7 @@ class ExplorationCalculatorTest extends AbstractBrowserKitTestCase
             $this->heroCalculator = m::mock(HeroCalculator::class),
             $this->landCalculator = m::mock(LandCalculator::class),
             $this->guardMembershipService = m::mock(GuardMembershipService::class),
-            $this->shipCalculator = m::mock(ShipCalculator::class),
         ])->makePartial();
-        $this->shipCalculator->shouldReceive('getExplorePlatinumCostReduction')->andReturn(0.0)->byDefault();
     }
 
     #[DataProvider('getPlatinumCostProvider')]

@@ -96,10 +96,10 @@ class NotificationHelper
                 'iconClass' => 'ra ra-muscle-up text-green',
             ],
             'expedition_completed' => [
-                'label' => 'Expedition completed',
+                'label' => 'Treasure hunt returned',
                 'defaults' => ['email' => false, 'ingame' => true],
-                'route' => route('dominion.explore'),
-                'iconClass' => 'fa fa-ship text-green',
+                'route' => route('dominion.relics'),
+                'iconClass' => 'fa-solid fa-sailboat text-green',
             ],
             'returning_completed' => [
                 'label' => 'Units returned from battle',
@@ -374,12 +374,28 @@ class NotificationHelper
                 );
 
             case 'hourly_dominion.expedition_completed':
-                $ships = array_sum($data);
+                $finds = [];
+                if (!empty($data['maps'])) {
+                    $finds[] = sprintf('%s %s', number_format($data['maps']), Str::plural('treasure map', $data['maps']));
+                }
+                if (!empty($data['relics'])) {
+                    $finds[] = sprintf(
+                        '%s %s',
+                        number_format($data['relics']),
+                        strtolower(config($data['relics'] === 1 ? 'relics.name_singular' : 'relics.name_plural'))
+                    );
+                }
+                foreach ($data['resources'] ?? [] as $resource => $amount) {
+                    if ($amount > 0) {
+                        $finds[] = sprintf('%s %s', number_format($amount), str_replace('resource_', '', $resource));
+                    }
+                }
 
                 return sprintf(
-                    'Your expedition of %s %s has completed.',
-                    number_format($ships),
-                    Str::plural('ship', $ships)
+                    'Your treasure hunt returned%s.%s%s',
+                    empty($finds) ? ' empty-handed' : ' with ' . Str::replaceLast(', ', ' and ', implode(', ', $finds)),
+                    !empty($data['overflow']) ? ' Treasure that did not fit your inventory was traded for resources.' : '',
+                    !empty($data['searchStopped']) ? ' Your inventory is now full, so Search has been turned off.' : ''
                 );
 
             case 'hourly_dominion.returning_completed':

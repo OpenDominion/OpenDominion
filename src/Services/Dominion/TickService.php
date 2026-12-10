@@ -257,6 +257,7 @@ class TickService
                     'dominions.resource_tech' => DB::raw('dominions.resource_tech + dominion_tick.resource_tech'),
                     'dominions.resource_boats' => DB::raw('dominions.resource_boats + dominion_tick.resource_boats'),
                     'dominions.resource_ships' => DB::raw('dominions.resource_ships + dominion_tick.resource_ships'),
+                    'dominions.resource_warships' => DB::raw('dominions.resource_warships + dominion_tick.resource_warships'),
                     'dominions.improvement_science' => DB::raw('dominions.improvement_science + dominion_tick.improvement_science'),
                     'dominions.improvement_keep' => DB::raw('dominions.improvement_keep + dominion_tick.improvement_keep'),
                     'dominions.improvement_forges' => DB::raw('dominions.improvement_forges + dominion_tick.improvement_forges'),
@@ -307,6 +308,7 @@ class TickService
                     'dominions.stat_total_tech_production' => DB::raw('dominions.stat_total_tech_production + dominion_tick.resource_tech'),
                     'dominions.stat_total_boat_production' => DB::raw('dominions.stat_total_boat_production + dominion_tick.resource_boat_production'),
                     'dominions.stat_total_ship_production' => DB::raw('dominions.stat_total_ship_production + dominion_tick.resource_ship_production'),
+                    'dominions.stat_total_warship_production' => DB::raw('dominions.stat_total_warship_production + dominion_tick.resource_warship_production'),
                     'dominions.stat_total_food_decay' => DB::raw('dominions.stat_total_food_decay + dominion_tick.resource_food_decay'),
                     'dominions.stat_total_lumber_decay' => DB::raw('dominions.stat_total_lumber_decay + dominion_tick.resource_lumber_decay'),
                     'dominions.stat_total_mana_decay' => DB::raw('dominions.stat_total_mana_decay + dominion_tick.resource_mana_decay'),
@@ -373,6 +375,7 @@ class TickService
         foreach ($dominions as $dominion) {
             DB::transaction(function () use ($dominion, $relicsAtMaxValue) {
                 $this->processRelics($dominion, $relicsAtMaxValue->get($dominion->id));
+                $this->processTreasureHunt($dominion);
 
                 if (!empty($dominion->tick->starvation_casualties)) {
                     $this->notificationService->queueNotification(
@@ -578,6 +581,7 @@ class TickService
                             'resource_tech' => 'stat_total_tech_production',
                             'resource_boat_production' => 'stat_total_boat_production',
                             'resource_ship_production' => 'stat_total_ship_production',
+                            'resource_warship_production' => 'stat_total_warship_production',
                             'resource_food_decay' => 'stat_total_food_decay',
                             'resource_lumber_decay' => 'stat_total_lumber_decay',
                             'resource_mana_decay' => 'stat_total_mana_decay'
@@ -855,6 +859,39 @@ class TickService
     }
 
     /**
+     * Pays out a treasure hunt whose ships returned this tick: its maps and relics from relic
+     * tracking, plus the resources the queue just delivered. Runs before cleanupQueues removes
+     * the finished queue rows, and replaces their generic completion notification.
+     */
+    protected function processTreasureHunt(Dominion $dominion): void
+    {
+        $finished = DB::table('dominion_queue')
+            ->where('dominion_id', $dominion->id)
+            ->where('source', 'expedition')
+            ->where('hours', '<=', 0)
+            ->get();
+
+        if ($finished->where('resource', 'resource_ships')->isEmpty()) {
+            return;
+        }
+
+        $haul = $this->relicService->completeTreasureHunt($dominion);
+
+        $resources = $finished->where('resource', '!=', 'resource_ships')->pluck('amount', 'resource')->all();
+        foreach ($haul['overflow'] as $resource => $amount) {
+            $resources[$resource] = ($resources[$resource] ?? 0) + $amount;
+        }
+
+        $this->notificationService->queueNotification('expedition_completed', [
+            'maps' => count($haul['maps']),
+            'relics' => count($haul['relics']),
+            'overflow' => !empty($haul['overflow']),
+            'resources' => $resources,
+            'searchStopped' => $haul['searchStopped'],
+        ]);
+    }
+
+    /**
      * Race-driven hourly unit production. Each unit perk `summons_unit` value
      * `target_slot,units_per_source,cap_per_source` means each source unit at
      * home produces 1 target unit per `units_per_source` per hour, capped at
@@ -950,6 +987,8 @@ class TickService
 
         foreach ($finished->groupBy('source') as $source => $group) {
             if ($source === 'operations') continue;
+            // processTreasureHunt sends its own notification with the haul
+            if ($source === 'expedition') continue;
 
             $resources = [];
             foreach ($group as $row) {
@@ -1058,8 +1097,8 @@ class TickService
             ->where('hours', '=', 1)
             ->get();
 
-        // Ships returning from an expedition or war are retired, not delivered
-        $incomingQueue = $incomingQueue->reject(fn ($row) => $row->resource === 'resource_ships');
+        // Ships returning from a treasure hunt or war are retired, not delivered
+        $incomingQueue = $incomingQueue->reject(fn ($row) => in_array($row->resource, ['resource_ships', 'resource_warships'], true));
 
         foreach ($incomingQueue as $row) {
             $tick->{$row->resource} += $row->amount;
@@ -1095,9 +1134,12 @@ class TickService
         $tick->resource_tech += $this->productionCalculator->getTechProduction($dominion);
         $tick->resource_boats += $this->productionCalculator->getBoatProduction($dominion);
         $tick->resource_boat_production += $this->productionCalculator->getBoatProduction($dominion);
-        $shipsReadied = $this->shipCalculator->getShipsReadiedPerHour($dominion);
-        $tick->resource_ships += $shipsReadied;
-        $tick->resource_ship_production += $shipsReadied;
+        $treasureShipsReadied = $this->shipCalculator->getTreasureShipsReadiedPerHour($dominion);
+        $tick->resource_ships += $treasureShipsReadied;
+        $tick->resource_ship_production += $treasureShipsReadied;
+        $warshipsReadied = $this->shipCalculator->getWarshipsReadiedPerHour($dominion);
+        $tick->resource_warships += $warshipsReadied;
+        $tick->resource_warship_production += $warshipsReadied;
         $tick->resource_food_production += $this->productionCalculator->getFoodProduction($dominion);
         $tick->resource_food_decay += $this->productionCalculator->getFoodDecay($dominion);
         // Special case for Alchemist Flame

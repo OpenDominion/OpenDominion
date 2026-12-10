@@ -85,7 +85,7 @@ class InvadeCalculationService
      * @param Dominion|null $target
      * @param array $units
      * @param array $calc
-     * @param int|null $ships Ships outfitted for war with the attack
+     * @param int|null $ships Warships sent with the attack
      * @return array
      */
     public function calculate(Dominion $dominion, Dominion|null $target, array|null $units, array|null $calc, int|null $ships = null): array
@@ -151,7 +151,7 @@ class InvadeCalculationService
         // Ships only add offense to the force being sent
         $shipsSent = 0;
         if (!isset($calc['wonder'])) {
-            $shipsSent = min(max(0, (int)$ships), $this->shipCalculator->getShipsAvailable($dominion));
+            $shipsSent = min(max(0, (int)$ships), $this->shipCalculator->getWarshipsAvailable($dominion));
         }
         $this->calculationResult['ships_offense'] = $this->shipCalculator->getOffensivePowerMultiplier($dominion, $shipsSent) * 100;
         $dominion->shipsSent = $shipsSent;

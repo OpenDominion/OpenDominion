@@ -284,7 +284,7 @@
                                 @endif
                                 @if (isset($event->data['attacker']['shipsSent']))
                                     <p class="text-center">
-                                        {{ number_format($event->data['attacker']['shipsSent']) }} {{ Str::plural('ship', $event->data['attacker']['shipsSent']) }} outfitted for war added {{ number_format($event->data['attacker']['shipsOffense'], 2) }}% offensive power.
+                                        {{ number_format($event->data['attacker']['shipsSent']) }} {{ Str::plural('warship', $event->data['attacker']['shipsSent']) }} added {{ number_format($event->data['attacker']['shipsOffense'], 2) }}% offensive power.
                                     </p>
                                 @endif
                                 @if (isset($event->data['attacker']['shipsCargo']))

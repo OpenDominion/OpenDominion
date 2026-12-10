@@ -112,6 +112,7 @@ class AdvisorsController extends AbstractController
             'tech' => $dominion->resource_tech,
             'boats' => round($dominion->resource_boats, 2),
             'ships' => round($dominion->resource_ships, 2),
+            'warships' => round($dominion->resource_warships, 2),
         ];
     }
 
@@ -214,7 +215,8 @@ class AdvisorsController extends AbstractController
                 'gems' => $this->productionCalculator->getGemProduction($dominion),
                 'tech' => $this->productionCalculator->getTechProduction($dominion),
                 'boats' => round($this->productionCalculator->getBoatProduction($dominion), 2),
-                'ships' => round($this->shipCalculator->getShipsReadiedPerHour($dominion), 3),
+                'ships' => round($this->shipCalculator->getTreasureShipsReadiedPerHour($dominion), 3),
+                'warships' => round($this->shipCalculator->getWarshipsReadiedPerHour($dominion), 3),
             ],
             'consumption' => [
                 'food' => (int) round($this->productionCalculator->getFoodConsumption($dominion)),

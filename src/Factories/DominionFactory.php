@@ -280,6 +280,7 @@ class DominionFactory
             'resource_tech' => $startingAttributes['resource_tech'],
             'resource_boats' => $startingAttributes['resource_boats'],
             'resource_ships' => 0,
+            'resource_warships' => 0,
 
             'improvement_science' => 0,
             'improvement_keep' => 0,
@@ -603,6 +604,7 @@ class DominionFactory
             'resource_tech' => 0,
             'resource_boats' => 0,
             'resource_ships' => 0,
+            'resource_warships' => 0,
 
             'improvement_science' => 0,
             'improvement_keep' => 0,
@@ -726,6 +728,7 @@ class DominionFactory
             'resource_tech' => 0,
             'resource_boats' => 0,
             'resource_ships' => 0,
+            'resource_warships' => 0,
 
             'improvement_science' => 0,
             'improvement_keep' => 0,

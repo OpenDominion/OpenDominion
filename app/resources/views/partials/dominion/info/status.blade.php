@@ -172,14 +172,24 @@
                     </td>
                     <td>{{ number_format(rfloor($data['resource_boats'])) }}</td>
                 </tr>
-                @if (array_key_exists('resource_ships', $data) && ($data['resource_ships'] >= 1 || (isset($selectedDominion) && app(\OpenDominion\Calculators\Dominion\ShipCalculator::class)->isEnabled($selectedDominion))))
+                @if (array_key_exists('resource_ships', $data) && ($data['resource_ships'] >= 1 || app(\OpenDominion\Calculators\Dominion\ShipCalculator::class)->isTreasureHuntEnabled()))
                     <tr>
                         <td>
                             <span data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $miscHelper->getResourceHelpString('ships') }}">
-                                Ships:
+                                Treasure Ships:
                             </span>
                         </td>
                         <td>{{ number_format(rfloor($data['resource_ships'])) }}</td>
+                    </tr>
+                @endif
+                @if (array_key_exists('resource_warships', $data) && ($data['resource_warships'] >= 1 || (isset($selectedDominion) && app(\OpenDominion\Calculators\Dominion\ShipCalculator::class)->isWarshipsEnabled($selectedDominion))))
+                    <tr>
+                        <td>
+                            <span data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $miscHelper->getResourceHelpString('warships') }}">
+                                Warships:
+                            </span>
+                        </td>
+                        <td>{{ number_format(rfloor($data['resource_warships'])) }}</td>
                     </tr>
                 @endif
                 @php $spa = array_get($data, 'spa', -1); @endphp

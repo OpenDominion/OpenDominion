@@ -155,12 +155,11 @@ Attack range for invasions.
 - `canPerform()` - spy/wizard strength >= 30
 
 ### ShipCalculator
-Ships readied by Shipyards (see GAME_SYSTEMS.md, Ships). Depends only on `BuildingHelper`, `LandCalculator` and `QueueService`, because `MilitaryCalculator` and `ExplorationCalculator` depend on it.
-- Constants: `PRODUCTION_PER_SHIPYARD` 0.025, `MAX_PER_SHIPYARD` 1, `MAX_SHIPYARD_PERCENTAGE` 20, `CARGO`, `EXPEDITION_HOURS` / `RETURN_HOURS` 12, `OFFENSE_PER_SHIP_PERCENT` 2, `MAX_OFFENSE` 0.40, `EXPLORE_DISCOUNT_PER_SHIP_PERCENT` 2, `MAX_EXPLORE_DISCOUNT` 0.40
-- `getEffectiveShipyards()` (shipyards owned, up to 20% of total land), used by `getMaxShips()` and production
-- `getShipsReadiedPerHour()` (capped by ships at home; ships away do not count), `getShipsAvailable()` (whole ships at home), `getShipsOnExpedition()` / `getShipsAtWar()` (queue totals)
-- `getOffensivePowerMultiplier(d, ships)` / `getOffensivePowerMultiplierForShipsPercentage(pct)`, `getExplorePlatinumCostReduction()`, `getCargo()`, `getReturnHours()`
-- `isEnabled()` (shipyards enabled in the round), `showShips()` (enabled, or has ships at home or away)
+Warships (Shipyards) and treasure ships (Factories); see GAME_SYSTEMS.md, Ships. Constructor deps: `BuildingHelper`, `ConstructionCalculator`, `LandCalculator`, `QueueService`, `RelicHelper`. `RelicCalculator` is resolved on use (`getRelicCalculator()`), because `MilitaryCalculator` depends on this class and `RelicCalculator` on `MilitaryCalculator`.
+- Constants: `PRODUCTION_PER_BUILDING` 0.025, `MAX_PER_BUILDING` 1, `MAX_SHIPYARD_PERCENTAGE` 20, `MAX_FACTORY_PERCENTAGE` 10, `CARGO`, `RETURN_HOURS` / `HUNT_HOURS` 12, `OFFENSE_PER_SHIP_PERCENT` 2, `MAX_OFFENSE` 0.40, `TREASURE_VALUE_BASE` 4.2 / `_DAY_OFFSET` 2 / `_COST_EXPONENT` 1.5, `MAP_VALUE_MULTIPLIER` 2, `TREASURE_RESOURCE_VALUES` (ore 1, lumber 1, gems 3)
+- Warships: `isWarshipsEnabled()`, `showWarships()`, `getEffectiveShipyards()`, `getMaxWarships()`, `getWarshipsAvailable()`, `getWarshipsAtWar()`, `getWarshipsReadiedPerHour()`, `getOffensivePowerMultiplier(d, warships)` / `getOffensivePowerMultiplierForShipsPercentage(pct)`, `getCargo()`, `getReturnHours()`
+- Treasure ships: `isTreasureHuntEnabled()`, `showTreasureShips()`, `getEffectiveFactories()`, `getMaxTreasureShips()`, `getTreasureShipsAvailable()`, `getTreasureShipsAtSea()`, `hasHuntAtSea()`, `getHuntHoursRemaining()`, `getTreasureShipsReadiedPerHour()`
+- Treasure value: `getTreasureFactoryValue()`, `getTreasureHaulValue(d, ships)`, `getRelicValue(rarity)` (median), `getMapValue(rarity)`, `spendTreasureValue(value, finderRarity, rollUpgrades)`, `getTreasureHaulEstimate()`, `splitTreasureResources(value)` (random)
 
 ## Action Calculators (`src/Calculators/Actions/`)
 
@@ -174,7 +173,6 @@ Exploration costs (complex scaling formula).
 - `getPlatinumCost()` scales with total land
 - `getDrafteeCost()` per acre
 - `getMoraleDrop()` penalty
-- `getPlatinumCostMultiplier()` includes `ShipCalculator::getExplorePlatinumCostReduction()` (ships on expedition)
 
 ### TrainingCalculator
 Unit training costs and limits.

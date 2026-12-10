@@ -51,6 +51,7 @@ use OpenDominion\Services\Dominion\SelectorService;
  * @property int $resource_tech
  * @property float $resource_boats
  * @property float $resource_ships
+ * @property float $resource_warships
  * @property int $improvement_science
  * @property int $improvement_keep
  * @property int $improvement_spires
@@ -168,6 +169,7 @@ class Dominion extends AbstractModel
         'resource_tech' => 'integer',
         'resource_boats' => 'float',
         'resource_ships' => 'float',
+        'resource_warships' => 'float',
         'improvement_science' => 'integer',
         'improvement_keep' => 'integer',
         'improvement_spires' => 'integer',
@@ -245,7 +247,7 @@ class Dominion extends AbstractModel
     public $calc = null;
 
     /**
-     * Ships outfitted for war with the attack being made or previewed. Not a column:
+     * Warships sent with the attack being made or previewed. Not a column:
      * set by InvadeActionService and InvadeCalculationService, read by MilitaryCalculator.
      */
     public int $shipsSent = 0;

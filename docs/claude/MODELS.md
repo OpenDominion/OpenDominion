@@ -117,7 +117,7 @@ Round-wide perks configured by admins (no perk-type table; `key` is a plain stri
 - **Relations**: `owner` (Dominion via `dominion_id`), `previousOwner`, `round`; `Dominion::relics()`. Has `RelicFactory` (`ownedBy()`, `equipment()`, `treasureMap()`, `bound()`, `listed()`, `sold()`)
 
 ### RelicTracking (`relic_tracking`)
-- One row per dominion: `progress` toward the next info-op relic find
+- One row per dominion: `progress` toward the next info-op relic find; `treasure_hunt` (JSON: ships, value, maps and relics by rarity) holds a treasure hunt's haul while it's at sea
 
 ## Hero & Combat Models
 

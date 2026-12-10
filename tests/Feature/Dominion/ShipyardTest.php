@@ -2,11 +2,8 @@
 
 namespace OpenDominion\Tests\Feature\Dominion;
 
-use DB;
-use OpenDominion\Calculators\Dominion\Actions\ExplorationCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
-use OpenDominion\Calculators\Dominion\RelicCalculator;
 use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Helpers\BuildingHelper;
@@ -14,12 +11,10 @@ use OpenDominion\Mappers\Dominion\InfoMapper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\DominionSpell;
 use OpenDominion\Models\Race;
-use OpenDominion\Models\Relic;
 use OpenDominion\Models\Round;
 use OpenDominion\Models\Spell;
 use OpenDominion\Services\Dominion\Actions\ConstructActionService;
 use OpenDominion\Services\Dominion\Actions\InvadeActionService;
-use OpenDominion\Services\Dominion\Actions\ShipActionService;
 use OpenDominion\Services\Dominion\QueueService;
 use OpenDominion\Services\Dominion\TickService;
 use OpenDominion\Services\RoundPerkService;
@@ -58,8 +53,8 @@ class ShipyardTest extends AbstractTestCase
         $buildingHelper = app(BuildingHelper::class);
 
         $this->assertTrue($buildingHelper->isDisabledByDefault('shipyard'));
-        $this->assertFalse($this->shipCalculator->isEnabled($this->dominion));
-        $this->assertFalse($this->shipCalculator->showShips($this->dominion));
+        $this->assertFalse($this->shipCalculator->isWarshipsEnabled($this->dominion));
+        $this->assertFalse($this->shipCalculator->showWarships($this->dominion));
 
         $this->dominion->land_water += 20;
         $this->dominion->resource_platinum = 1000000;
@@ -75,276 +70,78 @@ class ShipyardTest extends AbstractTestCase
     {
         $this->enableShipyards();
 
-        $this->assertTrue($this->shipCalculator->isEnabled($this->dominion));
-        $this->assertTrue($this->shipCalculator->showShips($this->dominion));
+        $this->assertTrue($this->shipCalculator->isWarshipsEnabled($this->dominion));
+        $this->assertTrue($this->shipCalculator->showWarships($this->dominion));
         $this->assertContains('shipyard', app(BuildingHelper::class)->getConstructableBuildingTypesByRace($this->dominion)['water']);
     }
 
-    public function testShipsReadiedStayUsableWhenShipyardsAreDisabled(): void
+    public function testWarshipsReadiedStayUsableWhenShipyardsAreDisabled(): void
     {
-        $this->dominion->resource_ships = 1;
+        $this->dominion->resource_warships = 1;
 
-        $this->assertFalse($this->shipCalculator->isEnabled($this->dominion));
-        $this->assertTrue($this->shipCalculator->showShips($this->dominion));
+        $this->assertFalse($this->shipCalculator->isWarshipsEnabled($this->dominion));
+        $this->assertTrue($this->shipCalculator->showWarships($this->dominion));
     }
 
-    public function testShipyardsReadyShipsEachTick(): void
+    public function testShipyardsReadyWarshipsEachTick(): void
     {
-        $this->setShips(shipyards: 40, ships: 0);
+        $this->setWarships(shipyards: 40, warships: 0);
 
         $this->tick();
 
-        $this->assertEqualsWithDelta(1.0, $this->dominion->resource_ships, 0.0001);
-        $this->assertEqualsWithDelta(1.0, $this->dominion->stat_total_ship_production, 0.0001);
+        $this->assertEqualsWithDelta(1.0, $this->dominion->resource_warships, 0.0001);
+        $this->assertEqualsWithDelta(1.0, $this->dominion->stat_total_warship_production, 0.0001);
     }
 
     public function testShipProductionStopsAtOneShipPerShipyard(): void
     {
-        $this->setShips(shipyards: 40, ships: 39.5);
+        $this->setWarships(shipyards: 40, warships: 39.5);
 
         $this->tick();
-        $this->assertEqualsWithDelta(40, $this->dominion->resource_ships, 0.0001);
+        $this->assertEqualsWithDelta(40, $this->dominion->resource_warships, 0.0001);
 
         $this->tick();
-        $this->assertEqualsWithDelta(40, $this->dominion->resource_ships, 0.0001);
+        $this->assertEqualsWithDelta(40, $this->dominion->resource_warships, 0.0001);
     }
 
     public function testShipyardsBeyondTheLandCapReadyNoShips(): void
     {
         $totalLand = app(LandCalculator::class)->getTotalLand($this->dominion);
-        $this->setShips(shipyards: $totalLand, ships: 0);
+        $this->setWarships(shipyards: $totalLand, warships: 0);
 
-        $this->assertEqualsWithDelta($totalLand / 200, $this->shipCalculator->getShipsReadiedPerHour($this->dominion), 0.0001);
+        $this->assertEqualsWithDelta($totalLand / 200, $this->shipCalculator->getWarshipsReadiedPerHour($this->dominion), 0.0001);
 
         $this->tick();
 
-        $this->assertEqualsWithDelta($totalLand / 200, $this->dominion->resource_ships, 0.0001);
+        $this->assertEqualsWithDelta($totalLand / 200, $this->dominion->resource_warships, 0.0001);
     }
 
     public function testShipsAtHomeStopAtTheLandCap(): void
     {
         $totalLand = app(LandCalculator::class)->getTotalLand($this->dominion);
         $maxShips = (int)floor($totalLand * ShipCalculator::MAX_SHIPYARD_PERCENTAGE / 100);
-        $this->setShips(shipyards: $totalLand, ships: $maxShips - 0.5);
+        $this->setWarships(shipyards: $totalLand, warships: $maxShips - 0.5);
 
-        $this->assertEquals($maxShips, $this->shipCalculator->getMaxShips($this->dominion));
-
-        $this->tick();
-        $this->assertEqualsWithDelta($maxShips, $this->dominion->resource_ships, 0.0001);
+        $this->assertEquals($maxShips, $this->shipCalculator->getMaxWarships($this->dominion));
 
         $this->tick();
-        $this->assertEqualsWithDelta($maxShips, $this->dominion->resource_ships, 0.0001);
-    }
+        $this->assertEqualsWithDelta($maxShips, $this->dominion->resource_warships, 0.0001);
 
-    public function testShipsAwayDoNotCountTowardTheCap(): void
-    {
-        $this->setShips(shipyards: 50, ships: 50);
-
-        $this->sendExpedition(25);
         $this->tick();
-
-        $this->assertEqualsWithDelta(25 + 50 * ShipCalculator::PRODUCTION_PER_SHIPYARD, $this->dominion->resource_ships, 0.0001);
-        $this->assertEquals(25, $this->shipCalculator->getShipsOnExpedition($this->dominion));
-    }
-
-    public function testShipsAtHomeRefillToTheCapWhileShipsAreAway(): void
-    {
-        $this->setShips(shipyards: 50, ships: 50);
-        $this->sendExpedition(5);
-
-        for ($i = 0; $i < 6; $i++) {
-            $this->tick();
-        }
-
-        $this->assertEqualsWithDelta(50, $this->dominion->resource_ships, 0.0001);
-        $this->assertEquals(5, $this->shipCalculator->getShipsOnExpedition($this->dominion));
-        $this->assertEquals(0, $this->shipCalculator->getShipsReadiedPerHour($this->dominion));
+        $this->assertEqualsWithDelta($maxShips, $this->dominion->resource_warships, 0.0001);
     }
 
     public function testShipsAtWarDoNotCountTowardTheCap(): void
     {
-        $this->setShips(shipyards: 100, ships: 100);
+        $this->setWarships(shipyards: 100, warships: 100);
 
-        $this->invade(ships: 60);
+        $this->invade(warships: 60);
         $this->dominion->load('queues');
-        $this->assertEquals(60, $this->shipCalculator->getShipsAtWar($this->dominion));
+        $this->assertEquals(60, $this->shipCalculator->getWarshipsAtWar($this->dominion));
 
         $this->tick();
 
-        $this->assertEqualsWithDelta(40 + 100 * ShipCalculator::PRODUCTION_PER_SHIPYARD, $this->dominion->resource_ships, 0.0001);
-    }
-
-    public function testShipsDoNotReturnFromExpeditions(): void
-    {
-        $this->setShips(shipyards: 50, ships: 50);
-        $this->sendExpedition(25);
-
-        $ticks = 0;
-        while ($this->shipCalculator->getShipsOnExpedition($this->dominion) > 0 && $ticks < 20) {
-            $this->tick();
-            $this->assertLessThanOrEqual(50, $this->dominion->resource_ships);
-            $ticks++;
-        }
-
-        $this->assertEquals(0, app(QueueService::class)->getExpeditionQueueTotal($this->dominion));
-        $this->assertEqualsWithDelta(
-            25 + $ticks * 50 * ShipCalculator::PRODUCTION_PER_SHIPYARD,
-            $this->dominion->resource_ships,
-            0.0001,
-            'Ships sent out must not be added back'
-        );
-        $this->assertTrue(
-            $this->dominion->notifications->contains(fn ($notification) => $notification->data['type'] === 'expedition_completed')
-        );
-    }
-
-    public function testExpeditionSendsWholeShipsAway(): void
-    {
-        $this->setShips(shipyards: 20, ships: 12.5);
-
-        $result = $this->sendExpedition(10);
-
-        $this->assertEquals(10, $result['data']['ships']);
-        $this->assertEqualsWithDelta(2.5, $this->dominion->resource_ships, 0.0001);
-        $this->assertDatabaseHas('dominion_queue', [
-            'dominion_id' => $this->dominion->id,
-            'source' => 'expedition',
-            'resource' => 'resource_ships',
-            'hours' => ShipCalculator::EXPEDITION_HOURS,
-            'amount' => 10,
-        ]);
-    }
-
-    public function testExpeditionFindsATreasureMapAsItSetsSail(): void
-    {
-        config(['relics.sources.treasure_maps' => true]);
-        $this->setShips(shipyards: 20, ships: 5);
-        $expectedRarity = app(RelicCalculator::class)->getFinderRarity($this->dominion);
-
-        $result = $this->sendExpedition(1);
-
-        $map = Relic::findOrFail($result['data']['treasureMapId']);
-        $this->assertTrue($map->isTreasureMap());
-        $this->assertEquals($this->dominion->id, $map->dominion_id);
-        $this->assertEquals(Relic::SOURCE_EXPEDITION, $map->source);
-        $this->assertEquals($expectedRarity, $map->rarity);
-        $this->assertEquals(Relic::MAP_STATUS_UNSTARTED, $map->mapStatus());
-    }
-
-    public function testExpeditionFindsNoTreasureMapWhenMapsAreOff(): void
-    {
-        config(['relics.sources.treasure_maps' => false]);
-        $this->setShips(shipyards: 20, ships: 5);
-
-        $result = $this->sendExpedition(1);
-
-        $this->assertNull($result['data']['treasureMapId']);
-        $this->assertEquals(0, $this->dominion->relics()->count());
-    }
-
-    public function testExpeditionWithAFullInventoryFindsNothingButStillSails(): void
-    {
-        config(['relics.sources.treasure_maps' => true]);
-        $this->setShips(shipyards: 20, ships: 5);
-        Relic::factory()->ownedBy($this->dominion)->count(config('relics.inventory_cap'))->create();
-
-        $result = $this->sendExpedition(1);
-
-        $this->assertNull($result['data']['treasureMapId']);
-        $this->assertEquals(1, $this->shipCalculator->getShipsOnExpedition($this->dominion));
-    }
-
-    public function testExpeditionFillingTheInventoryTurnsSearchOff(): void
-    {
-        config(['relics.sources.treasure_maps' => true]);
-        $this->setShips(shipyards: 20, ships: 5);
-        Relic::factory()->ownedBy($this->dominion)->count(config('relics.inventory_cap') - 1)->create();
-        $this->dominion->settings = ['relics' => ['search_intensity' => 2]];
-        $this->dominion->save();
-
-        $result = $this->sendExpedition(1);
-
-        $this->assertNotNull($result['data']['treasureMapId']);
-        $this->assertEquals(0, $this->dominion->fresh()->getSetting('relics.search_intensity'));
-    }
-
-    public function testExpeditionRefusesMoreShipsThanReadied(): void
-    {
-        $this->setShips(shipyards: 20, ships: 12.5);
-
-        $this->expectException(GameException::class);
-
-        $this->sendExpedition(13);
-    }
-
-    public function testOnlyOneExpeditionCanBeAtSea(): void
-    {
-        $this->setShips(shipyards: 20, ships: 10);
-        $this->sendExpedition(5);
-
-        try {
-            $this->sendExpedition(5);
-            $this->fail('A second expedition should not set sail');
-        } catch (GameException $e) {
-            $this->assertEquals(5, $this->shipCalculator->getShipsOnExpedition($this->dominion));
-            $this->assertEqualsWithDelta(5, $this->dominion->fresh()->resource_ships, 0.0001);
-        }
-    }
-
-    public function testAnotherExpeditionCanSailOnceTheLastReturns(): void
-    {
-        $this->setShips(shipyards: 20, ships: 10);
-        $this->sendExpedition(5);
-        DB::table('dominion_queue')->where('dominion_id', $this->dominion->id)->where('source', 'expedition')->delete();
-        $this->dominion->load('queues');
-
-        $result = $this->sendExpedition(5);
-
-        $this->assertEquals(5, $result['data']['ships']);
-    }
-
-    public function testExplorePageDisablesSailingWhileAnExpeditionIsAtSea(): void
-    {
-        $this->setShips(shipyards: 20, ships: 10);
-        $this->sendExpedition(5);
-        $this->selectDominion($this->dominion);
-
-        $html = $this->get(route('dominion.explore'))->assertOk()->getContent();
-
-        $this->assertMatchesRegularExpression('/<button type="submit"[^>]*\sdisabled>Set Sail<\/button>/', $html);
-    }
-
-    public function testExpeditionRefusesZeroShips(): void
-    {
-        $this->setShips(shipyards: 20, ships: 12.5);
-
-        $this->expectException(GameException::class);
-
-        $this->sendExpedition(0);
-    }
-
-    public function testShipsOnExpeditionReduceExplorePlatinumCost(): void
-    {
-        $explorationCalculator = app(ExplorationCalculator::class);
-        $totalLand = app(LandCalculator::class)->getTotalLand($this->dominion);
-        $ships = (int)floor($totalLand * 0.05);
-        $this->setShips(shipyards: $ships, ships: $ships);
-
-        $multiplierBefore = $explorationCalculator->getPlatinumCostMultiplier($this->dominion);
-        $this->sendExpedition($ships);
-
-        $expectedReduction = $ships / $totalLand * ShipCalculator::EXPLORE_DISCOUNT_PER_SHIP_PERCENT;
-        $this->assertEqualsWithDelta($expectedReduction, $this->shipCalculator->getExplorePlatinumCostReduction($this->dominion), 0.0001);
-        $this->assertEqualsWithDelta($multiplierBefore - $expectedReduction, $explorationCalculator->getPlatinumCostMultiplier($this->dominion), 0.0001);
-    }
-
-    public function testExplorePlatinumCostReductionIsCapped(): void
-    {
-        $totalLand = app(LandCalculator::class)->getTotalLand($this->dominion);
-        app(QueueService::class)->queueResources('expedition', $this->dominion, ['resource_ships' => $totalLand], 12);
-        $this->dominion->load('queues');
-
-        $this->assertEquals(ShipCalculator::MAX_EXPLORE_DISCOUNT, $this->shipCalculator->getExplorePlatinumCostReduction($this->dominion));
+        $this->assertEqualsWithDelta(40 + 100 * ShipCalculator::PRODUCTION_PER_BUILDING, $this->dominion->resource_warships, 0.0001);
     }
 
     public function testShipsSentAddOffensivePowerUpToTheCap(): void
@@ -377,17 +174,17 @@ class ShipyardTest extends AbstractTestCase
 
     public function testInvadingWithShipsUsesThemAndBringsBackCargo(): void
     {
-        $this->setShips(shipyards: 100, ships: 100);
+        $this->setWarships(shipyards: 100, warships: 100);
 
-        $result = $this->invade(ships: 60);
+        $result = $this->invade(warships: 60);
 
         $this->assertTrue($result['result']['success'], 'Fixture assumption: the invasion lands');
         $this->assertEquals(60, $result['attacker']['shipsSent']);
         $this->assertEquals(60 * ShipCalculator::CARGO['ore'], $result['attacker']['shipsCargo']['resource_ore']);
-        $this->assertEqualsWithDelta(40, $this->dominion->resource_ships, 0.0001);
+        $this->assertEqualsWithDelta(40, $this->dominion->resource_warships, 0.0001);
         $this->assertEquals(0, $this->dominion->shipsSent);
 
-        $this->assertQueued('resource_ships', 60, ShipCalculator::RETURN_HOURS);
+        $this->assertQueued('resource_warships', 60, ShipCalculator::RETURN_HOURS);
         $this->assertQueued('resource_ore', 60 * ShipCalculator::CARGO['ore'], ShipCalculator::RETURN_HOURS);
         $this->assertQueued('resource_lumber', 60 * ShipCalculator::CARGO['lumber'], ShipCalculator::RETURN_HOURS);
         $this->assertQueued('resource_gems', 60 * ShipCalculator::CARGO['gems'], ShipCalculator::RETURN_HOURS);
@@ -395,7 +192,7 @@ class ShipyardTest extends AbstractTestCase
 
     public function testShipsReturnFasterWithFasterReturnSpells(): void
     {
-        $this->setShips(shipyards: 100, ships: 100);
+        $this->setWarships(shipyards: 100, warships: 100);
         DominionSpell::create([
             'dominion_id' => $this->dominion->id,
             'spell_id' => Spell::where('key', 'blustery_gale')->firstOrFail()->id,
@@ -406,18 +203,18 @@ class ShipyardTest extends AbstractTestCase
         $returnHours = ShipCalculator::RETURN_HOURS - $this->dominion->getSpellPerkValue('faster_return');
         $this->assertLessThan(ShipCalculator::RETURN_HOURS, $returnHours, 'Fixture assumption: the spell speeds up returns');
 
-        $this->invade(ships: 10);
+        $this->invade(warships: 10);
 
-        $this->assertQueued('resource_ships', 10, $returnHours);
+        $this->assertQueued('resource_warships', 10, $returnHours);
         $this->assertQueued('resource_ore', 10 * ShipCalculator::CARGO['ore'], $returnHours);
     }
 
     public function testShipsAddOffensivePowerToTheInvasion(): void
     {
-        $this->setShips(shipyards: 100, ships: 100);
+        $this->setWarships(shipyards: 100, warships: 100);
 
-        $withoutShips = $this->invade(ships: 0, target: $this->createTarget());
-        $withShips = $this->invade(ships: 60, target: $this->createTarget());
+        $withoutShips = $this->invade(warships: 0, target: $this->createTarget());
+        $withShips = $this->invade(warships: 60, target: $this->createTarget());
 
         $this->assertArrayNotHasKey('shipsSent', $withoutShips['attacker']);
         $this->assertGreaterThan($withoutShips['attacker']['op'], $withShips['attacker']['op']);
@@ -425,78 +222,87 @@ class ShipyardTest extends AbstractTestCase
 
     public function testFailedInvasionUsesShipsWithoutCargo(): void
     {
-        $this->setShips(shipyards: 100, ships: 100);
+        $this->setWarships(shipyards: 100, warships: 100);
 
-        $result = $this->invade(ships: 30, targetDefenders: 22000);
+        $result = $this->invade(warships: 30, targetDefenders: 22000);
 
         $this->assertFalse($result['result']['success'], 'Fixture assumption: the invasion fails');
         $this->assertEquals(30, $result['attacker']['shipsSent']);
         $this->assertArrayNotHasKey('shipsCargo', $result['attacker']);
-        $this->assertEqualsWithDelta(70, $this->dominion->resource_ships, 0.0001);
-        $this->assertQueued('resource_ships', 30, ShipCalculator::RETURN_HOURS);
+        $this->assertEqualsWithDelta(70, $this->dominion->resource_warships, 0.0001);
+        $this->assertQueued('resource_warships', 30, ShipCalculator::RETURN_HOURS);
         $this->assertEquals(0, app(QueueService::class)->getInvasionQueueTotalByResource($this->dominion->fresh(), 'resource_gems'));
     }
 
     public function testInvadingWithMoreShipsThanReadiedIsRefused(): void
     {
-        $this->setShips(shipyards: 10, ships: 9.9);
+        $this->setWarships(shipyards: 10, warships: 9.9);
 
         try {
-            $this->invade(ships: 10);
+            $this->invade(warships: 10);
             $this->fail('Expected the invasion to be refused');
         } catch (GameException $e) {
             $this->assertEquals(0, $this->dominion->shipsSent);
-            $this->assertEqualsWithDelta(9.9, $this->dominion->fresh()->resource_ships, 0.0001);
+            $this->assertEqualsWithDelta(9.9, $this->dominion->fresh()->resource_warships, 0.0001);
         }
     }
 
-    public function testShipsAwayAreNotRevealed(): void
+    public function testWarshipsAtWarAreNotRevealed(): void
     {
-        $this->setShips(shipyards: 50, ships: 50);
-        $this->sendExpedition(20);
-        app(QueueService::class)->queueResources('invasion', $this->dominion, ['resource_ships' => 10], 9);
+        $this->setWarships(shipyards: 50, warships: 30);
+        app(QueueService::class)->queueResources('invasion', $this->dominion, ['resource_warships' => 10], 9);
         $this->dominion->load('queues');
 
         $infoMapper = app(InfoMapper::class);
 
-        $this->assertEqualsWithDelta(30, $infoMapper->mapStatus($this->dominion, false)['resource_ships'], 0.0001);
-        $this->assertArrayNotHasKey('ships', $infoMapper->mapResources($this->dominion)['incoming'] ?? []);
+        $this->assertEqualsWithDelta(30, $infoMapper->mapStatus($this->dominion, false)['resource_warships'], 0.0001);
+        $this->assertArrayNotHasKey('warships', $infoMapper->mapResources($this->dominion)['incoming'] ?? []);
     }
 
-    public function testStatusTableRendersOldClearSightsWithoutShips(): void
+    public function testInvadingUsesWarshipsNotTreasureShips(): void
+    {
+        $this->setWarships(shipyards: 100, warships: 100);
+        $this->dominion->resource_ships = 25;
+        $this->dominion->save();
+
+        $this->invade(warships: 60);
+
+        $this->assertEqualsWithDelta(25, $this->dominion->resource_ships, 0.0001);
+        $this->assertEqualsWithDelta(40, $this->dominion->resource_warships, 0.0001);
+    }
+
+    public function testStatusTableRendersOldClearSightsWithoutWarships(): void
     {
         $this->enableShipyards();
         $this->selectDominion($this->dominion);
         $data = app(InfoMapper::class)->mapStatus($this->dominion, false);
-        $shipsHelp = e(app(\OpenDominion\Helpers\MiscHelper::class)->getResourceHelpString('ships'));
+        $warshipsHelp = e(app(\OpenDominion\Helpers\MiscHelper::class)->getResourceHelpString('warships'));
 
-        $this->assertStringContainsString($shipsHelp, $this->renderStatus($data));
+        $this->assertStringContainsString($warshipsHelp, $this->renderStatus($data));
 
-        unset($data['resource_ships']);
-        $this->assertStringNotContainsString($shipsHelp, $this->renderStatus($data));
+        unset($data['resource_warships']);
+        $this->assertStringNotContainsString($warshipsHelp, $this->renderStatus($data));
     }
 
-    public function testExploreAndInvadePagesHideShipsWhenShipyardsAreDisabled(): void
+    public function testInvadePageHidesWarshipsWhenShipyardsAreDisabled(): void
     {
         $this->selectDominion($this->dominion);
 
-        $this->get(route('dominion.explore'))->assertOk()->assertDontSee(route('dominion.explore.expedition'));
         $this->get(route('dominion.invade'))->assertOk()->assertDontSee('name="ships"', false);
     }
 
-    public function testExploreAndInvadePagesOfferShipsWhenShipyardsAreEnabled(): void
+    public function testInvadePageOffersWarshipsWhenShipyardsAreEnabled(): void
     {
         $this->enableShipyards();
         $this->selectDominion($this->dominion);
 
-        $this->get(route('dominion.explore'))->assertOk()->assertSee(route('dominion.explore.expedition'));
         $this->get(route('dominion.invade'))->assertOk()->assertSee('name="ships"', false);
     }
 
-    public function testInvadePageDefaultsToAllShipsReadied(): void
+    public function testInvadePageDefaultsToAllWarshipsReadied(): void
     {
         $this->enableShipyards();
-        $this->setShips(shipyards: 40, ships: 20.5);
+        $this->setWarships(shipyards: 40, warships: 20.5);
         $this->selectDominion($this->dominion);
 
         $html = $this->get(route('dominion.invade'))->assertOk()->getContent();
@@ -504,20 +310,9 @@ class ShipyardTest extends AbstractTestCase
         $this->assertMatchesRegularExpression('/<input[^>]*name="ships"[^>]*value="20"/s', $html);
     }
 
-    public function testExplorePageDefaultsToAllShipsAvailable(): void
-    {
-        $this->enableShipyards();
-        $this->setShips(shipyards: 40, ships: 12.5);
-        $this->selectDominion($this->dominion);
-
-        $html = $this->get(route('dominion.explore'))->assertOk()->getContent();
-
-        $this->assertMatchesRegularExpression('/<input[^>]*name="ships"[^>]*value="12"/s', $html);
-    }
-
     public function testInvasionCalculationReportsShipOffenseOnly(): void
     {
-        $this->setShips(shipyards: 40, ships: 20);
+        $this->setWarships(shipyards: 40, warships: 20);
         $this->dominion->military_unit4 = 1000;
 
         $result = app(\OpenDominion\Services\Dominion\API\InvadeCalculationService::class)
@@ -531,7 +326,7 @@ class ShipyardTest extends AbstractTestCase
     public function testOffenseCalculatorDefaultsWarshipsToTheTargetsShipyards(): void
     {
         $this->enableShipyards();
-        $this->setShips(shipyards: 155, ships: 0);
+        $this->setWarships(shipyards: 155, warships: 0);
         $this->selectDominion($this->dominion);
         $expected = round(155 / app(LandCalculator::class)->getTotalLand($this->dominion) * 100, 6);
 
@@ -543,7 +338,7 @@ class ShipyardTest extends AbstractTestCase
     public function testOffenseCalculatorCapsTheTargetsShipyardsAtTheLandCap(): void
     {
         $this->enableShipyards();
-        $this->setShips(shipyards: app(LandCalculator::class)->getTotalLand($this->dominion), ships: 0);
+        $this->setWarships(shipyards: app(LandCalculator::class)->getTotalLand($this->dominion), warships: 0);
         $this->selectDominion($this->dominion);
         $expected = ShipCalculator::MAX_SHIPYARD_PERCENTAGE;
 
@@ -558,22 +353,11 @@ class ShipyardTest extends AbstractTestCase
         $this->dominion->round->load('perks');
     }
 
-    protected function setShips(int $shipyards, float $ships): void
+    protected function setWarships(int $shipyards, float $warships): void
     {
         $this->dominion->building_shipyard = $shipyards;
-        $this->dominion->resource_ships = $ships;
+        $this->dominion->resource_warships = $warships;
         $this->dominion->save();
-    }
-
-    /**
-     * @return array{message: string, data: array{ships: int, hours: int}}
-     */
-    protected function sendExpedition(int $ships): array
-    {
-        $result = app(ShipActionService::class)->sendExpedition($this->dominion, $ships);
-        $this->dominion->load('queues');
-
-        return $result;
     }
 
     protected function tick(): void
@@ -609,7 +393,7 @@ class ShipyardTest extends AbstractTestCase
     /**
      * @return array<string, mixed>
      */
-    protected function invade(int $ships, ?Dominion $target = null, int $targetDefenders = 15000): array
+    protected function invade(int $warships, ?Dominion $target = null, int $targetDefenders = 15000): array
     {
         $this->dominion->military_unit3 = 10000;
         $this->dominion->military_unit4 = 15000;
@@ -617,7 +401,7 @@ class ShipyardTest extends AbstractTestCase
         $target ??= $this->createTarget($targetDefenders);
 
         $invadeActionService = $this->app->build(InvadeActionService::class);
-        $invadeActionService->invade($this->dominion, $target, [4 => 14000], false, $ships);
+        $invadeActionService->invade($this->dominion, $target, [4 => 14000], false, $warships);
 
         $resultProperty = new \ReflectionProperty($invadeActionService, 'invasionResult');
 

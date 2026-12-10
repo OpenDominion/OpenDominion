@@ -196,8 +196,9 @@
                         <span class="card-title"><i class="fa fa-search"></i> Search</span>
                     </div>
                     <div class="card-body">
-                        <div class="progress mb-2" role="progressbar" aria-valuenow="{{ $meterPercent }}" aria-valuemin="0" aria-valuemax="100">
-                            <div class="progress-bar" style="width: {{ $meterPercent }}%">{{ number_format($selectedDominion->relic_search_meter, 1) }}</div>
+                        <div class="progress position-relative mb-2" role="progressbar" aria-valuenow="{{ $meterPercent }}" aria-valuemin="0" aria-valuemax="100">
+                            <div class="progress-bar" style="width: {{ $meterPercent }}%"></div>
+                            <span class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center text-dark fw-semibold">{{ number_format($selectedDominion->relic_search_meter, 1) }}</span>
                         </div>
                         <p class="mb-2">
                             @if ($searchIntensity === 0)

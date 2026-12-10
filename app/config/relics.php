@@ -21,6 +21,8 @@ return [
         'attacks' => false,
         /* Info-op and Search finds that hit the upgrade roll are a treasure map instead (see treasure_maps). */
         'treasure_maps' => true,
+        /* Factories ready treasure ships, sent on treasure hunts from the explore page (see ShipCalculator). */
+        'treasure_hunts' => true,
     ],
 
     /*

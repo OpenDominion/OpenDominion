@@ -105,6 +105,7 @@ class InfoMapper
             ),
             // Ships away are used up, so only ships at home are revealed
             'resource_ships' => $dominion->resource_ships,
+            'resource_warships' => $dominion->resource_warships,
 
             'morale' => $dominion->morale,
             'military_draftees' => null,
@@ -471,7 +472,7 @@ class InfoMapper
             }
 
             // Ships away are used up and retired on return, so they never arrive
-            if ($row->resource === 'resource_ships') {
+            if (in_array($row->resource, ['resource_ships', 'resource_warships'], true)) {
                 return; // continue
             }
 

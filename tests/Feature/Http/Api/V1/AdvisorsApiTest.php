@@ -133,6 +133,7 @@ class AdvisorsApiTest extends AbstractTestCase
             'tech' => $dominion->resource_tech,
             'boats' => 12.35,
             'ships' => 0,
+            'warships' => 0,
         ], $entry['resources']);
 
         $this->assertEquals([
@@ -205,7 +206,7 @@ class AdvisorsApiTest extends AbstractTestCase
 
         $this->assertSame(['production', 'consumption', 'decay', 'net_change'], array_keys($entry['hourly']));
         $this->assertSame(
-            ['platinum', 'food', 'lumber', 'mana', 'ore', 'gems', 'tech', 'boats', 'ships'],
+            ['platinum', 'food', 'lumber', 'mana', 'ore', 'gems', 'tech', 'boats', 'ships', 'warships'],
             array_keys($entry['hourly']['production'])
         );
         $this->assertSame($production->getPlatinumProduction($dominion), $entry['hourly']['production']['platinum']);

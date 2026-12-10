@@ -214,14 +214,14 @@
                                                     {{ number_format(rfloor($selectedDominion->resource_boats)) }}
                                                 </td>
                                             </tr>
-                                            @if ($shipCalculator->showShips($selectedDominion))
+                                            @if ($shipCalculator->showWarships($selectedDominion))
                                                 <tr>
                                                     <td>
                                                         Warships:
                                                         <i class="fa fa-question-circle"
                                                            data-bs-toggle="tooltip"
                                                            data-bs-placement="top"
-                                                           title="Warships add {{ \OpenDominion\Calculators\Dominion\ShipCalculator::OFFENSE_PER_SHIP_PERCENT }}% offensive power per 1% of your land (max {{ \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_OFFENSE * 100 }}%). Ships sent do not return."></i>
+                                                           title="Warships add {{ \OpenDominion\Calculators\Dominion\ShipCalculator::OFFENSE_PER_SHIP_PERCENT }}% offensive power per 1% of your land (max {{ \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_OFFENSE * 100 }}%). Warships sent do not return."></i>
                                                     </td>
                                                     <td>
                                                         <input type="number"
@@ -231,10 +231,10 @@
                                                                style="width: 6em;"
                                                                placeholder="0"
                                                                min="0"
-                                                               max="{{ $shipCalculator->getShipsAvailable($selectedDominion) }}"
-                                                               value="{{ old('ships', $shipCalculator->getShipsAvailable($selectedDominion)) }}"
+                                                               max="{{ $shipCalculator->getWarshipsAvailable($selectedDominion) }}"
+                                                               value="{{ old('ships', $shipCalculator->getWarshipsAvailable($selectedDominion)) }}"
                                                                {{ $selectedDominion->isLocked() ? 'disabled' : null }}>
-                                                        / {{ number_format($shipCalculator->getShipsAvailable($selectedDominion)) }}
+                                                        / {{ number_format($shipCalculator->getWarshipsAvailable($selectedDominion)) }}
                                                         <br>
                                                         <small class="text-muted">
                                                             +<span id="invasion-force-ships-offense">0</span>% OP
@@ -492,7 +492,7 @@
                             landGain.text(response.land_gain);
                             landLoss.text(response.land_loss);
                             prestigeGain.text(response.prestige_gain);
-                            // Update ships outfitted for war
+                            // Update warships offense
                             $('#invasion-force-ships-offense').text(response.ships_offense.toLocaleString(undefined, {maximumFractionDigits: 2}));
                             calculate();
                         }

@@ -188,22 +188,36 @@ class BuildingHelper
     protected function getShipyardHelpString(): string
     {
         return sprintf(
-            'Readies %s ships per hour, up to %s ship per shipyard owned. Shipyards beyond %s%% of your land ready no ships.<br>'
-            . 'Can be used as warships during invasion or sent on expeditions.<br><br>'
-            . 'Warships increase offensive power by %s%% per 1%% ships per acre sent, up to a maximum of %s%% at %s%% ships per acre sent.<br>'
-            . 'Expeditions reduce exploration platinum costs for %s hours by %s%% per 1%% ships per acre sent, up to a maximum of %s%% at %s%% ships per acre sent.<br>'
-            . 'Ships sent out do not return; shipyards ready new ones in their place.',
-            ShipCalculator::PRODUCTION_PER_SHIPYARD,
-            ShipCalculator::MAX_PER_SHIPYARD,
+            'Readies %s warships per hour, up to %s warship per shipyard owned. Limited to %s%% of your total land.<br><br>'
+            . 'Warships sent with an invasion increase offensive power by %s%% per 1%% warships per acre sent, up to a maximum of %s%% at %s%% warships per acre sent.<br><br>'
+            . 'Warships also plunder resources and must be readied again upon return.',
+            ShipCalculator::PRODUCTION_PER_BUILDING,
+            ShipCalculator::MAX_PER_BUILDING,
             ShipCalculator::MAX_SHIPYARD_PERCENTAGE,
             ShipCalculator::OFFENSE_PER_SHIP_PERCENT,
             ShipCalculator::MAX_OFFENSE * 100,
-            ShipCalculator::MAX_OFFENSE * 100 / ShipCalculator::OFFENSE_PER_SHIP_PERCENT,
-            ShipCalculator::EXPEDITION_HOURS,
-            ShipCalculator::EXPLORE_DISCOUNT_PER_SHIP_PERCENT,
-            ShipCalculator::MAX_EXPLORE_DISCOUNT * 100,
-            ShipCalculator::MAX_EXPLORE_DISCOUNT * 100 / ShipCalculator::EXPLORE_DISCOUNT_PER_SHIP_PERCENT
+            ShipCalculator::MAX_OFFENSE * 100 / ShipCalculator::OFFENSE_PER_SHIP_PERCENT
         );
+    }
+
+    /**
+     * Factory help text, with treasure ships while treasure hunts are on.
+     */
+    protected function getFactoryHelpString(): string
+    {
+        $helpString = 'Construction costs reduced by 5% per 1% owned, up to a maximum of 50% at 10% owned.<br><br>Rezoning costs reduced by 5% per 1% owned, up to a maximum of 50% at 10% owned.';
+
+        if (config('relics.sources.treasure_hunts')) {
+            $helpString .= sprintf(
+                '<br><br>Readies %s treasure ships per hour, up to %s treasure ship per factory owned. Limited to %s%% of your total land.'
+                . '<br><br>Treasure ships are used to hunt for treasure (from the explore page), and must be readied again upon return.',
+                ShipCalculator::PRODUCTION_PER_BUILDING,
+                ShipCalculator::MAX_PER_BUILDING,
+                ShipCalculator::MAX_FACTORY_PERCENTAGE
+            );
+        }
+
+        return $helpString;
     }
 
     public function getBuildingHelpString(string $buildingType): ?string
@@ -223,7 +237,7 @@ class BuildingHelper
             'school' => 'Produces (1 - (Schools / Total Land)) research points per hour (minimum of 0.5). Limited to 50% of your total land.',
             'lumberyard' => 'Produces 50 lumber per hour.',
             'forest_haven' => 'Produces 25 lumber per hour.<br>Protects 6.25% of your vulnerable peasant population from Fireball per 1% owned, up to a maximum of 50% at 8% owned.',
-            'factory' => 'Construction costs reduced by 5% per 1% owned, up to a maximum of 50% at 10% owned.<br><br>Rezoning costs reduced by 5% per 1% owned, up to a maximum of 50% at 10% owned.',
+            'factory' => $this->getFactoryHelpString(),
             'guard_tower' => 'Defensive power increased by 1.6% per 1% owned, up to a maximum of 32% at 20% owned.',
             'shrine' => 'Increases hero skill bonuses and skill points gained per hero level by 40% per 1% owned, up to a maximum of 200% at 5% owned.',
             'barracks' => 'Houses 36 trained or in training military units.<br><br>Does not employ peasants or increase in capacity due to population bonuses.',

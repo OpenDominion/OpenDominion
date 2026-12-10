@@ -3,6 +3,7 @@
 namespace OpenDominion\Services\Dominion;
 
 use OpenDominion\Calculators\Dominion\RelicCalculator;
+use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Helpers\RelicHelper;
 use OpenDominion\Helpers\TreasureMapHelper;
 use OpenDominion\Models\Dominion;
@@ -14,6 +15,7 @@ class RelicService
     public function __construct(
         protected RelicCalculator $relicCalculator,
         protected RelicHelper $relicHelper,
+        protected ShipCalculator $shipCalculator,
         protected TreasureMapHelper $treasureMapHelper,
         protected TreasureMapService $treasureMapService,
     ) {
@@ -104,21 +106,75 @@ class RelicService
     }
 
     /**
-     * Every expedition finds a treasure map as it sets sail, while treasure maps are on and the
-     * dominion can receive one. Rarity comes from the dominion's land and spy ratio. The
-     * caller saves the dominion.
+     * Keeps a treasure hunt's rolled maps and relics until its ships return.
      *
-     * @return array{relic: Relic|null, searchStopped: bool}
+     * @param array{value: int, maps: array<string, int>, relics: array<string, int>} $haul
      */
-    public function attemptExpeditionFind(Dominion $dominion): array
+    public function storeTreasureHunt(Dominion $dominion, int $ships, array $haul): void
     {
-        if (!$this->relicHelper->isSourceEnabled('treasure_maps') || !$this->canReceive($dominion)) {
-            return ['relic' => null, 'searchStopped' => false];
+        $tracking = RelicTracking::firstOrCreate(['dominion_id' => $dominion->id], ['progress' => 0]);
+        $tracking->treasure_hunt = [
+            'ships' => $ships,
+            'value' => $haul['value'],
+            'maps' => $haul['maps'],
+            'relics' => $haul['relics'],
+        ];
+        $tracking->save();
+    }
+
+    /**
+     * Grants a returning treasure hunt's maps, then its relics. Any that don't fit the inventory
+     * are paid out as resources at their treasure value. Clears the stored hunt and saves the
+     * dominion.
+     *
+     * @return array{ships: int, maps: array<int, Relic>, relics: array<int, Relic>, overflow: array<string, int>, searchStopped: bool}
+     */
+    public function completeTreasureHunt(Dominion $dominion): array
+    {
+        $result = ['ships' => 0, 'maps' => [], 'relics' => [], 'overflow' => [], 'searchStopped' => false];
+
+        $tracking = RelicTracking::where('dominion_id', $dominion->id)->first();
+        if ($tracking === null || $tracking->treasure_hunt === null) {
+            return $result;
         }
 
-        $map = $this->grantTreasureMap($dominion, Relic::SOURCE_EXPEDITION, $this->relicCalculator->getFinderRarity($dominion));
+        $hunt = $tracking->treasure_hunt;
+        $result['ships'] = (int)($hunt['ships'] ?? 0);
+        $overflowValue = 0;
 
-        return ['relic' => $map, 'searchStopped' => $this->stopSearchIfFull($dominion)];
+        foreach ($hunt['maps'] ?? [] as $rarity => $count) {
+            for ($i = 0; $i < $count; $i++) {
+                if ($this->canReceive($dominion)) {
+                    $result['maps'][] = $this->grantTreasureMap($dominion, Relic::SOURCE_EXPEDITION, $rarity);
+                } else {
+                    $overflowValue += $this->shipCalculator->getMapValue($rarity);
+                }
+            }
+        }
+
+        foreach ($hunt['relics'] ?? [] as $rarity => $count) {
+            for ($i = 0; $i < $count; $i++) {
+                $relic = $this->grant($dominion, Relic::SOURCE_EXPEDITION, $rarity);
+                if ($relic !== null) {
+                    $result['relics'][] = $relic;
+                } else {
+                    $overflowValue += $this->shipCalculator->getRelicValue($rarity);
+                }
+            }
+        }
+
+        $result['overflow'] = array_filter($this->shipCalculator->splitTreasureResources($overflowValue));
+        foreach ($result['overflow'] as $resource => $amount) {
+            $dominion->{$resource} += $amount;
+        }
+
+        $tracking->treasure_hunt = null;
+        $tracking->save();
+
+        $result['searchStopped'] = $this->stopSearchIfFull($dominion);
+        $dominion->save();
+
+        return $result;
     }
 
     /**

@@ -298,8 +298,8 @@ class InvadeActionService
             // Sanitize input
             $units = array_map('intval', array_filter($units));
 
-            if ($ships < 0 || $ships > $this->shipCalculator->getShipsAvailable($dominion)) {
-                throw new GameException('You do not have enough ships readied to send this many');
+            if ($ships < 0 || $ships > $this->shipCalculator->getWarshipsAvailable($dominion)) {
+                throw new GameException('You do not have enough warships readied to send this many');
             }
             $dominion->shipsSent = $ships;
 
@@ -1380,8 +1380,8 @@ class InvadeActionService
      * @param array $units
      */
     /**
-     * Ships outfitted for war are used up: they leave now and are retired when they return,
-     * bringing their cargo back with them from a successful invasion.
+     * Warships are used up: they leave now and are retired when they return, bringing their
+     * cargo back with them from a successful invasion.
      */
     protected function handleShips(Dominion $dominion): void
     {
@@ -1391,7 +1391,7 @@ class InvadeActionService
         }
 
         $returnHours = $this->shipCalculator->getReturnHours($dominion);
-        $returning = ['resource_ships' => $ships];
+        $returning = ['resource_warships' => $ships];
 
         $this->invasionResult['attacker']['shipsSent'] = $ships;
         $this->invasionResult['attacker']['shipsOffense'] = round(
@@ -1405,7 +1405,7 @@ class InvadeActionService
             $this->invasionResult['attacker']['shipsCargo'] = $cargo;
         }
 
-        $dominion->resource_ships -= $ships;
+        $dominion->resource_warships -= $ships;
 
         $this->queueService->queueResources('invasion', $dominion, $returning, $returnHours);
     }

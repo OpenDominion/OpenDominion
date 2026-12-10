@@ -51,10 +51,9 @@ class ExplorationController extends AbstractDominionController
         $dominion = $this->getSelectedDominion();
 
         try {
-            $result = app(ShipActionService::class)->sendExpedition($dominion, (int)$request->get('ships'));
+            $result = app(ShipActionService::class)->sendExpedition($dominion);
         } catch (GameException $e) {
             return redirect()->back()
-                ->withInput($request->all())
                 ->withErrors([$e->getMessage()]);
         }
 
