@@ -11,8 +11,9 @@ use OpenDominion\Services\Dominion\QueueService;
 /**
  * Two kinds of ship, each readied by its own building and used up when sent out:
  *
- * - Warships (resource_warships) are readied by Shipyards and sent with invasions for offense
- *   and cargo. They are queued as 'invasion' and never return.
+ * - Warships (resource_warships) are readied by Shipyards, including those still under
+ *   construction, and sent with invasions for offense and cargo. They are queued as 'invasion'
+ *   and never return.
  * - Treasure ships (resource_ships) are readied by Factories and all sent at once on a treasure
  *   hunt. They are queued as 'expedition' and never return; the hunt's haul arrives with them.
  *
@@ -120,11 +121,16 @@ class ShipCalculator
     }
 
     /**
-     * Shipyards that ready warships: those owned, up to MAX_SHIPYARD_PERCENTAGE of total land.
+     * Shipyards that ready warships: those owned or under construction, up to
+     * MAX_SHIPYARD_PERCENTAGE of total land. Shipyards under construction count fully, toward
+     * both warships readied and the cap at home.
      */
     public function getEffectiveShipyards(Dominion $dominion): float
     {
-        return $this->getEffectiveBuildings($dominion, $dominion->building_shipyard, static::MAX_SHIPYARD_PERCENTAGE);
+        $shipyards = $dominion->building_shipyard
+            + $this->queueService->getConstructionQueueTotalByResource($dominion, 'building_shipyard');
+
+        return $this->getEffectiveBuildings($dominion, $shipyards, static::MAX_SHIPYARD_PERCENTAGE);
     }
 
     /**
@@ -230,6 +236,19 @@ class ShipCalculator
     public function getOffensivePowerMultiplierForWarshipsPercentage(float $warshipsPercentage): float
     {
         return min(static::MAX_OFFENSE, max(0, $warshipsPercentage) * static::OFFENSE_PER_SHIP_PERCENT / 100);
+    }
+
+    /**
+     * The most warships a number of shipyards can hold, as a percentage of total land, capped
+     * at MAX_SHIPYARD_PERCENTAGE.
+     */
+    public function getMaxWarshipsPercentage(float $shipyards, float $totalLand): float
+    {
+        if ($totalLand <= 0) {
+            return 0;
+        }
+
+        return min(static::MAX_SHIPYARD_PERCENTAGE, max(0, $shipyards) * static::MAX_PER_BUILDING / $totalLand * 100);
     }
 
     /**

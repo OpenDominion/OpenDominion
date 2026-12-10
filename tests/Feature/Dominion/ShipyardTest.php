@@ -131,6 +131,51 @@ class ShipyardTest extends AbstractTestCase
         $this->assertEqualsWithDelta($maxShips, $this->dominion->resource_warships, 0.0001);
     }
 
+    public function testShipyardsUnderConstructionReadyWarships(): void
+    {
+        $this->setWarships(shipyards: 0, warships: 0);
+        $this->queueShipyards(40, hours: 6);
+
+        $this->assertEqualsWithDelta(1.0, $this->shipCalculator->getWarshipsReadiedPerHour($this->dominion), 0.0001);
+
+        $this->tick();
+
+        $this->assertEqualsWithDelta(1.0, $this->dominion->resource_warships, 0.0001);
+    }
+
+    public function testShipyardsUnderConstructionRaiseTheCap(): void
+    {
+        $this->setWarships(shipyards: 20, warships: 20);
+        $this->queueShipyards(20, hours: 6);
+
+        $this->assertEquals(40, $this->shipCalculator->getMaxWarships($this->dominion));
+
+        $this->tick();
+
+        $this->assertEqualsWithDelta(21.0, $this->dominion->resource_warships, 0.0001);
+    }
+
+    public function testShipyardFinishingNextHourIsNotCountedTwice(): void
+    {
+        $this->setWarships(shipyards: 0, warships: 0);
+        $this->queueShipyards(40, hours: 1);
+
+        $this->tick();
+
+        $this->assertEquals(40, $this->dominion->building_shipyard);
+        $this->assertEqualsWithDelta(1.0, $this->dominion->resource_warships, 0.0001);
+    }
+
+    public function testShipyardsUnderConstructionCountTowardTheLandCap(): void
+    {
+        $totalLand = app(LandCalculator::class)->getTotalLand($this->dominion);
+        $maxShipyards = $totalLand * ShipCalculator::MAX_SHIPYARD_PERCENTAGE / 100;
+        $this->setWarships(shipyards: (int)floor($maxShipyards), warships: 0);
+        $this->queueShipyards(100, hours: 6);
+
+        $this->assertEqualsWithDelta($maxShipyards, $this->shipCalculator->getEffectiveShipyards($this->dominion), 0.0001);
+    }
+
     public function testShipsAtWarDoNotCountTowardTheCap(): void
     {
         $this->setWarships(shipyards: 100, warships: 100);
@@ -342,28 +387,27 @@ class ShipyardTest extends AbstractTestCase
         $this->assertEquals(0, $this->dominion->warshipsSent);
     }
 
-    public function testOffenseCalculatorDefaultsWarshipsToTheTargetsShipyards(): void
+    public function testOffenseCalculatorDefaultsWarshipsToTheTargetsWarshipsAtHome(): void
     {
         $this->enableShipyards();
-        $this->setWarships(shipyards: 155, warships: 0);
+        $this->setWarships(shipyards: 155, warships: 60.75);
         $this->selectDominion($this->dominion);
-        $expected = round(155 / app(LandCalculator::class)->getTotalLand($this->dominion) * 100, 6);
+        $expected = round(60 / app(LandCalculator::class)->getTotalLand($this->dominion) * 100, 6);
 
         $html = $this->get(route('dominion.calculations.military', ['dominion' => $this->dominion->id]))->assertOk()->getContent();
 
         $this->assertMatchesRegularExpression('/name="calc\[warships_percent\]"[^>]*value="' . preg_quote((string)$expected, '/') . '"/s', $html);
     }
 
-    public function testOffenseCalculatorCapsTheTargetsShipyardsAtTheLandCap(): void
+    public function testOffenseCalculatorIgnoresShipyardsWithoutWarships(): void
     {
         $this->enableShipyards();
-        $this->setWarships(shipyards: app(LandCalculator::class)->getTotalLand($this->dominion), warships: 0);
+        $this->setWarships(shipyards: 155, warships: 0);
         $this->selectDominion($this->dominion);
-        $expected = ShipCalculator::MAX_SHIPYARD_PERCENTAGE;
 
         $html = $this->get(route('dominion.calculations.military', ['dominion' => $this->dominion->id]))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/name="calc\[warships_percent\]"[^>]*value="' . preg_quote((string)$expected, '/') . '"/s', $html);
+        $this->assertMatchesRegularExpression('/name="calc\[warships_percent\]"[^>]*value="0"/s', $html);
     }
 
     protected function enableShipyards(): void
@@ -377,6 +421,12 @@ class ShipyardTest extends AbstractTestCase
         $this->dominion->building_shipyard = $shipyards;
         $this->dominion->resource_warships = $warships;
         $this->dominion->save();
+    }
+
+    protected function queueShipyards(int $amount, int $hours): void
+    {
+        app(QueueService::class)->queueResources('construction', $this->dominion, ['building_shipyard' => $amount], $hours);
+        $this->dominion->load('queues');
     }
 
     protected function tick(): void

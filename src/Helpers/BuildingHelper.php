@@ -188,7 +188,7 @@ class BuildingHelper
     protected function getShipyardHelpString(): string
     {
         return sprintf(
-            'Readies %s warships per hour, up to %s warship per shipyard owned. Limited to %s%% of your total land.<br><br>'
+            'Readies %s warships per hour, up to %s warship per shipyard, even while under construction. Limited to %s%% of your total land.<br><br>'
             . 'Warships sent with an invasion increase offensive power by %s%% per 1%% warships per acre sent, up to a maximum of %s%% at %s%% warships per acre sent.<br><br>'
             . 'Warships also plunder resources and must be readied again upon return.',
             ShipCalculator::PRODUCTION_PER_BUILDING,
