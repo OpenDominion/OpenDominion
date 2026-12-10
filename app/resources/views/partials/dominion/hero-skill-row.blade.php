@@ -14,7 +14,7 @@
         <span class="hero-class-level" data-rank-up-status="retired">Retired</span>
     @else
         @php
-            $rankUpStatus = $row['atMaxRank'] ? 'max-rank' : ($row['atLevelCap'] ? 'level-cap' : ($row['canRankUp'] ? 'available' : 'renown'));
+            $rankUpStatus = $row['atMaxRank'] ? 'max-rank' : ($row['atLevelCap'] ? 'level-cap' : ($row['canRankUp'] ? 'available' : 'points'));
             $isCapped = $row['atMaxRank'] || $row['atLevelCap'];
         @endphp
         <form action="{{ route('dominion.heroes.skills') }}" method="post" class="disable-after-click">

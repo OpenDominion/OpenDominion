@@ -87,7 +87,7 @@ class HeroActionServiceTest extends AbstractBrowserKitTestCase
     public function testChangeClass_BeforeRoundStart_IsFreeAndRepeatable(): void
     {
         $dominion = $this->dominionInFutureRound();
-        Hero::factory()->ownedBy($dominion)->ofClass('vanguard')->create();
+        Hero::factory()->ownedBy($dominion)->ofClass('vanguard')->create(['renown' => 1500]);
         $dominion->load('hero');
 
         $this->heroActionService->changeClass($dominion, 'shadow');
@@ -96,6 +96,7 @@ class HeroActionServiceTest extends AbstractBrowserKitTestCase
         $hero = $dominion->refresh()->hero;
         $this->assertEquals('vanguard', $hero->class);
         $this->assertNull($hero->class_changed_at);
+        $this->assertEquals(1500, $hero->renown, 'No Renown is lost');
     }
 
     public function testChangeClass_BeforeRoundStart_CannotBecomeScion(): void
@@ -110,49 +111,51 @@ class HeroActionServiceTest extends AbstractBrowserKitTestCase
         $this->heroActionService->changeClass($dominion, 'scion');
     }
 
-    public function testChangeClass_AfterRoundStart_HalvesTheLevel(): void
+    public function testChangeClass_AfterRoundStart_KeepsTheLevelButLosesProgress(): void
     {
         $hero = $this->createHero(9);
+        $hero->update(['experience' => 5500]);
 
-        $this->heroActionService->changeClass($this->dominion, 'shadow');
+        $this->heroActionService->changeClass($this->dominion->refresh(), 'shadow');
 
         $hero->refresh();
         $this->assertEquals('shadow', $hero->class);
-        $this->assertEquals(4, $this->heroCalculator->getHeroLevel($hero));
-        $this->assertEquals($this->heroCalculator->getExperienceLevels()->firstWhere('level', 4)['xp'], $hero->experience, 'Progress within the level is lost');
+        $this->assertEquals(9, $this->heroCalculator->getHeroLevel($hero));
+        $this->assertEquals($this->heroCalculator->getExperienceLevels()->firstWhere('level', 9)['xp'], $hero->experience, 'Progress toward level 10 is lost');
         $this->assertNotNull($hero->class_changed_at);
     }
 
-    public function testChangeClass_AtLevelOneDropsToZero(): void
-    {
-        $hero = $this->createHero(1);
-
-        $this->heroActionService->changeClass($this->dominion, 'shadow');
-
-        $this->assertEquals(0, $this->heroCalculator->getHeroLevel($hero->refresh()));
-    }
-
-    public function testChangeClass_RefundsEverySkillRank(): void
+    public function testChangeClass_RefundsEveryRankThenLosesAQuarterOfAllRenown(): void
     {
         $hero = $this->createHero(8, ['alchemist' => 5, 'farmer' => 3]);
-        $hero->update(['shrine_renown' => 6000]);
+        $hero->update(['renown' => 8000 + 6000]);
 
         $this->heroActionService->changeClass($this->dominion->refresh(), 'shadow');
 
         $hero->refresh()->setRelation('dominion', $this->dominion->refresh());
         $this->assertSame([], $hero->skills);
-        $this->assertEquals(4000 + 6000, $this->heroCalculator->getAvailableRenown($hero), 'Level 4 Renown plus shrine Renown');
-        $this->assertEquals(6000, $hero->shrine_renown, 'Shrine Renown is untouched');
+        $this->assertEquals(10500, $hero->renown, 'Level and shrine Renown alike lose 25%');
+        $this->assertEquals(10500, $this->heroCalculator->getAvailableRenown($hero));
     }
 
-    public function testChangeClass_ClearsUpgradePicksAboveTheNewLevel(): void
+    public function testChangeClass_RenownLossRoundsDown(): void
+    {
+        $hero = $this->createHero(1);
+        $hero->update(['renown' => 1001]);
+
+        $this->heroActionService->changeClass($this->dominion->refresh(), 'shadow');
+
+        $this->assertEquals(750, $hero->refresh()->renown);
+    }
+
+    public function testChangeClass_KeepsEveryUpgradePick(): void
     {
         $hero = $this->createHero(8);
         $this->unlockUpgrades($hero, ['illusion' => 2, 'divination' => 4, 'evocation' => 6]);
 
         $this->heroActionService->changeClass($this->dominion->refresh(), 'shadow');
 
-        $this->assertEqualsCanonicalizing(['illusion', 'divination'], $hero->refresh()->upgrades->pluck('key')->all());
+        $this->assertEqualsCanonicalizing(['illusion', 'divination', 'evocation'], $hero->refresh()->upgrades->pluck('key')->all());
     }
 
     public function testChangeClass_OnlyOncePerRound(): void
@@ -200,7 +203,7 @@ class HeroActionServiceTest extends AbstractBrowserKitTestCase
         $this->heroActionService->changeClass($this->dominion->refresh(), 'scion');
     }
 
-    public function testChangeClass_Scion_GrantsDisarmamentAndKeepsLowerPicks(): void
+    public function testChangeClass_Scion_GrantsDisarmamentAndKeepsPicks(): void
     {
         $hero = $this->createHero(8);
         $this->unlockUpgrades($hero, ['illusion' => 2, 'evocation' => 6]);
@@ -211,7 +214,7 @@ class HeroActionServiceTest extends AbstractBrowserKitTestCase
 
         $hero->refresh();
         $this->assertEquals('scion', $hero->class);
-        $this->assertEqualsCanonicalizing(['illusion', 'disarmament'], $hero->upgrades->pluck('key')->all(), 'Revised Strategy only if chosen');
+        $this->assertEqualsCanonicalizing(['illusion', 'evocation', 'disarmament'], $hero->upgrades->pluck('key')->all(), 'Revised Strategy only if chosen');
         $this->assertArrayNotHasKey(0, $this->heroCalculator->getUpgradeSlots($hero), 'No level 0 slot to pick from later');
     }
 
@@ -351,7 +354,7 @@ class HeroActionServiceTest extends AbstractBrowserKitTestCase
     public function testRankUpSkill_CanSpendShrineRenown(): void
     {
         $hero = $this->createHero(1, ['alchemist' => 1]);
-        $hero->update(['shrine_renown' => 1000]);
+        $hero->update(['renown' => 2000]);
 
         $this->heroActionService->rankUpSkill($this->dominion->refresh(), 'farmer');
 
@@ -369,7 +372,7 @@ class HeroActionServiceTest extends AbstractBrowserKitTestCase
     public function testRankUpSkill_RankCannotPassHeroLevel(): void
     {
         $hero = $this->createHero(1, ['alchemist' => 1]);
-        $hero->update(['shrine_renown' => 5000]);
+        $hero->update(['renown' => 6000]);
         $this->dominion->load('hero');
 
         $this->assertRankUpFails('alchemist');

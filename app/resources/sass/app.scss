@@ -468,6 +468,13 @@ body:not(.layout-top-nav) .app-header {
   color: var(--bs-secondary-color);
 }
 
+.hero-skill-point-progress {
+  display: inline-flex;
+  width: 40px;
+  height: 6px;
+  vertical-align: middle;
+}
+
 .hero-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

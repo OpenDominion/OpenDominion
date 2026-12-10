@@ -4,6 +4,7 @@ namespace OpenDominion\Helpers;
 
 use Illuminate\Support\Str;
 use LogicException;
+use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Realm;
 use OpenDominion\Models\RoundWonder;
@@ -460,9 +461,16 @@ class NotificationHelper
 
             case 'irregular_dominion.hero_level':
                 $message = sprintf('Your hero reached level %s', $data['level']);
-                $message .= isset($data['renown'])
-                    ? sprintf(' and gained %s Renown.', number_format($data['renown']))
-                    : '.';
+                if (isset($data['renown'])) {
+                    $skillPoints = app(HeroCalculator::class)->renownToSkillPoints($data['renown']);
+                    $message .= sprintf(
+                        ' and gained %s %s.',
+                        app(HeroHelper::class)->formatSkillPoints($skillPoints),
+                        Str::plural('skill point', $skillPoints == 1 ? 1 : 2)
+                    );
+                } else {
+                    $message .= '.';
+                }
 
                 if (!empty($data['unlocks'])) {
                     $message .= sprintf(

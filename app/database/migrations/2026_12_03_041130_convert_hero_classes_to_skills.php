@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
  *   the level of its experience, capped at 10. Old Scholar and Scion skills become Steward and
  *   Cartographer. These ranks are for display only and needn't add up to a valid Renown total.
  * - Heroes in a round that hasn't ended start with no ranks, so their Renown is valid.
+ * - Renown: 1,000 per level of the hero's experience, as if it had levelled without shrines.
  *
  * Each chunk of heroes is written in one transaction, so there is one commit per chunk rather
  * than one per hero.
@@ -43,6 +44,8 @@ return new class extends Migration {
     ];
 
     private const MAX_SKILL_RANK = 10;
+
+    private const RENOWN_PER_LEVEL = 1000;
 
     private const ADVANCED_CLASSES = ['scion'];
 
@@ -75,6 +78,7 @@ return new class extends Migration {
                         DB::table('heroes')->where('id', $hero->id)->update([
                             'class' => $this->classFor($hero->skill, $doctrineByHero[$hero->id] ?? null),
                             'skills' => json_encode($roundEnded ? $this->skillsFor($hero) : []),
+                            'renown' => $this->levelFor((float) $hero->experience) * self::RENOWN_PER_LEVEL,
                         ]);
                     }
                 });
@@ -83,7 +87,7 @@ return new class extends Migration {
 
     public function down(): void
     {
-        DB::table('heroes')->update(['class' => null, 'skills' => null]);
+        DB::table('heroes')->update(['class' => null, 'skills' => null, 'renown' => 0]);
     }
 
     private function classFor(?string $oldClass, ?string $doctrine): string

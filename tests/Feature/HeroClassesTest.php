@@ -90,7 +90,8 @@ class HeroClassesTest extends AbstractTestCase
 
         $hero = $this->dominion->refresh()->hero;
         $this->assertEquals('shadow', $hero->class);
-        $this->assertEquals(3, app(HeroCalculator::class)->getHeroLevel($hero));
+        $this->assertEquals(6, app(HeroCalculator::class)->getHeroLevel($hero));
+        $this->assertEquals(4500, $hero->renown, 'A quarter of its 6,000 Renown is lost');
     }
 
     public function testHeroesPageOffersTheClassChangeOnce(): void
@@ -168,6 +169,19 @@ class HeroClassesTest extends AbstractTestCase
         $html = $this->renderDisclosure($legacy);
         $this->assertStringContainsString('data-hero-shape="legacy"', $html);
         $this->assertStringNotContainsString('data-hero-cannot-invade', $html);
+    }
+
+    public function testDisclosureShowsWholeSkillPoints(): void
+    {
+        $this->giveHero('shadow', 6);
+        $this->dominion->load('hero');
+        $hero = app(InfoMapper::class)->mapHeroes($this->dominion)[0];
+        $hero['renown'] = 2700;
+
+        $cell = (new \Symfony\Component\DomCrawler\Crawler($this->renderDisclosure($hero)))->filter('[data-hero-skill-points]');
+
+        $this->assertCount(1, $cell);
+        $this->assertEquals('2', trim($cell->text()));
     }
 
     protected function giveScion(): void

@@ -9,9 +9,9 @@
         <div class="card-body">
             <div class="row">
                 <div class="col-md-12">
-                    <p>Each dominion can select one hero that gains experience and levels up, unlocking new upgrades. Each level is worth {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_LEVEL) }} Renown, and shrines add 40% more per 1% owned when the level is gained, up to 200% at 5% owned.</p>
-                    <p>Renown buys skill ranks at {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_RANK) }} each. A skill's rank can't exceed the hero's level, up to rank {{ \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK }}. Every skill gives its full bonus, and rank {{ \OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts::SIGNATURE_RANK }} unlocks its signature for the hero's combat loadout. Ranks are permanent.</p>
-                    <p>A hero's class decides where it gains experience. Invasions only count against dominions at least 75% of your size, and bounties give every class experience. Before the round starts a hero can change class freely; after that it can change once per round, which halves its level, clears upgrade picks above the new level and refunds every skill rank. A Scion cannot invade and cannot change class again.</p>
+                    <p>Each dominion can select one hero that gains experience and levels up, unlocking new upgrades. Each level gives 1 skill point, and shrines add 40% more per 1% owned when the level is gained, up to 200% (3 skill points per level) at 5% owned.</p>
+                    <p>Each skill point buys one skill rank. A skill's rank can't exceed the hero's level, up to rank {{ \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK }}. Every skill gives its full bonus, and rank {{ \OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts::SIGNATURE_RANK }} unlocks its signature for the hero's combat loadout. Ranks are permanent.</p>
+                    <p>A hero's class decides where it gains experience. Invasions only count against dominions at least 75% of your size, and bounties give every class experience. Before the round starts a hero can change class freely; after that it can change once per round: it keeps its level and upgrades but loses its progress toward the next level, every skill rank is refunded, and {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::CLASS_CHANGE_RENOWN_LOSS * 100) }}% of its skill points are lost for good. A Scion cannot invade and cannot change class again.</p>
                     <p>All hero upgrades are <b>permanent</b>, but a hero's combat loadout can be changed at any time.</p>
                 </div>
                 <div class="col-md-12">
@@ -173,7 +173,7 @@
                     <tr>
                         <th>Level</th>
                         <th>XP</th>
-                        <th>Renown</th>
+                        <th>Skill Points</th>
                         @foreach ($heroHelper->getEnabledSkills() as $skill)
                             <th>{{ $skill['name'] }} (max rank)</th>
                         @endforeach
@@ -188,7 +188,7 @@
                             <tr>
                                 <td>{{ $level['level'] }}</td>
                                 <td>{{ number_format($level['xp']) }}</td>
-                                <td>{{ number_format($level['level'] * \OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_LEVEL) }}</td>
+                                <td>{{ $level['level'] }}</td>
                                 @foreach ($heroHelper->getEnabledSkills() as $skill)
                                     <td>{{ number_format($heroCalculator->calculatePassiveBonus($skill['perk_type'], $maxRank), 2) }}%</td>
                                 @endforeach

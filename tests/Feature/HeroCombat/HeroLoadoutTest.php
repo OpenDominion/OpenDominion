@@ -430,11 +430,11 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
         $legacy = $helper->getNotificationMessage('irregular_dominion', 'hero_level', ['level' => 4]);
         $this->assertStringContainsString('4', $legacy, 'Notifications stored before loadouts have no unlocks');
-        $this->assertStringNotContainsString('Renown', $legacy, 'Notifications stored before Renown leave it out');
+        $this->assertStringNotContainsString('skill point', $legacy, 'Notifications stored before Renown leave it out');
 
         $unlocks = ['technique', 'ability', 'gear'];
         $combined = $helper->getNotificationMessage('irregular_dominion', 'hero_level', ['level' => 9, 'renown' => 2000, 'unlocks' => $unlocks]);
-        $this->assertStringContainsString('2,000', $combined);
+        $this->assertMatchesRegularExpression('/\\b2 skill points\\b/', $combined);
         $this->assertStringContainsString($this->app->make(HeroHelper::class)->getLoadoutSlotPhrase($unlocks), $combined);
     }
 }

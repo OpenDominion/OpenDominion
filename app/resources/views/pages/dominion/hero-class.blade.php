@@ -6,7 +6,7 @@
     @php
         $roundStarted = $selectedDominion->round->hasStarted();
         $currentLevel = (int) $heroCalculator->getHeroLevel($hero);
-        $currentRenown = $heroCalculator->getAvailableRenown($hero);
+        $currentSkillPoints = (int) floor($heroCalculator->renownToSkillPoints($heroCalculator->getAvailableRenown($hero)));
         $currentMaxRank = $heroCalculator->getMaxSkillRank($hero);
         $skills = $heroHelper->getSkills();
     @endphp
@@ -77,10 +77,11 @@
                                         <div class="hero-stat-value">{{ number_format(rfloor($preview['experience'])) }}</div>
                                         <div @class(['hero-stat-change', 'text-red' => $preview['experience'] < $hero->experience])>{{ $preview['experience'] < $hero->experience ? 'now ' . number_format(rfloor($hero->experience)) : 'unchanged' }}</div>
                                     </div>
-                                    <div class="hero-stat" data-preview-stat="renown">
-                                        <div class="hero-stat-label">Renown</div>
-                                        <div class="hero-stat-value">{{ number_format(floor($preview['availableRenown'])) }}</div>
-                                        <div @class(['hero-stat-change', 'text-green' => $preview['availableRenown'] > $currentRenown, 'text-red' => $preview['availableRenown'] < $currentRenown])>{{ floor($preview['availableRenown']) != floor($currentRenown) ? 'now ' . number_format(floor($currentRenown)) : 'unchanged' }}</div>
+                                    @php($previewSkillPoints = (int) floor($heroCalculator->renownToSkillPoints($preview['availableRenown'])))
+                                    <div class="hero-stat" data-preview-stat="skill-points">
+                                        <div class="hero-stat-label">Skill points</div>
+                                        <div class="hero-stat-value">{{ number_format($previewSkillPoints) }}</div>
+                                        <div @class(['hero-stat-change', 'text-green' => $previewSkillPoints > $currentSkillPoints, 'text-red' => $previewSkillPoints < $currentSkillPoints])>{{ $previewSkillPoints !== $currentSkillPoints ? 'now ' . number_format($currentSkillPoints) : 'unchanged' }}</div>
                                     </div>
                                     <div class="hero-stat" data-preview-stat="max-rank">
                                         <div class="hero-stat-label">Max rank</div>
@@ -112,30 +113,33 @@
                                         <div class="hero-sub-label">Skill ranks</div>
                                         @if (!$roundStarted)
                                             <p class="mb-0">Your skill ranks are kept.</p>
-                                        @elseif ($preview['refundedRanks'] === [])
-                                            <p class="mb-0">Your hero has no skill ranks to refund.</p>
                                         @else
-                                            <table class="table table-sm mb-1" data-preview-refunds>
-                                                <thead>
-                                                    <tr>
-                                                        <th>Skill</th>
-                                                        <th class="text-end">Rank</th>
-                                                        <th class="text-end">Renown refunded</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    @foreach ($preview['refundedRanks'] as $skillKey => $rank)
-                                                        <tr data-skill="{{ $skillKey }}">
-                                                            <td>{{ $skills->has($skillKey) ? $skills[$skillKey]['name'] : ucfirst($skillKey) }}</td>
-                                                            <td class="text-end">{{ $rank }} → 0</td>
-                                                            <td class="text-end">{{ number_format($rank * \OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_RANK) }}</td>
+                                            @if ($preview['refundedRanks'] !== [])
+                                                <table class="table table-sm mb-1" data-preview-refunds>
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Skill</th>
+                                                            <th class="text-end">Rank</th>
+                                                            <th class="text-end">Points refunded</th>
                                                         </tr>
-                                                    @endforeach
-                                                </tbody>
-                                            </table>
-                                            <p class="mb-0 small">
-                                                Every rank is refunded ({{ number_format($preview['refundedRenown']) }} Renown). Your hero's lower level is worth less Renown,
-                                                so you'll have {{ number_format(floor($preview['availableRenown'])) }} to spend, on ranks up to {{ $preview['maxSkillRank'] }}.
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach ($preview['refundedRanks'] as $skillKey => $rank)
+                                                            <tr data-skill="{{ $skillKey }}">
+                                                                <td>{{ $skills->has($skillKey) ? $skills[$skillKey]['name'] : ucfirst($skillKey) }}</td>
+                                                                <td class="text-end">{{ $rank }} → 0</td>
+                                                                <td class="text-end">{{ number_format($rank) }}</td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            @endif
+                                            @php($lostSkillPoints = $heroCalculator->renownToSkillPoints($preview['lostRenown']))
+                                            <p class="mb-0 small" data-preview-lost-skill-points="{{ $lostSkillPoints }}">
+                                                {{ $preview['refundedRanks'] !== [] ? 'Every rank is refunded.' : 'Your hero has no skill ranks to refund.' }}
+                                                Changing class costs <span class="text-red">{{ $heroHelper->formatSkillPoints($lostSkillPoints) }} {{ Str::plural('skill point', $lostSkillPoints == 1 ? 1 : 2) }}</span>
+                                                ({{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::CLASS_CHANGE_RENOWN_LOSS * 100) }}% of your total), lost for good.
+                                                You'll have {{ number_format($previewSkillPoints) }} to spend, on ranks up to {{ $preview['maxSkillRank'] }}.
                                             </p>
                                         @endif
                                     </div>
@@ -173,25 +177,13 @@
                                         @endif
 
                                         <div class="hero-sub-label">Upgrades</div>
-                                        @if ($preview['clearedUpgrades']->isEmpty())
-                                            <p class="mb-0">
-                                                @if ($preview['keptUpgrades']->isEmpty())
-                                                    Your hero has no upgrades yet.
-                                                @else
-                                                    All {{ $preview['keptUpgrades']->count() }} of your hero's upgrades are kept.
-                                                @endif
-                                            </p>
-                                        @else
-                                            <ul class="mb-0 ps-3" data-preview-cleared>
-                                                @foreach ($preview['clearedUpgrades'] as $upgrade)
-                                                    <li data-upgrade="{{ $upgrade->key }}"><span class="text-red">Cleared:</span> {{ $upgrade->name }} (level {{ $upgrade->level }})</li>
-                                                @endforeach
-                                                @foreach ($preview['keptUpgrades'] as $upgrade)
-                                                    <li data-upgrade="{{ $upgrade->key }}">Kept: {{ $upgrade->name }}</li>
-                                                @endforeach
-                                            </ul>
-                                            <p class="mb-0 small">A cleared level can be picked again once your hero reaches it.</p>
-                                        @endif
+                                        <p class="mb-0" data-preview-kept-upgrades="{{ $preview['keptUpgrades']->count() }}">
+                                            @if ($preview['keptUpgrades']->isEmpty())
+                                                Your hero has no upgrades yet.
+                                            @else
+                                                All {{ $preview['keptUpgrades']->count() }} of your hero's upgrades are kept.
+                                            @endif
+                                        </p>
 
                                         @if ($preview['unequippedLoadout'] !== [])
                                             <div class="hero-sub-label">Combat loadout</div>
@@ -221,9 +213,9 @@
                     <p>Before the round starts, your hero can change between basic classes as often as you like, at no cost.</p>
                     <p>After the round starts, your hero can change class <b>once</b>:</p>
                     <ul>
-                        <li>it drops to half its level, rounded down;</li>
-                        <li>upgrades above that level are cleared;</li>
-                        <li>every skill rank is refunded, so you can spend the Renown again.</li>
+                        <li>it keeps its level and upgrades, but loses its progress toward the next level;</li>
+                        <li>every skill rank is refunded, so you can spend the skill points again;</li>
+                        <li>{{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::CLASS_CHANGE_RENOWN_LOSS * 100) }}% of its skill points are lost for good.</li>
                     </ul>
                     <p class="mb-0">A Scion cannot invade other dominions and cannot change class again.</p>
                 </div>

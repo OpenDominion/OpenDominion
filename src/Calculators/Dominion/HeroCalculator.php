@@ -34,6 +34,12 @@ class HeroCalculator
     public const MAX_SKILL_RANK = 10;
 
     /**
+     * @var float Share of the hero's Renown (skill points) lost for good when it changes class
+     *            after the round starts
+     */
+    public const CLASS_CHANGE_RENOWN_LOSS = 0.25;
+
+    /**
      * @var int Percentage added to the hero bonus multiplier and level-up Renown per 1% shrines
      */
     protected const SHRINE_MULTIPLIER_PER_PERCENT = 40;
@@ -314,14 +320,6 @@ class HeroCalculator
     }
 
     /**
-     * Renown the hero's level is worth. It follows the level, so losing a level removes it.
-     */
-    public function getLevelRenown(Hero $hero): int
-    {
-        return (int) $this->getHeroLevel($hero) * self::RENOWN_PER_LEVEL;
-    }
-
-    /**
      * Renown spent on the hero's skill ranks.
      */
     public function getSpentRenown(Hero $hero): int
@@ -330,29 +328,29 @@ class HeroCalculator
     }
 
     /**
-     * Renown the hero can spend: its level Renown plus shrine Renown earned, less Renown spent.
+     * Renown the hero can spend: what it has earned, less Renown spent on ranks.
      */
     public function getAvailableRenown(Hero $hero): float
     {
-        return $this->getLevelRenown($hero) + $hero->shrine_renown - $this->getSpentRenown($hero);
+        return $hero->renown - $this->getSpentRenown($hero);
+    }
+
+    /**
+     * Renown as players see it: skill points, one per RENOWN_PER_RANK. May be fractional.
+     */
+    public function renownToSkillPoints(float $renown): float
+    {
+        return $renown / self::RENOWN_PER_RANK;
     }
 
     /**
      * Renown gained for this many levels at the dominion's current shrines: RENOWN_PER_LEVEL
-     * each, plus the shrine bonus (up to 3,000 per level at 5% shrines).
+     * each, plus the shrine bonus (up to 3,000 per level at 5% shrines). Fixed when the levels
+     * are gained.
      */
     public function getLevelUpRenown(Dominion $dominion, int $levels = 1): int
     {
-        return $levels * self::RENOWN_PER_LEVEL + $this->getShrineLevelUpRenown($dominion, $levels);
-    }
-
-    /**
-     * The shrine bonus on the Renown for this many levels. The hero keeps it as shrine Renown,
-     * fixed at the shrines it had when it gained the levels.
-     */
-    public function getShrineLevelUpRenown(Dominion $dominion, int $levels = 1): int
-    {
-        return (int) round($levels * self::RENOWN_PER_LEVEL * $this->getShrineMultiplierBonus($dominion));
+        return (int) round($levels * self::RENOWN_PER_LEVEL * (1 + $this->getShrineMultiplierBonus($dominion)));
     }
 
     /**
@@ -365,11 +363,23 @@ class HeroCalculator
     }
 
     /**
-     * Whether the hero can buy a rank in any enabled skill.
+     * How many skill ranks the hero could buy right now: one per whole skill point
+     * (RENOWN_PER_RANK), limited to the ranks its enabled skills can still gain under the rank
+     * cap for its level.
      */
-    public function canRankUpAnySkill(Hero $hero): bool
+    public function getAffordableRankUpCount(Hero $hero): int
     {
-        return $this->heroHelper->getEnabledSkills()->contains(fn (array $skill) => $this->canRankUpSkill($hero, $skill['key']));
+        $affordable = (int) floor($this->getAvailableRenown($hero) / self::RENOWN_PER_RANK);
+
+        if ($affordable <= 0) {
+            return 0;
+        }
+
+        $maxRank = $this->getMaxSkillRank($hero);
+        $openRanks = $this->heroHelper->getEnabledSkills()
+            ->sum(fn (array $skill) => max(0, $maxRank - $this->getSkillRank($hero, $skill['key'])));
+
+        return min($affordable, $openRanks);
     }
 
     /**
@@ -394,7 +404,7 @@ class HeroCalculator
         }
 
         if ($this->getAvailableRenown($hero) < self::RENOWN_PER_RANK) {
-            return sprintf('You need %s Renown to rank up a skill.', number_format(self::RENOWN_PER_RANK));
+            return 'You need a skill point to rank up a skill.';
         }
 
         return null;
@@ -460,35 +470,26 @@ class HeroCalculator
     }
 
     /**
-     * The hero's level after changing class: halved, rounded down, once the round has started.
-     */
-    public function getLevelAfterClassChange(Hero $hero): int
-    {
-        $level = (int) $this->getHeroLevel($hero);
-
-        return $hero->dominion->round->hasStarted() ? intdiv($level, 2) : $level;
-    }
-
-    /**
      * What changing to a class would do. The class change page shows it and
      * HeroActionService::changeClass() applies it, so the two can't disagree.
      *
      * Before the round starts only the class changes. Either way the class's level-0
      * directives are granted (Scion's Disarmament), and its other level-0 upgrades are offered
      * as optional extras the player can pick with the change (Scion's Revised Strategy). After
-     * the round starts, the level halves, experience drops to that level's threshold, non-directive
-     * upgrades above the new level are cleared, every skill rank is refunded, and loadout
-     * options the hero can no longer use are unequipped.
+     * the round starts, the level stays but experience drops to its threshold, every skill rank
+     * is refunded, CLASS_CHANGE_RENOWN_LOSS of the hero's Renown is lost for good, and loadout
+     * options the hero can no longer use are unequipped. Upgrades are all kept.
      *
      * @return array{
      *     level: int,
      *     experience: float,
-     *     clearedUpgrades: Collection<int, HeroUpgrade>,
      *     keptUpgrades: Collection<int, HeroUpgrade>,
      *     grantedUpgrades: Collection<int, HeroUpgrade>,
      *     optionalUpgrades: Collection<int, HeroUpgrade>,
      *     refundedRanks: array<string, int>,
      *     refundedRenown: int,
+     *     renown: int,
+     *     lostRenown: int,
      *     availableRenown: float,
      *     maxSkillRank: int,
      *     unequippedLoadout: LoadoutOption[],
@@ -497,12 +498,9 @@ class HeroCalculator
     public function getClassChangePreview(Hero $hero, string $class): array
     {
         $resets = $hero->dominion->round->hasStarted();
-        $level = $this->getLevelAfterClassChange($hero);
+        $level = (int) $this->getHeroLevel($hero);
 
-        $clearedUpgrades = $resets
-            ? $hero->upgrades->filter(fn (HeroUpgrade $upgrade) => $upgrade->type !== 'directive' && $upgrade->level > $level)->values()
-            : collect();
-        $keptUpgrades = $hero->upgrades->diff($clearedUpgrades)->values();
+        $keptUpgrades = $hero->upgrades->values();
         $classUpgrades = HeroUpgrade::query()
             ->where('level', 0)
             ->where('active', true)
@@ -514,8 +512,9 @@ class HeroCalculator
         $after = clone $hero;
         $after->class = $class;
         if ($resets) {
-            $after->experience = min($hero->experience, $this->getExperienceLevels()->firstWhere('level', $level)['xp']);
+            $after->experience = min($hero->experience, $this->getXpForLevel($level));
             $after->skills = [];
+            $after->renown = (int) floor($hero->renown * (1 - self::CLASS_CHANGE_RENOWN_LOSS));
         }
         $after->setRelation('dominion', $hero->dominion);
         $after->setRelation('upgrades', $keptUpgrades->concat($grantedUpgrades));
@@ -533,12 +532,13 @@ class HeroCalculator
         return [
             'level' => $level,
             'experience' => (float) $after->experience,
-            'clearedUpgrades' => $clearedUpgrades,
             'keptUpgrades' => $keptUpgrades,
             'grantedUpgrades' => $grantedUpgrades,
             'optionalUpgrades' => $optionalUpgrades,
             'refundedRanks' => $refundedRanks,
             'refundedRenown' => array_sum($refundedRanks) * self::RENOWN_PER_RANK,
+            'renown' => (int) $after->renown,
+            'lostRenown' => (int) ($hero->renown - $after->renown),
             'availableRenown' => $this->getAvailableRenown($after),
             'maxSkillRank' => $this->getMaxSkillRank($after),
             'unequippedLoadout' => $unequippedLoadout,

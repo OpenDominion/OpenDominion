@@ -251,9 +251,10 @@ class HeroActionService
 
     /**
      * Changes the hero's class. Before the round starts this is free. After it, the one change
-     * per round halves the hero's level, clears upgrade picks above the new level, returns every
-     * skill to rank 0 (refunding its Renown, which is derived from ranks) and grants the new
-     * class's directives, such as the Scion's Disarmament.
+     * per round drops the hero's experience to its level's threshold, returns every skill to
+     * rank 0 (refunding its Renown, which is derived from ranks), and takes
+     * HeroCalculator::CLASS_CHANGE_RENOWN_LOSS of its Renown for good. Either way it grants the
+     * new class's directives, such as the Scion's Disarmament.
      *
      * @param string[] $upgradeKeys optional level-0 upgrades of the new class to take with the
      *     change (Scion's Revised Strategy); offered only here
@@ -285,11 +286,6 @@ class HeroActionService
                 throw new GameException('That upgrade is not offered with this class change.');
             }
 
-            HeroHeroUpgrade::query()
-                ->where('hero_id', $hero->id)
-                ->whereIn('hero_upgrade_id', $preview['clearedUpgrades']->pluck('id'))
-                ->delete();
-
             foreach ($preview['grantedUpgrades']->concat($chosenUpgrades) as $upgrade) {
                 HeroHeroUpgrade::create([
                     'hero_id' => $hero->id,
@@ -301,6 +297,7 @@ class HeroActionService
             if ($dominion->round->hasStarted()) {
                 $hero->experience = $preview['experience'];
                 $hero->skills = [];
+                $hero->renown = $preview['renown'];
                 $hero->class_changed_at = now();
             }
 

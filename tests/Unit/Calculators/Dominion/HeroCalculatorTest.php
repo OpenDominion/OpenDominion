@@ -75,14 +75,18 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         $this->assertEqualsWithDelta(0.012, $this->heroCalculator->getHeroPerkMultiplier($this->dominion, 'platinum_production'), 0.0001);
     }
 
-    public function testRenownComesFromLevelsAndShrinesLessRanksBought()
+    public function testAvailableRenownIsWhatWasEarnedLessRanksBought()
     {
         $hero = $this->heroWithSkills(4, ['alchemist' => 2, 'farmer' => 1]);
-        $hero->shrine_renown = 250;
+        $hero->renown = 4250;
 
-        $this->assertEquals(4000, $this->heroCalculator->getLevelRenown($hero));
         $this->assertEquals(3000, $this->heroCalculator->getSpentRenown($hero));
         $this->assertEquals(1250, $this->heroCalculator->getAvailableRenown($hero));
+    }
+
+    public function testAHeroMadeAtALevelHasThatLevelsRenown()
+    {
+        $this->assertEquals(4000, $this->heroWithSkills(4)->renown);
     }
 
     public function testMaxSkillRankFollowsLevelUpToTen()
@@ -101,14 +105,37 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
 
         $this->assertFalse($this->heroCalculator->canRankUpSkill($hero, 'alchemist'), 'At the rank cap for level 2');
         $this->assertFalse($this->heroCalculator->canRankUpSkill($hero, 'farmer'), 'No Renown left');
-        $this->assertFalse($this->heroCalculator->canRankUpAnySkill($hero));
+        $this->assertEquals(0, $this->heroCalculator->getAffordableRankUpCount($hero));
 
-        $hero->shrine_renown = 1000;
+        $hero->renown += 1000;
 
         $this->assertTrue($this->heroCalculator->canRankUpSkill($hero, 'farmer'));
         $this->assertFalse($this->heroCalculator->canRankUpSkill($hero, 'steward'), 'Disabled');
         $this->assertFalse($this->heroCalculator->canRankUpSkill($hero, 'scholar'), 'Not a skill');
-        $this->assertTrue($this->heroCalculator->canRankUpAnySkill($hero));
+        $this->assertEquals(1, $this->heroCalculator->getAffordableRankUpCount($hero));
+    }
+
+    public function testAffordableRankUpCountIsOnePerWholeSkillPoint()
+    {
+        $hero = $this->heroWithSkills(4);
+
+        $this->assertEquals(4, $this->heroCalculator->getAffordableRankUpCount($hero), 'Four levels, nothing spent');
+
+        $hero->skills = ['alchemist' => 1, 'farmer' => 1];
+        $hero->renown += 400;
+        $this->assertEquals(2, $this->heroCalculator->getAffordableRankUpCount($hero), 'A partial point buys nothing');
+    }
+
+    public function testAffordableRankUpCountStopsAtTheRankCap()
+    {
+        $enabledSkills = app(\OpenDominion\Helpers\HeroHelper::class)->getEnabledSkills()->keys();
+        $hero = $this->heroWithSkills(1, [$enabledSkills->first() => 1]);
+        $hero->renown += 50000;
+
+        $this->assertEquals($enabledSkills->count() - 1, $this->heroCalculator->getAffordableRankUpCount($hero), 'Every other enabled skill can reach rank 1');
+
+        $hero->skills = $enabledSkills->mapWithKeys(fn ($skill) => [$skill => 1])->all();
+        $this->assertEquals(0, $this->heroCalculator->getAffordableRankUpCount($hero), 'Every enabled skill is at the level 1 cap');
     }
 
     /**
@@ -130,7 +157,13 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         $this->withShrineRatio($shrineRatio);
 
         $this->assertEquals($expected, $this->heroCalculator->getLevelUpRenown($this->dominion));
-        $this->assertEquals($expected - HeroCalculator::RENOWN_PER_LEVEL, $this->heroCalculator->getShrineLevelUpRenown($this->dominion));
+    }
+
+    public function testRenownConvertsToSkillPoints()
+    {
+        $this->assertEquals(1, $this->heroCalculator->renownToSkillPoints(HeroCalculator::RENOWN_PER_RANK));
+        $this->assertEqualsWithDelta(2.4, $this->heroCalculator->renownToSkillPoints(2400), 0.0001);
+        $this->assertEquals(0, $this->heroCalculator->renownToSkillPoints(0));
     }
 
     public function testLevelUpRenownCountsEveryLevelGained()
@@ -138,7 +171,6 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         $this->withShrineRatio(0.05);
 
         $this->assertEquals(9000, $this->heroCalculator->getLevelUpRenown($this->dominion, 3));
-        $this->assertEquals(6000, $this->heroCalculator->getShrineLevelUpRenown($this->dominion, 3));
     }
 
     /**

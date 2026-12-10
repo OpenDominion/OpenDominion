@@ -64,30 +64,30 @@ class HeroShrineRenownTest extends AbstractBrowserKitTestCase
     /**
      * @return array<string, array{float, int}>
      */
-    public static function shrineBonuses(): array
+    public static function levelUpRenownByShrines(): array
     {
         return [
-            'no shrines' => [0, 0],
-            '2.5% shrines' => [0.025, 1000],
-            '5% shrines' => [0.05, 2000],
-            'over 5% is capped' => [0.2, 2000],
+            'no shrines' => [0, 1000],
+            '2.5% shrines' => [0.025, 2000],
+            '5% shrines' => [0.05, 3000],
+            'over 5% is capped' => [0.2, 3000],
         ];
     }
 
-    #[DataProvider('shrineBonuses')]
-    public function testLevelUpStoresTheShrineBonus(float $ratio, int $expected): void
+    #[DataProvider('levelUpRenownByShrines')]
+    public function testLevelUpAddsItsRenownWithTheShrineBonus(float $ratio, int $expected): void
     {
         $hero = $this->gainLevels($this->heroWithShrines($ratio), 1);
 
-        $this->assertEquals($expected, $hero->shrine_renown);
-        $this->assertEquals(HeroCalculator::RENOWN_PER_LEVEL + $expected, $this->heroCalculator->getAvailableRenown($hero));
+        $this->assertEquals($expected, $hero->renown);
+        $this->assertEquals($expected, $this->heroCalculator->getAvailableRenown($hero));
     }
 
-    public function testEveryLevelGainedEarnsTheBonus(): void
+    public function testEveryLevelGainedEarnsRenown(): void
     {
         $hero = $this->gainLevels($this->heroWithShrines(0.05, 1), 4);
 
-        $this->assertEquals(3 * 2000, $hero->shrine_renown);
+        $this->assertEquals(1000 + 3 * 3000, $hero->renown, 'Level 1 from the factory, then three levels at 5% shrines');
     }
 
     public function testExperienceWithoutALevelUpEarnsNothing(): void
@@ -97,7 +97,7 @@ class HeroShrineRenownTest extends AbstractBrowserKitTestCase
         $hero->experience += 100;
         $hero->save();
 
-        $this->assertEquals(0, $hero->refresh()->shrine_renown);
+        $this->assertEquals(1000, $hero->refresh()->renown);
     }
 
     public function testTheBonusIsFixedWhenTheLevelIsGained(): void
@@ -107,7 +107,7 @@ class HeroShrineRenownTest extends AbstractBrowserKitTestCase
         $this->setShrines(0);
         $hero = $this->gainLevels($hero, 2);
 
-        $this->assertEquals(2000, $hero->shrine_renown, 'Razing shrines keeps the bonus already earned and adds none');
+        $this->assertEquals(3000 + 1000, $hero->renown, 'Razing shrines keeps the bonus already earned and adds none');
     }
 
     public function testLevelUpNotificationIncludesTheShrineBonus(): void
@@ -124,23 +124,20 @@ class HeroShrineRenownTest extends AbstractBrowserKitTestCase
     public function testTicksDoNotAddRenown(): void
     {
         $hero = $this->heroWithShrines(0.05, 2);
-        $before = $this->heroCalculator->getAvailableRenown($hero);
 
         app(TickService::class)->precalculateTick($this->dominion->refresh());
         app(TickService::class)->performTick($this->round);
 
-        $hero->refresh();
-        $this->assertEquals(0, $hero->shrine_renown);
-        $this->assertEquals($before, $this->heroCalculator->getAvailableRenown($hero));
+        $this->assertEquals(2000, $hero->refresh()->renown);
     }
 
-    public function testRestartingTheDominionClearsShrineRenownWithTheHero(): void
+    public function testRestartingTheDominionClearsRenownWithTheHero(): void
     {
         $this->gainLevels($this->heroWithShrines(0.05), 1);
 
         app(DominionFactory::class)->restart($this->dominion->refresh(), $this->dominion->race, null, null, 'normal');
 
         $this->assertNull($this->dominion->fresh()->hero);
-        $this->assertEquals(0, Hero::query()->where('dominion_id', $this->dominion->id)->sum('shrine_renown'));
+        $this->assertEquals(0, Hero::query()->where('dominion_id', $this->dominion->id)->count());
     }
 }

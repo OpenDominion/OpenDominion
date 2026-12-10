@@ -247,6 +247,17 @@ class HeroHelper
     }
 
     /**
+     * Skill points for display, rounded down to one decimal with a trailing .0 dropped
+     * ("3", "1.4"), so a shown amount is never more than the hero has.
+     */
+    public function formatSkillPoints(float $points): string
+    {
+        $tenths = floor(round($points * 10, 6)) / 10;
+
+        return rtrim(rtrim(number_format($tenths, 1), '0'), '.');
+    }
+
+    /**
      * Falls back to the key for a class that no longer exists (such as Scholar).
      */
     public function getClassDisplayName(string $key): string

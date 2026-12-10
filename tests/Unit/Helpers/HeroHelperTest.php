@@ -162,4 +162,24 @@ class HeroHelperTest extends AbstractBrowserKitTestCase
         $this->assertEquals('Reach level 5', $this->heroHelper->getLoadoutSlotRequirement(LoadoutSlot::Ability));
         $this->assertEquals('Reach level 3', $this->heroHelper->getLoadoutSlotRequirement(LoadoutSlot::Gear));
     }
+
+    /**
+     * @return array<string, array{float, string}>
+     */
+    public static function skillPointFormats(): array
+    {
+        return [
+            'whole' => [3, '3'],
+            'one decimal' => [1.4, '1.4'],
+            'rounded down, never up' => [1.948, '1.9'],
+            'just under a whole point' => [2.99, '2.9'],
+            'zero' => [0, '0'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('skillPointFormats')]
+    public function testFormatSkillPoints(float $points, string $expected): void
+    {
+        $this->assertSame($expected, $this->heroHelper->formatSkillPoints($points));
+    }
 }

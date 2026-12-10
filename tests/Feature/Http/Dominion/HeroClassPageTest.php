@@ -96,28 +96,40 @@ class HeroClassPageTest extends AbstractTestCase
         $this->assertTrue(str_contains($this->preview($page, 'shadow')->attr('class'), 'd-none'));
     }
 
-    public function testPreviewShowsTheHalvedLevelRefundsAndClearedUpgrades(): void
+    public function testPreviewKeepsTheLevelAndUpgradesAndShowsRefundsAndTheLoss(): void
     {
         $this->giveHero('shadow', 8, ['alchemist' => 5, 'farmer' => 3], ['illusion', 'divination', 'evocation']);
 
         $preview = $this->preview($this->page(), 'vanguard');
 
-        $this->assertEquals('4', $this->previewStat($preview, 'level'));
-        $this->assertEquals('4', $this->previewStat($preview, 'max-rank'));
+        $this->assertEquals('8', $this->previewStat($preview, 'level'));
+        $this->assertEquals('8', $this->previewStat($preview, 'max-rank'));
+        $this->assertEquals('6', $this->previewStat($preview, 'skill-points'), '8 points refunded, then 25% lost');
         $this->assertEquals(['alchemist', 'farmer'], $preview->filter('[data-preview-refunds] tr[data-skill]')->each(fn (Crawler $row) => $row->attr('data-skill')));
-        $this->assertEquals(['evocation'], $preview->filter('[data-preview-cleared] .text-red')->each(fn (Crawler $label) => $label->closest('li')->attr('data-upgrade')));
+        $this->assertEquals(2, $preview->filter('[data-preview-lost-skill-points]')->attr('data-preview-lost-skill-points'));
+        $this->assertEquals(3, $preview->filter('[data-preview-kept-upgrades]')->attr('data-preview-kept-upgrades'));
         $this->assertCount(0, $preview->filter('[data-preview-cannot-invade]'));
     }
 
-    public function testPreviewListsLoadoutOptionsTheLowerLevelLoses(): void
+    public function testPreviewShowsTheLossEvenWithNoRanksToRefund(): void
     {
-        $hero = $this->giveHero('vanguard', 4);
-        $hero->loadout = ['gear' => ['greatsword']];
+        $this->giveHero('shadow', 4);
+
+        $preview = $this->preview($this->page(), 'vanguard');
+
+        $this->assertCount(0, $preview->filter('[data-preview-refunds]'));
+        $this->assertEquals(1, $preview->filter('[data-preview-lost-skill-points]')->attr('data-preview-lost-skill-points'));
+    }
+
+    public function testPreviewListsSignaturesTheRefundedRanksLose(): void
+    {
+        $hero = $this->giveHero('vanguard', 6, ['farmer' => 5]);
+        $hero->loadout = ['technique' => 'hardiness'];
         $hero->save();
 
         $preview = $this->preview($this->page(), 'shadow');
 
-        $this->assertEquals(['greatsword'], $preview->filter('[data-preview-unequipped] li')->each(fn (Crawler $item) => $item->attr('data-option')));
+        $this->assertEquals(['hardiness'], $preview->filter('[data-preview-unequipped] li')->each(fn (Crawler $item) => $item->attr('data-option')));
     }
 
     public function testScionPreviewWarnsThatItCannotInvadeAndGrantsDisarmament(): void
@@ -229,7 +241,7 @@ class HeroClassPageTest extends AbstractTestCase
     {
         $hero = $this->giveHero('shadow', 9, ['alchemist' => 6, 'farmer' => 2], ['illusion', 'divination', 'evocation']);
         $hero->loadout = ['gear' => ['greatsword']];
-        $hero->shrine_renown = 750;
+        $hero->renown = 9000 + 750;
         $hero->save();
         $this->dominion->stat_total_land_conquered = 600;
         $this->dominion->save();

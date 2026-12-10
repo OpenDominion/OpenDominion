@@ -521,15 +521,15 @@ class HeroBattlePagesTest extends AbstractTestCase
         );
     }
 
-    public function testSidebarBadgeFlagsAnAffordableRankUp(): void
+    public function testSidebarBadgeCountsEverySpendableSkillPoint(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 1200, 'skills' => [], 'loadout' => ['technique' => 'backstab', 'gear' => ['greatsword']]]);
+        $dominion->hero->update(['experience' => 1200, 'renown' => 3000, 'skills' => [], 'loadout' => ['technique' => 'backstab', 'gear' => ['greatsword']]]);
 
         $this->assertMatchesRegularExpression(
-            '/Heroes\s*<span class="badge text-bg-primary">2<\/span>/',
+            '/Heroes\s*<span class="badge text-bg-primary">4<\/span>/',
             $this->get(route('dominion.heroes'))->assertOk()->getContent(),
-            'The level 2 upgrade, and 3,000 Renown to spend'
+            'The level 2 upgrade, and 3 skill points to spend'
         );
     }
 
@@ -539,9 +539,9 @@ class HeroBattlePagesTest extends AbstractTestCase
     public static function rankUpStatuses(): array
     {
         return [
-            'enough Renown' => [1200, ['blacksmith' => 1], 0, 'farmer', 'available', false],
-            'not enough Renown stays clickable' => [1200, ['blacksmith' => 3], 500, 'farmer', 'renown', false],
-            'shrine Renown makes it affordable' => [1200, ['blacksmith' => 3], 1000, 'farmer', 'available', false],
+            'enough skill points' => [1200, ['blacksmith' => 1], 0, 'farmer', 'available', false],
+            'not enough skill points stays clickable' => [1200, ['blacksmith' => 3], 500, 'farmer', 'points', false],
+            'shrine skill points make it affordable' => [1200, ['blacksmith' => 3], 1000, 'farmer', 'available', false],
             'rank at the hero level' => [1200, ['blacksmith' => 3], 5000, 'blacksmith', 'level-cap', true],
             'highest rank' => [6000, ['blacksmith' => 10], 0, 'blacksmith', 'max-rank', true],
         ];
@@ -554,7 +554,8 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testHeroesPageShowsWhetherEachSkillCanRankUp(int $experience, array $skills, int $shrineRenown, string $skill, string $status, bool $disabled): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => $experience, 'skills' => $skills, 'shrine_renown' => $shrineRenown]);
+        $levelRenown = (int) app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getExperienceLevel($experience) * \OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_LEVEL;
+        $dominion->hero->update(['experience' => $experience, 'skills' => $skills, 'renown' => $levelRenown + $shrineRenown]);
 
         $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.heroes'))->assertOk()->getContent());
 
@@ -564,42 +565,73 @@ class HeroBattlePagesTest extends AbstractTestCase
         $this->assertEquals('Rank up', trim($button->text()));
     }
 
-    public function testStatisticsAdvisorShowsRenownPerLevelWithShrines(): void
+    public function testStatisticsAdvisorShowsSkillPointsPerLevelWithShrines(): void
     {
         $dominion = $this->heroDominion();
         $dominion->update(['building_shrine' => 50]);
-        $expected = app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getLevelUpRenown($dominion->fresh());
+        $heroCalculator = app(\OpenDominion\Calculators\Dominion\HeroCalculator::class);
+        $expected = $heroCalculator->renownToSkillPoints($heroCalculator->getLevelUpRenown($dominion->fresh()));
 
         $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.advisors.statistics'))->assertOk()->getContent());
 
-        $this->assertGreaterThan(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_LEVEL, $expected);
-        $this->assertEquals(number_format($expected), $page->filter('[data-stat="hero-renown"] strong')->text());
+        $this->assertGreaterThan(1, $expected);
+        $this->assertEquals(app(\OpenDominion\Helpers\HeroHelper::class)->formatSkillPoints($expected), $page->filter('[data-stat="hero-skill-points"] strong')->text());
     }
 
-    public function testHeroesPageShowsTheShrineRenownBonusWithoutLeakingBladeDirectives(): void
+    public function testHeroesPageShowsTheShrineSkillPointBonusWithoutLeakingBladeDirectives(): void
     {
         $dominion = $this->heroDominion();
         $dominion->update(['building_shrine' => 50]);
         $expected = app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getShrineMultiplierBonus($dominion->fresh());
 
         $content = $this->get(route('dominion.heroes'))->assertOk()->getContent();
-        $bonus = (new \Symfony\Component\DomCrawler\Crawler($content))->filter('[data-hero-renown] [data-shrine-renown-bonus]');
+        $bonus = (new \Symfony\Component\DomCrawler\Crawler($content))->filter('[data-skill-points] [data-shrine-skill-point-bonus]');
 
         $this->assertStringNotContainsString('@if', $content);
         $this->assertStringNotContainsString('@endif', $content);
         $this->assertCount(1, $bonus);
-        $this->assertEqualsWithDelta($expected * 100, (float) $bonus->attr('data-shrine-renown-bonus'), 0.0001);
+        $this->assertEqualsWithDelta($expected * 100, (float) $bonus->attr('data-shrine-skill-point-bonus'), 0.0001);
     }
 
-    public function testHeroesPageHidesTheShrineRenownBonusWithoutShrines(): void
+    public function testHeroesPageHidesTheShrineSkillPointBonusWithoutShrines(): void
     {
         $dominion = $this->heroDominion();
         $dominion->update(['building_shrine' => 0]);
 
         $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.heroes'))->assertOk()->getContent());
 
-        $this->assertCount(1, $page->filter('[data-hero-renown]'));
-        $this->assertCount(0, $page->filter('[data-shrine-renown-bonus]'));
+        $this->assertCount(1, $page->filter('[data-skill-points]'));
+        $this->assertCount(0, $page->filter('[data-shrine-skill-point-bonus]'));
+    }
+
+    /**
+     * @return array<string, array{int, int, int|null}>
+     */
+    public static function skillPointDisplays(): array
+    {
+        return [
+            'a partial point shows whole points and progress' => [2400, 2, 40],
+            'whole points show no progress' => [3000, 3, null],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('skillPointDisplays')]
+    public function testHeroesPageShowsWholeSkillPointsAndProgressTowardTheNext(int $shrineRenown, int $wholePoints, ?int $progress): void
+    {
+        $dominion = $this->heroDominion();
+        $dominion->hero->update(['renown' => 4000 + $shrineRenown]);
+
+        $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.heroes'))->assertOk()->getContent());
+
+        $skillPoints = $page->filter('[data-skill-points]');
+        $this->assertEquals($wholePoints, $skillPoints->attr('data-skill-points'));
+        $this->assertEquals((string) $wholePoints, $skillPoints->filter('b')->text());
+        $progressBar = $skillPoints->filter('[data-skill-point-progress]');
+        if ($progress === null) {
+            $this->assertCount(0, $progressBar);
+        } else {
+            $this->assertEquals($progress, $progressBar->attr('data-skill-point-progress'));
+        }
     }
 
     public function testHeroesPageLinksToTheClassChangePage(): void

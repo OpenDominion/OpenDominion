@@ -21,7 +21,17 @@ class HeroFactory extends Factory
             'class' => 'vanguard',
             'skills' => [],
             'experience' => 0,
+            'renown' => fn (array $attributes) => $this->renownForExperience($attributes['experience']),
         ];
+    }
+
+    /**
+     * The Renown a hero earns reaching this experience without shrines, so a hero made at a
+     * level has that level's skill points unless the test sets its Renown.
+     */
+    protected function renownForExperience(float $experience): int
+    {
+        return (int) app(HeroCalculator::class)->getExperienceLevel($experience) * HeroCalculator::RENOWN_PER_LEVEL;
     }
 
     /**

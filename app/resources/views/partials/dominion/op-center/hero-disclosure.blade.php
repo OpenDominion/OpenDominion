@@ -56,7 +56,7 @@
                 <th>Class</th>
                 <th>Level</th>
                 <th>Experience</th>
-                <th>Renown</th>
+                <th>Skill Points</th>
             </tr>
         </thead>
         <tbody>
@@ -69,7 +69,7 @@
                 </td>
                 <td>{{ $hero['level'] }}</td>
                 <td>{{ $hero['experience'] }} / {{ $hero['next_level_xp'] }}</td>
-                <td>{{ number_format($hero['renown']) }}</td>
+                <td data-hero-skill-points>{{ number_format(floor($hero['renown'] / \OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_RANK)) }}</td>
             </tr>
         </tbody>
     </table>

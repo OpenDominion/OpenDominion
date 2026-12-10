@@ -114,4 +114,24 @@ class NotificationHelperTest extends AbstractTestCase
         $this->assertArrayHasKey($type, $this->notificationHelper->getNotificationCategories()[$category]);
         $this->assertNotEmpty($this->notificationHelper->getNotificationMessage($category, $type, $data));
     }
+
+    /**
+     * @return array<string, array{int, string}>
+     */
+    public static function heroLevelSkillPointProvider(): array
+    {
+        return [
+            'one level, no shrines' => [1000, '1'],
+            'partial shrine bonus' => [1400, '1.4'],
+            'full shrine bonus' => [3000, '3'],
+        ];
+    }
+
+    #[DataProvider('heroLevelSkillPointProvider')]
+    public function testHeroLevelNotificationShowsSkillPoints(int $renown, string $skillPoints): void
+    {
+        $message = $this->notificationHelper->getNotificationMessage('irregular_dominion', 'hero_level', ['level' => 3, 'renown' => $renown]);
+
+        $this->assertMatchesRegularExpression('/\\b' . preg_quote($skillPoints, '/') . ' skill points?\\b/', $message);
+    }
 }

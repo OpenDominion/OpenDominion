@@ -106,9 +106,12 @@
                                 }
                             }
                             $passiveBonusMultiplier = $heroCalculator->getPassiveBonusMultiplier($selectedDominion);
-                            $availableRenown = $heroCalculator->getAvailableRenown($hero);
+                            $skillPoints = $heroCalculator->renownToSkillPoints($heroCalculator->getAvailableRenown($hero));
+                            $wholeSkillPoints = (int) floor($skillPoints);
+                            $skillPointProgress = (int) floor(round(($skillPoints - $wholeSkillPoints) * 100, 6));
                             $maxSkillRank = $heroCalculator->getMaxSkillRank($hero);
-                            $shrineRenownBonus = $heroCalculator->getShrineMultiplierBonus($selectedDominion);
+                            $shrineBonus = $heroCalculator->getShrineMultiplierBonus($selectedDominion);
+                            $skillPointsPerLevel = $heroCalculator->renownToSkillPoints($heroCalculator->getLevelUpRenown($selectedDominion));
                             $rankedSkills = [];
                             $unrankedSkills = [];
                             foreach ($heroHelper->getSkills() as $skill) {
@@ -149,10 +152,15 @@
 
                                 <div class="hero-sub-label">
                                     Skills
-                                    <span class="float-end hero-renown" data-hero-renown="{{ floor($availableRenown) }}">
-                                        <b>{{ number_format(floor($availableRenown)) }}</b> Renown
-                                        @if ($shrineRenownBonus > 0)
-                                            · <span data-shrine-renown-bonus="{{ $shrineRenownBonus * 100 }}">+{{ number_format($shrineRenownBonus * 100, 1) }}% per level from shrines</span>
+                                    <span class="float-end hero-skill-points" data-skill-points="{{ $wholeSkillPoints }}">
+                                        <b>{{ number_format($wholeSkillPoints) }}</b> {{ Str::plural('skill point', $wholeSkillPoints) }}
+                                        @if ($skillPointProgress > 0)
+                                            <span class="progress hero-skill-point-progress" role="progressbar" aria-label="Progress toward the next skill point" aria-valuenow="{{ $skillPointProgress }}" aria-valuemin="0" aria-valuemax="100" title="{{ $skillPointProgress }}% toward the next skill point" data-bs-toggle="tooltip" data-skill-point-progress="{{ $skillPointProgress }}">
+                                                <span class="progress-bar" style="width: {{ $skillPointProgress }}%"></span>
+                                            </span>
+                                        @endif
+                                        @if ($shrineBonus > 0)
+                                            · <span title="Includes +{{ number_format($shrineBonus * 100, 1) }}% from shrines" data-bs-toggle="tooltip" data-shrine-skill-point-bonus="{{ $shrineBonus * 100 }}">{{ $heroHelper->formatSkillPoints($skillPointsPerLevel) }} per level</span>
                                         @endif
                                     </span>
                                 </div>
@@ -175,7 +183,7 @@
                                     @endif
                                 </div>
                                 <div class="hero-classes-note">
-                                    Each rank costs {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_RANK) }} Renown and can't exceed your hero's level ({{ $maxSkillRank }}).
+                                    Each rank costs 1 skill point and can't exceed your hero's level ({{ $maxSkillRank }}).
                                     @if ($passiveBonusMultiplier > 1)
                                         Your hero bonuses are being increased by {{ number_format(($passiveBonusMultiplier - 1) * 100, 2) }}%.
                                     @endif
@@ -386,8 +394,8 @@
                             @endforeach
                         </ul>
                     @endif
-                    <p>Each hero level is worth {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_LEVEL) }} Renown, and shrines add up to 200% more when the level is gained. Spend {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_RANK) }} Renown to raise a skill one rank. A skill's rank can't exceed your hero's level, up to rank {{ \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK }}. Every skill gives its full bonus, and rank {{ \OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts::SIGNATURE_RANK }} unlocks its signature for your combat loadout. Ranks are <b>permanent</b>.</p>
-                    <p>Before the round starts you can change class freely. After that, your hero can change class once: it drops to half its level, upgrades above that level are cleared, and every skill rank is refunded. A Scion cannot invade or change class again.</p>
+                    <p>Each hero level gives 1 skill point, and shrines add up to 200% more (up to 3 skill points) when the level is gained. Spend 1 skill point to raise a skill one rank. A skill's rank can't exceed your hero's level, up to rank {{ \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK }}. Every skill gives its full bonus, and rank {{ \OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts::SIGNATURE_RANK }} unlocks its signature for your combat loadout. Ranks are <b>permanent</b>.</p>
+                    <p>Before the round starts you can change class freely. After that, your hero can change class once: it keeps its level and upgrades but loses its progress toward the next level, every skill rank is refunded, and {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::CLASS_CHANGE_RENOWN_LOSS * 100) }}% of its skill points are lost for good. A Scion cannot invade or change class again.</p>
                     @if ($hero !== null)
                         <p id="hero-class-change">
                             @if ($heroCalculator->getAvailableClassChanges($hero)->isNotEmpty())

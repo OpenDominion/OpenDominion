@@ -16,7 +16,7 @@ use OpenDominion\Services\NotificationService;
  * @property string|null $class playstyle class key (vanguard, shadow, champion, scion)
  * @property int $experience
  * @property array<string, int>|null $skills skill key => rank
- * @property int $shrine_renown Renown earned from shrines on level-ups; level Renown and Renown spent on skill ranks are derived
+ * @property int $renown Renown earned from levels (shrine bonus included), less what class changes took; Renown spent on skill ranks is derived
  * @property array{technique?: string|null, ability?: string|null, gear?: string[]}|null $loadout equipped combat option keys by slot
  * @property \Illuminate\Support\Carbon|null $class_changed_at when the hero used its one class change after round start
  * @property \Illuminate\Support\Carbon|null $last_pvp_reward_at when the hero last earned its daily PvP battle experience
@@ -39,14 +39,14 @@ class Hero extends AbstractModel
         'class',
         'experience',
         'skills',
-        'shrine_renown',
+        'renown',
         'loadout',
         'class_changed_at',
     ];
 
     protected $casts = [
         'skills' => 'array',
-        'shrine_renown' => 'integer',
+        'renown' => 'integer',
         'loadout' => 'array',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -153,12 +153,13 @@ class Hero extends AbstractModel
             $currentLevel = $heroCalculator->getHeroLevel($this);
             if ($currentLevel > $previousLevel) {
                 $levelsGained = (int) ($currentLevel - $previousLevel);
-                $this->shrine_renown += $heroCalculator->getShrineLevelUpRenown($this->dominion, $levelsGained);
+                $renownGained = $heroCalculator->getLevelUpRenown($this->dominion, $levelsGained);
+                $this->renown += $renownGained;
 
                 $notificationService = app(NotificationService::class);
                 $notificationService->queueNotification('hero_level', [
                     'level' => $currentLevel,
-                    'renown' => $heroCalculator->getLevelUpRenown($this->dominion, $levelsGained),
+                    'renown' => $renownGained,
                     'unlocks' => $heroCalculator->getNewLoadoutSlots($this, $original['experience']),
                 ])->sendNotifications($this->dominion, 'irregular_dominion');
             }

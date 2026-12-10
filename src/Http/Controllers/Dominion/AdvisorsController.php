@@ -236,6 +236,7 @@ class AdvisorsController extends AbstractDominionController
 
         return view('pages.dominion.advisors.statistics', [
             'heroCalculator' => app(HeroCalculator::class),
+            'heroHelper' => app(HeroHelper::class),
             'landCalculator' => app(LandCalculator::class),
             'militaryCalculator' => app(MilitaryCalculator::class),
             'opsCalculator' => app(OpsCalculator::class),

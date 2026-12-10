@@ -108,9 +108,7 @@ class ComposerServiceProvider extends AbstractServiceProvider
                 + $heroCalculator->getEmptyLoadoutSlotCount($selectedDominion->hero);
             if ($selectedDominion->hero !== null) {
                 $selectedDominion->hero->setRelation('dominion', $selectedDominion);
-                if ($heroCalculator->canRankUpAnySkill($selectedDominion->hero)) {
-                    $unlockableHeroUpgradeCount++;
-                }
+                $unlockableHeroUpgradeCount += $heroCalculator->getAffordableRankUpCount($selectedDominion->hero);
             }
             $view->with('unlockableHeroUpgradeCount', $unlockableHeroUpgradeCount);
 
