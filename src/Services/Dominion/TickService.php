@@ -371,11 +371,15 @@ class TickService
         $this->performRaceUnitProduction($dominions);
 
         $relicsAtMaxValue = $tickAll ? $this->getRelicsReachingMaxValue($round) : collect();
+        $returningHuntDominionIds = $this->getReturningHuntDominionIds($round, $tickAll ? null : $dominion);
 
         foreach ($dominions as $dominion) {
-            DB::transaction(function () use ($dominion, $relicsAtMaxValue) {
+            DB::transaction(function () use ($dominion, $relicsAtMaxValue, $returningHuntDominionIds) {
                 $this->processRelics($dominion, $relicsAtMaxValue->get($dominion->id));
-                $this->processTreasureHunt($dominion);
+
+                if ($returningHuntDominionIds->contains($dominion->id)) {
+                    $this->processTreasureHunt($dominion);
+                }
 
                 if (!empty($dominion->tick->starvation_casualties)) {
                     $this->notificationService->queueNotification(
@@ -859,9 +863,30 @@ class TickService
     }
 
     /**
+     * Dominions whose treasure hunt ships return this tick, found in one query rather than one
+     * per dominion. Limited to the given dominion when ticking just one.
+     *
+     * @return Collection<int, int>
+     */
+    protected function getReturningHuntDominionIds(Round $round, ?Dominion $dominion): Collection
+    {
+        return DB::table('dominion_queue')
+            ->join('dominions', 'dominion_queue.dominion_id', '=', 'dominions.id')
+            ->where('dominions.round_id', $round->id)
+            ->when($dominion !== null, fn ($query) => $query->where('dominions.id', $dominion->id))
+            ->where('dominion_queue.source', 'expedition')
+            ->where('dominion_queue.resource', 'resource_ships')
+            ->where('dominion_queue.hours', '<=', 0)
+            ->pluck('dominion_queue.dominion_id')
+            ->unique()
+            ->values();
+    }
+
+    /**
      * Pays out a treasure hunt whose ships returned this tick: its maps and relics from relic
      * tracking, plus the resources the queue just delivered. Runs before cleanupQueues removes
-     * the finished queue rows, and replaces their generic completion notification.
+     * the finished queue rows, and replaces their generic completion notification. Only called
+     * for dominions getReturningHuntDominionIds found.
      */
     protected function processTreasureHunt(Dominion $dominion): void
     {
@@ -870,10 +895,6 @@ class TickService
             ->where('source', 'expedition')
             ->where('hours', '<=', 0)
             ->get();
-
-        if ($finished->where('resource', 'resource_ships')->isEmpty()) {
-            return;
-        }
 
         $haul = $this->relicService->completeTreasureHunt($dominion);
 

@@ -87,6 +87,27 @@ class RelicTickTest extends AbstractBrowserKitTestCase
         $this->assertEquals(0, $dominion->getSetting('relics.search_intensity'));
     }
 
+    public function testFullMeterWithFullInventoryWaitsAcrossTicksUntilThereIsRoom(): void
+    {
+        $this->dominion->relic_search_meter = 100;
+        $this->dominion->save();
+        $held = Relic::factory()->ownedBy($this->dominion)->count(config('relics.inventory_cap'))->create();
+        $tickService = app(TickService::class);
+
+        $tickService->performTick($this->round);
+        $tickService->performTick($this->round);
+
+        $this->assertEquals(config('relics.inventory_cap'), $this->dominion->relics()->count());
+        $this->assertEquals(100, $this->dominion->fresh()->relic_search_meter);
+
+        $held->first()->delete();
+        $tickService->performTick($this->round);
+
+        $this->assertEquals(config('relics.inventory_cap'), $this->dominion->relics()->count());
+        $this->assertEquals(Relic::SOURCE_SEARCH, $this->dominion->relics()->latest('id')->first()->source);
+        $this->assertEquals(0, $this->dominion->fresh()->relic_search_meter);
+    }
+
     public function testSearchOffLeavesStrengthAndMeterAlone(): void
     {
         $this->dominion->spy_strength = 90;

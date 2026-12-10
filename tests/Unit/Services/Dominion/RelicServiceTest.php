@@ -3,7 +3,9 @@
 namespace OpenDominion\Tests\Unit\Services\Dominion;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Event;
 use OpenDominion\Calculators\Dominion\RelicCalculator;
+use OpenDominion\Events\DominionSavedEvent;
 use OpenDominion\Helpers\RelicHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Relic;
@@ -201,6 +203,38 @@ class RelicServiceTest extends AbstractBrowserKitTestCase
         $this->assertNull($result['relic']);
         $this->assertTrue($result['searchStopped']);
         $this->assertEquals(100, $this->dominion->fresh()->relic_search_meter);
+    }
+
+    public function testCompleteSearchDoesNotSaveAMeterAlreadyHeldFullWithSearchOff(): void
+    {
+        $this->enableSearch($this->dominion, 0);
+        $this->dominion->relic_search_meter = 100;
+        $this->dominion->save();
+        Relic::factory()->ownedBy($this->dominion)->count(config('relics.inventory_cap'))->create();
+        $dominion = $this->dominion->fresh();
+        Event::fake([DominionSavedEvent::class]);
+
+        $result = $this->relicService->completeSearch($dominion);
+
+        $this->assertNull($result['relic']);
+        $this->assertFalse($result['searchStopped']);
+        Event::assertNotDispatched(DominionSavedEvent::class);
+        $this->assertEquals(100, $dominion->fresh()->relic_search_meter);
+    }
+
+    public function testCompleteSearchSavesWhenItClampsAnOverfullMeter(): void
+    {
+        $this->enableSearch($this->dominion, 0);
+        $this->dominion->relic_search_meter = 120;
+        $this->dominion->save();
+        Relic::factory()->ownedBy($this->dominion)->count(config('relics.inventory_cap'))->create();
+        $dominion = $this->dominion->fresh();
+        Event::fake([DominionSavedEvent::class]);
+
+        $this->relicService->completeSearch($dominion);
+
+        Event::assertDispatched(DominionSavedEvent::class);
+        $this->assertEquals(100, $dominion->fresh()->relic_search_meter);
     }
 
     public function testTransferUnbindsUnlistsAndResetsClock(): void

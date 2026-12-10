@@ -303,7 +303,9 @@ class RelicService
     /**
      * Resolves a full Search meter at the tick: grants a relic, carries any overflow into the
      * next find, and turns Search off when set to stop after a find or when the inventory is
-     * full. A meter that can't pay out stays full. Saves the dominion.
+     * full. A meter that can't pay out stays full. Saves the dominion, unless a meter that
+     * can't pay out was already held full with Search off: that changes nothing, and it
+     * comes round every tick until the inventory has room.
      *
      * @return array{relic: Relic|null, searchStopped: bool}
      */
@@ -330,7 +332,10 @@ class RelicService
         }
 
         $searchStopped = $this->stopSearchIfFull($dominion) || $searchStopped;
-        $dominion->save();
+
+        if ($relic !== null || $dominion->isDirty()) {
+            $dominion->save();
+        }
 
         return ['relic' => $relic, 'searchStopped' => $searchStopped];
     }

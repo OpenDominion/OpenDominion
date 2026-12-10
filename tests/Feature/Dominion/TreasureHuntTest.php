@@ -299,6 +299,35 @@ class TreasureHuntTest extends AbstractTestCase
         ));
     }
 
+    public function testRoundTickPaysOutReturningHuntsWithoutQueryingEveryDominion(): void
+    {
+        $bystanders = collect(range(1, 3))->map(fn () => $this->createDominionWithLegacyStats($this->createUser(), $this->round));
+        $this->setTreasureShips(factories: 100, ships: 100);
+        $this->sendHunt();
+        $hunt = RelicTracking::where('dominion_id', $this->dominion->id)->firstOrFail()->treasure_hunt;
+        DB::table('dominion_queue')
+            ->where('dominion_id', $this->dominion->id)
+            ->where('source', 'expedition')
+            ->update(['hours' => 1]);
+        $tickService = app(TickService::class);
+        $tickService->precalculateTick($this->dominion);
+        $bystanders->each(fn (Dominion $bystander) => $tickService->precalculateTick($bystander));
+
+        DB::enableQueryLog();
+        $tickService->performTick($this->round);
+        $expeditionQueries = collect(DB::getQueryLog())
+            ->filter(fn (array $query) => str_starts_with($query['query'], 'select')
+                && str_contains($query['query'], 'dominion_queue')
+                && in_array('expedition', $query['bindings'], true))
+            ->count();
+        DB::disableQueryLog();
+
+        $this->assertEquals(array_sum($hunt['maps']) + array_sum($hunt['relics']), $this->dominion->relics()->count());
+        $this->assertNull(RelicTracking::where('dominion_id', $this->dominion->id)->first()->treasure_hunt);
+        $this->assertEquals(0, Relic::whereIn('dominion_id', $bystanders->pluck('id'))->count());
+        $this->assertEquals(2, $expeditionQueries, 'One lookup for the round, one payout for the returning hunt');
+    }
+
     public function testTreasureThatDoesNotFitIsPaidOutAsResources(): void
     {
         Relic::factory()->ownedBy($this->dominion)->count(config('relics.inventory_cap'))->create();
