@@ -114,8 +114,8 @@ class CalculationsMilitaryTest extends AbstractTestCase
 
         $html = $this->militaryCalculatorHtml($dominion);
 
-        $this->assertNotNull($this->offenseInput($html, 'gryphon_nest_percent'));
-        $this->assertNull($this->offenseInput($html, 'warships_percent'));
+        $this->assertNotNull($this->calcInput($html, 'gryphon_nest_percent'));
+        $this->assertNull($this->calcInput($html, 'warships_percent'));
     }
 
     public function testWarshipsFieldReplacesGryphonNestWhenRoundTogglesThem(): void
@@ -126,8 +126,8 @@ class CalculationsMilitaryTest extends AbstractTestCase
 
         $html = $this->militaryCalculatorHtml($dominion);
 
-        $this->assertNull($this->offenseInput($html, 'gryphon_nest_percent'));
-        $this->assertNotNull($this->offenseInput($html, 'warships_percent'));
+        $this->assertNull($this->calcInput($html, 'gryphon_nest_percent'));
+        $this->assertNotNull($this->calcInput($html, 'warships_percent'));
     }
 
     public function testOffenseBuildingFieldsAndToggleAreHiddenWhenBothBuildingsAreOff(): void
@@ -137,8 +137,8 @@ class CalculationsMilitaryTest extends AbstractTestCase
 
         $html = $this->militaryCalculatorHtml($dominion);
 
-        $this->assertNull($this->offenseInput($html, 'gryphon_nest_percent'));
-        $this->assertNull($this->offenseInput($html, 'warships_percent'));
+        $this->assertNull($this->calcInput($html, 'gryphon_nest_percent'));
+        $this->assertNull($this->calcInput($html, 'warships_percent'));
         $this->assertStringNotContainsString('id="offense-use-incoming"', $html);
     }
 
@@ -165,13 +165,45 @@ class CalculationsMilitaryTest extends AbstractTestCase
         $queueService->queueResources('exploration', $dominion, ['land_swamp' => 40], 9);
         $totalLand = app(LandCalculator::class)->getTotalLand($dominion->fresh());
 
-        $input = $this->offenseInput($this->militaryCalculatorHtml($dominion), 'gryphon_nest_percent');
+        $input = $this->calcInput($this->militaryCalculatorHtml($dominion), 'gryphon_nest_percent');
 
         $current = (string)round(50 / $totalLand * 100, 6);
         $incoming = (string)round(80 / ($totalLand + 100) * 100, 6);
         $this->assertStringContainsString('value="' . $incoming . '"', $input);
         $this->assertStringContainsString('data-current="' . $current . '"', $input);
         $this->assertStringContainsString('data-incoming="' . $incoming . '"', $input);
+    }
+
+    public function testGuardTowerStartsOnCurrentWithIncomingAvailable(): void
+    {
+        $dominion = $this->createVampireDominion();
+        $dominion->building_guard_tower = 40;
+        $dominion->save();
+        $queueService = app(QueueService::class);
+        $queueService->queueResources('construction', $dominion, ['building_guard_tower' => 20], 6);
+        $queueService->queueResources('exploration', $dominion, ['land_plain' => 50], 6);
+        $totalLand = app(LandCalculator::class)->getTotalLand($dominion->fresh());
+
+        $html = $this->militaryCalculatorHtml($dominion);
+        $input = $this->calcInput($html, 'guard_tower_percent');
+
+        $current = (string)round(40 / $totalLand * 100, 6);
+        $incoming = (string)round(60 / ($totalLand + 50) * 100, 6);
+        $this->assertStringContainsString('value="' . $current . '"', $input);
+        $this->assertStringContainsString('data-current="' . $current . '"', $input);
+        $this->assertStringContainsString('data-incoming="' . $incoming . '"', $input);
+    }
+
+    public function testDefenseIncomingToggleIsOffByDefaultAndNotSubmittedWithTheForm(): void
+    {
+        $dominion = $this->createVampireDominion();
+
+        $html = $this->militaryCalculatorHtml($dominion);
+
+        $this->assertSame(1, preg_match('/<input[^>]*id="defense-use-incoming"[^>]*>/', $html, $matches));
+        $this->assertStringContainsString('type="checkbox"', $matches[0]);
+        $this->assertDoesNotMatchRegularExpression('/\bchecked\b/', $matches[0]);
+        $this->assertStringNotContainsString('name=', $matches[0]);
     }
 
     protected function militaryCalculatorHtml(Dominion $dominion): string
@@ -184,7 +216,7 @@ class CalculationsMilitaryTest extends AbstractTestCase
     /**
      * Returns the rendered `calc[$name]` input tag, or null when absent.
      */
-    protected function offenseInput(string $html, string $name): ?string
+    protected function calcInput(string $html, string $name): ?string
     {
         $matched = preg_match('/<input[^>]*name="calc\[' . preg_quote($name, '/') . '\]"[^>]*>/s', $html, $matches);
 

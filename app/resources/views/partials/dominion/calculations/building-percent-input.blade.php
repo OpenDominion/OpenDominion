@@ -11,5 +11,5 @@
             @if ($field['max'] !== null) max="{{ $field['max'] }}" @endif
             data-current="{{ $field['current'] }}"
             data-incoming="{{ $field['incoming'] }}"
-            value="{{ $field['incoming'] ?? $field['current'] }}" />
+            value="{{ $field['useIncoming'] ? ($field['incoming'] ?? $field['current']) : $field['current'] }}" />
 </div>

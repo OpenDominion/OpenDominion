@@ -202,7 +202,7 @@ class CalculationsController extends AbstractDominionController
             'landCalculator' => app(LandCalculator::class),
             'targetDominion' => $targetDominion,
             'targetInfoOps' => $targetInfoOps,
-            'offensePrefills' => $this->getOffenseBuildingPrefills($targetInfoOps),
+            'buildingPrefills' => $this->getBuildingPrefills($targetInfoOps),
             'shipCalculator' => app(ShipCalculator::class),
             'race' => $race,
             'races' => $races,
@@ -214,14 +214,15 @@ class CalculationsController extends AbstractDominionController
     }
 
     /**
-     * Gryphon Nest and warship percentages for the offense calculator, as the target is now
+     * Guard Tower, Gryphon Nest and warship percentages for the military calculators, as the target is now
      * ('current') and once its buildings under construction and incoming land arrive ('incoming').
      *
      * @return array<string, array{current: ?float, incoming: ?float}>
      */
-    protected function getOffenseBuildingPrefills(Collection $targetInfoOps): array
+    protected function getBuildingPrefills(Collection $targetInfoOps): array
     {
         $prefills = [
+            'guard_tower' => ['current' => null, 'incoming' => null],
             'gryphon_nest' => ['current' => null, 'incoming' => null],
             'warships' => ['current' => null, 'incoming' => null],
         ];
@@ -252,10 +253,12 @@ class CalculationsController extends AbstractDominionController
         }
         $totalLandWithIncoming = $totalLand + $incomingLand;
 
-        $gryphonNests = Arr::get($survey, 'constructed.gryphon_nest', 0);
-        $gryphonNestsWithIncoming = $gryphonNests + array_sum(Arr::get($survey, 'constructing.gryphon_nest', []));
-        $prefills['gryphon_nest']['current'] = round($gryphonNests / $totalLand * 100, 6);
-        $prefills['gryphon_nest']['incoming'] = round($gryphonNestsWithIncoming / $totalLandWithIncoming * 100, 6);
+        foreach (['guard_tower', 'gryphon_nest'] as $buildingType) {
+            $buildings = Arr::get($survey, "constructed.{$buildingType}", 0);
+            $buildingsWithIncoming = $buildings + array_sum(Arr::get($survey, "constructing.{$buildingType}", []));
+            $prefills[$buildingType]['current'] = round($buildings / $totalLand * 100, 6);
+            $prefills[$buildingType]['incoming'] = round($buildingsWithIncoming / $totalLandWithIncoming * 100, 6);
+        }
 
         $shipyardsWithIncoming = Arr::get($survey, 'constructed.shipyard', 0)
             + array_sum(Arr::get($survey, 'constructing.shipyard', []));
