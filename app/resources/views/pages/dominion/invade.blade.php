@@ -159,6 +159,34 @@
                                             </td>
                                         </tr>
                                     @endforeach
+                                    @if ($shipCalculator->showWarships($selectedDominion))
+                                        <tr>
+                                            <td>
+                                                <i class="ra ra-anchor"></i>
+                                                <span data-bs-toggle="tooltip" data-bs-placement="top" title="Warships add {{ \OpenDominion\Calculators\Dominion\ShipCalculator::OFFENSE_PER_SHIP_PERCENT }}% offensive power per 1% of your land (max {{ \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_OFFENSE * 100 }}%). Warships must be readied again upon return.">
+                                                    Warship
+                                                </span>
+                                            </td>
+                                            <td class="text-center">--</td>
+                                            <td class="text-center">
+                                                {{ number_format($shipCalculator->getWarshipsAvailable($selectedDominion)) }}
+                                            </td>
+                                            <td class="text-center">
+                                                <input type="number"
+                                                       name="warships"
+                                                       id="warships"
+                                                       class="form-control text-center"
+                                                       placeholder="0"
+                                                       min="0"
+                                                       max="{{ $shipCalculator->getWarshipsAvailable($selectedDominion) }}"
+                                                       value="{{ old('warships', $shipCalculator->getWarshipsAvailable($selectedDominion)) }}"
+                                                       {{ $selectedDominion->isLocked() ? 'disabled' : null }}>
+                                            </td>
+                                            <td class="text-center">
+                                                +<span id="warships-offense">0</span>% / <span class="text-muted">--</span>
+                                            </td>
+                                        </tr>
+                                    @endif
                                     @foreach ($offenseVsBuildingTypes as $buildingType)
                                         <tr>
                                             <td colspan="3" class="text-end">
@@ -214,34 +242,6 @@
                                                     {{ number_format(rfloor($selectedDominion->resource_boats)) }}
                                                 </td>
                                             </tr>
-                                            @if ($shipCalculator->showWarships($selectedDominion))
-                                                <tr>
-                                                    <td>
-                                                        Warships:
-                                                        <i class="fa fa-question-circle"
-                                                           data-bs-toggle="tooltip"
-                                                           data-bs-placement="top"
-                                                           title="Warships add {{ \OpenDominion\Calculators\Dominion\ShipCalculator::OFFENSE_PER_SHIP_PERCENT }}% offensive power per 1% of your land (max {{ \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_OFFENSE * 100 }}%). Warships sent do not return."></i>
-                                                    </td>
-                                                    <td>
-                                                        <input type="number"
-                                                               name="ships"
-                                                               id="ships"
-                                                               class="form-control form-control-sm d-inline-block text-center"
-                                                               style="width: 6em;"
-                                                               placeholder="0"
-                                                               min="0"
-                                                               max="{{ $shipCalculator->getWarshipsAvailable($selectedDominion) }}"
-                                                               value="{{ old('ships', $shipCalculator->getWarshipsAvailable($selectedDominion)) }}"
-                                                               {{ $selectedDominion->isLocked() ? 'disabled' : null }}>
-                                                        / {{ number_format($shipCalculator->getWarshipsAvailable($selectedDominion)) }}
-                                                        <br>
-                                                        <small class="text-muted">
-                                                            +<span id="invasion-force-ships-offense">0</span>% OP
-                                                        </small>
-                                                    </td>
-                                                </tr>
-                                            @endif
                                             <tr>
                                                 <td>
                                                     Max OP:
@@ -339,7 +339,7 @@
                                             <tr>
                                                 <td colspan="2">
                                                     <div class="form-check">
-                                                        <input type="checkbox" id="cancel_leave_range" name="cancel_leave_range" class="form-check-input" />
+                                                        <input type="checkbox" id="cancel_leave_range" name="cancel_leave_range" class="form-check-input" checked />
                                                         <label for="cancel_leave_range" class="form-check-label" style="font-weight: normal;">
                                                             Cancel my attack if the target leaves my 75% range
                                                         </label>
@@ -428,7 +428,7 @@
                 updateUnitStats();
             });
 
-            $('input[name=\'ships\']').change(function (e) {
+            $('input[name=\'warships\']').change(function (e) {
                 updateUnitStats();
             });
 
@@ -493,7 +493,7 @@
                             landLoss.text(response.land_loss);
                             prestigeGain.text(response.prestige_gain);
                             // Update warships offense
-                            $('#invasion-force-ships-offense').text(response.ships_offense.toLocaleString(undefined, {maximumFractionDigits: 2}));
+                            $('#warships-offense').text(response.warships_offense.toLocaleString(undefined, {maximumFractionDigits: 2}));
                             calculate();
                         }
                     }
