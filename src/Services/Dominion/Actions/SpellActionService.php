@@ -231,11 +231,6 @@ class SpellActionService
                 throw new LogicException("Unknown type for spell {$spell->key}");
             }
 
-            // No XP for bots
-            if ($target && $target->user_id == null) {
-                $xpValue = 0;
-            }
-
             // No XP for repeat ops
             if ($this->spellHelper->isInfoOpSpell($spell)) {
                 if ($latestOp !== null && !$latestOp->isStale()) {

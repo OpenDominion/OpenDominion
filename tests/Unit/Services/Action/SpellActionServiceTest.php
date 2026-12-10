@@ -411,6 +411,25 @@ class SpellActionServiceTest extends AbstractBrowserKitTestCase
         $this->assertGreaterThan($heroXpBefore, (float) $hero->experience);
     }
 
+    public function testCastSpell_InfoOpOnBot_AwardsXp()
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->resource_mana = 100000;
+        $this->dominion->military_wizards = 5000;
+        $this->target->military_wizards = 5000;
+        $this->target->user_id = null;
+
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('shadow')->create();
+        $this->dominion->daily_xp = 0;
+
+        $this->spellActionService->castSpell($this->dominion, 'clear_sight', $this->target);
+
+        $this->assertGreaterThan(0, (float) $this->dominion->daily_xp);
+        $this->assertGreaterThan(0, (float) $hero->refresh()->experience);
+    }
+
     public function testCastSpell_DailyXp_AtCap_AwardsZeroXpButSpellSucceeds()
     {
         global $mockRandomChance;

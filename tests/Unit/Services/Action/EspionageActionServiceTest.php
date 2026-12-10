@@ -519,6 +519,25 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->assertGreaterThan($heroXpBefore, (float) $hero->experience);
     }
 
+    public function testPerformOperation_InfoOpOnBot_AwardsXp()
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 5000;
+        $this->target->user_id = null;
+
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('shadow')->create();
+        $this->dominion->daily_xp = 0;
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
+
+        $this->assertTrue($result['success']);
+        $this->assertEqualsWithDelta(2.0, (float) $this->dominion->daily_xp, 0.0001);
+        $this->assertGreaterThan(0, (float) $hero->refresh()->experience);
+    }
+
     public function testPerformOperation_VanguardGainsOpsXpAtTheLesserRateAndCap()
     {
         global $mockRandomChance;

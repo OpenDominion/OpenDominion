@@ -266,11 +266,6 @@ class EspionageActionService
 
             $dominion->spy_strength -= $spyStrengthLost;
 
-            // No XP for bots
-            if ($target && $target->user_id == null) {
-                $xpValue = 0;
-            }
-
             // No XP for repeat ops
             if ($this->espionageHelper->isInfoGatheringOperation($operationKey)) {
                 if ($latestOp !== null && !$latestOp->isStale()) {
