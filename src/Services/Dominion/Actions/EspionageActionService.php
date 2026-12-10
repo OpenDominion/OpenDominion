@@ -1037,12 +1037,15 @@ class EspionageActionService
         $spiesKilled = round(min($spiesKilled, $spiesKilledCap) * $spiesKilledModifier);
         $assassinsKilled = (int)rfloor($dominion->military_assassins * $assassinsKilledPercentage);
         $assassinsKilled = round(min($assassinsKilled, $assassinsKilledCap) * $spiesKilledModifier);
+        $spiesReturned = 0;
+        $assassinsReturned = 0;
 
         if ($spiesKilled > 0) {
             $unitsKilled['spies'] = $spiesKilled;
             $dominion->military_spies -= $spiesKilled;
             if ($blackGuard && $spiesKilled > 1) {
-                $this->queueService->queueResources('training', $dominion, ['military_spies' => rfloor(0.75 * $spiesKilled)]);
+                $spiesReturned = rfloor(0.75 * $spiesKilled);
+                $this->queueService->queueResources('training', $dominion, ['military_spies' => $spiesReturned]);
             }
         }
 
@@ -1051,9 +1054,11 @@ class EspionageActionService
             $dominion->military_assassins -= $assassinsKilled;
             if ($assassinsKilled > 1) {
                 if ($blackGuard) {
-                    $this->queueService->queueResources('training', $dominion, ['military_assassins' => rfloor(0.75 * $assassinsKilled)]);
+                    $assassinsReturned = rfloor(0.75 * $assassinsKilled);
+                    $this->queueService->queueResources('training', $dominion, ['military_assassins' => $assassinsReturned]);
                 } else {
-                    $this->queueService->queueResources('training', $dominion, ['military_spies' => rfloor(0.50 * $assassinsKilled)]);
+                    $assassinsReturned = rfloor(0.50 * $assassinsKilled);
+                    $this->queueService->queueResources('training', $dominion, ['military_spies' => $assassinsReturned]);
                 }
             }
         }
@@ -1076,9 +1081,9 @@ class EspionageActionService
         $target->stat_spies_executed += array_sum($unitsKilled);
         $dominion->stat_spies_lost += array_sum($unitsKilled);
 
-        // Special Case for Succubus
+        // Special Case for Succubus: only spies lost for good (not re-queued) can be charmed
         if ($target->race->key == 'demon') {
-            $nonUnitSpiesKilled = $spiesKilled + $assassinsKilled;
+            $nonUnitSpiesKilled = ($spiesKilled - $spiesReturned) + ($assassinsKilled - $assassinsReturned);
             if ($nonUnitSpiesKilled > 0) {
                 $totalUnits = 0;
                 $unitsWithCharm = 0;

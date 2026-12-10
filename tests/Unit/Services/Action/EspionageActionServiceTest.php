@@ -112,6 +112,87 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->assertEquals(19997, $this->dominion->military_unit3);
     }
 
+    public function testFailedOperation_DemonTarget_CharmsAllSpiesLost()
+    {
+        // Arrange
+        $demon = $this->createSuccubusOnlyDemonTarget();
+        $this->dominion->military_spies = 5000;
+        $demon->military_spies = 50000;
+
+        // Act
+        $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $demon);
+
+        // Assert
+        $spiesLost = 5000 - $this->dominion->military_spies;
+        $this->assertGreaterThan(1, $spiesLost);
+        $this->assertEquals(50000 + $spiesLost, $demon->military_spies);
+        $this->assertEquals($spiesLost, $demon->stat_spies_charmed);
+    }
+
+    public function testFailedOperation_DemonTargetBothInBlackGuard_CharmsOnlySpiesNotRequeued()
+    {
+        // Arrange
+        $demon = $this->createSuccubusOnlyDemonTarget();
+        $this->dominion->military_spies = 5000;
+        $demon->military_spies = 50000;
+        $this->dominion->black_guard_active_at = now()->subHour();
+        $demon->black_guard_active_at = now()->subHour();
+
+        // Act
+        $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $demon);
+
+        // Assert
+        $spiesLost = 5000 - $this->dominion->military_spies;
+        $spiesRequeued = (int) floor(0.75 * $spiesLost);
+        $this->assertGreaterThan(1, $spiesLost);
+        $this->assertEquals($spiesRequeued, $this->dominion->queues()->where('resource', 'military_spies')->sum('amount'));
+        $this->assertEquals(50000 + $spiesLost - $spiesRequeued, $demon->military_spies);
+        $this->assertLessThanOrEqual(
+            5000 + 50000,
+            $this->dominion->military_spies + $spiesRequeued + $demon->military_spies,
+            'Failed ops between Black Guard members must not create spies'
+        );
+    }
+
+    public function testFailedOperation_DemonTarget_DoesNotCharmAssassinsReturnedAsSpies()
+    {
+        // Arrange
+        $demon = $this->createSuccubusOnlyDemonTarget();
+        $this->dominion->military_spies = 0;
+        $this->dominion->military_assassins = 5000;
+        $demon->military_spies = 50000;
+
+        // Act
+        $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $demon);
+
+        // Assert
+        $assassinsLost = 5000 - $this->dominion->military_assassins;
+        $spiesReturned = (int) floor(0.50 * $assassinsLost);
+        $this->assertGreaterThan(1, $assassinsLost);
+        $this->assertEquals($spiesReturned, $this->dominion->queues()->where('resource', 'military_spies')->sum('amount'));
+        $this->assertEquals(50000 + $assassinsLost - $spiesReturned, $demon->military_spies);
+    }
+
+    /**
+     * Creates a Demon target whose entire army is Succubi (100% charm rate).
+     *
+     * @return Dominion
+     */
+    protected function createSuccubusOnlyDemonTarget(): Dominion
+    {
+        $demon = $this->createDominionWithLegacyStats($this->createUser(), $this->round, Race::where('key', 'demon')->firstOrFail());
+        $demon->protection_ticks_remaining = 0;
+        $demon->land_plain = 10000;
+        $demon->military_unit1 = 0;
+        $demon->military_unit2 = 0;
+        $demon->military_unit3 = 1000;
+        $demon->military_unit4 = 0;
+        $demon->racial_value = 0;
+        $demon->stat_spies_charmed = 0;
+
+        return $demon;
+    }
+
     public function testStealPlatinum_TargetFullyProtectedByProduction_StealsZero()
     {
         global $mockRandomChance;
