@@ -5,36 +5,50 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
 
 ## [Unreleased]
 ### Added
-- New Mechanic: Relics (replaces Valuables)
-  - Relics are yours the moment you find them: sell them, list them for realmmates, or equip them on your hero
-  - Info ops and info spells have a 1% chance to find a relic (chance rises with each miss)
-  - New Search setting: spend 1% or 2% spy strength each hour to search for relics, faster with a higher spy ratio
-  - Rarity is determined by your own land size and spy ratio, with a small chance to find something rarer
-  - Market value rises from the rarity's minimum to its maximum over 72 hours
-  - Realmmates can buy your listed relics at the rarity's minimum price
-  - Equipment relics can be equipped in your hero's gear slots, but equipping binds them: bound relics can't be sold or stolen, only salvaged
-  - You can hold up to 8 relics
-  - New Spy Operation: Steal Relic, takes a random unbound relic from the target (10% spy strength). Targets are on high alert for 12 hours after a successful theft
-  - Treasure Maps: info-op and Search finds that would have been upgraded a tier are a treasure map instead, and every ship expedition finds one as it sets sail. Maps can't be sold: follow one and dig for the treasure before your supplies run out to win two relics, at least one above the map's rarity. Unstarted maps can be listed for realmmates or stolen
-- Hero Classes and Skills (replaces hero classes and focus switching)
-  - Your hero's class decides how fast it earns experience from each source: Vanguard favors invasion and exploration, Shadow favors espionage and magic, Champion earns a little from everything plus a daily PvP battle and tournament wins, and Scion gets Vanguard's exploration and Shadow's espionage and magic
-  - Raid espionage and magic tactics now earn hero experience like operations, within the same daily cap
-  - Skills (the old classes, such as Alchemist or Farmer) are raised in ranks with skill points. Every ranked skill gives its full bonus at once
-  - Each hero level gives 1 skill point, and shrines add up to 200% more when the level is gained (3 skill points per level at 5% shrines). Each rank costs 1 skill point and can't exceed your hero's level (up to rank 10)
-  - Change class freely before the round starts. After that, your hero can change class once: it keeps its level and upgrades but loses its progress toward the next level, every skill rank is refunded, and 25% of its skill points are lost for good. The class change page shows exactly what will happen first
-  - Scion requires 500 acres conquered and is final: a Scion cannot invade other dominions. Becoming a Scion can also take Revised Strategy, resetting your techs for a partial refund
-  - Disclosure now shows the hero's class, skill points and skill ranks, and whether it can invade
+- Added new race: Pirate (seasonal, bots only)
+- New Spell: Low Tide (seaonsal), re-zones 80% of the water captured from invasion into your home land type
+- New Building: Shipyard (seasonal, water)
+  - Readies 0.025 warships per hour, up to 1 per Shipyard (40 hours to cap), even while under construction
+  - Warships sent with an invasion increase offensive power by 2% per 1% warships per acre sent (max 40%) and plunder ore, lumber, and gems
+- New Mechanic: Treasure Hunts (seasonal)
+  - Factories ready 0.025 treasure ships per hour, up to 1 per Factory (40 hours to cap)
+  - Treasure Hunts send your ships out for 12 hours and return with relics, treasure maps, ore, lumber and gems
+  - Total value of treasure is inversely proportional to your construction cost and day in round
+- Military calculator can now include incoming buildings and warships
+- National bank and castle improvements added to automations
+- Search page now shows an indicator for any attacks in the last 12 hours
 
 ### Changed
-- Shrines increase the skill points your hero gains per level instead of increasing hero experience
-- Hero experience from spy and magic operations is capped at 120 a day for Shadows and Scions, and 30 a day for Vanguards and Champions
-- Raid tactic bonuses for heroes now apply to any skill your hero has ranked, or to its class
-
-### Removed
-- Valuables, investigations and intel transfers
-- Hero focus switching, the inactive-class penalty and the Lead from the Front/Shadows doctrines
-- The Scholar hero class, and the Scion's Martyrdom upgrade (for now)
-- Heroes no longer lose experience when their dominion is invaded
+- Valuables (replaced by Relics)
+  - Relics are owned the moment you find or purchase them realmmates (no need for investigation)
+  - Increasing chance to find relics via info ops is no longer target-specific
+  - Search allows you to spend 1% or 2% spy strength each hour to search for relics, faster with a higher spy ratio (replaces both investigate and the disabled Locate Valuables operation)
+  - Rarity now dependent on your own size and spy ratio (was the target's)
+  - Market value increases from the rarity's minimum to its maximum over 48 hours (was the reverse)
+  - Relics can be equipment that can be equipped to your hero, but equipping binds them preventing theft and reducing sale price
+  - New Spy Operation: Steal Relic, takes a random unbound relic from the target, costs 10% strength instead of 5%, a dominion can only have 1 relic stolen from them every 3 hours
+  - Relic inventory capped at 8
+  - Relics can be Treasure Maps (seasonal), unlocking a mini-game where you attempt to locate treasure on a small island
+- Heroes
+  - Hero classes renamed 'Skills'
+  - Each increase to a Skill bonus will be called a 'Rank' and skills rank up via skill points
+  - Hero experience and levels work similary otherwise, unlocking upgrades at various levels and increasing your HP in combat
+  - Each level up grants you one skill point that can be used to rank up any skill you choose
+  - All skills are active at all times, providing their full bonus
+  - Shrines no longer increase XP gains, they increase the number of skill points you gain when leveling up (in addition to modifying your skills' bonuses)
+  - Skill ranks cap at 10 and cannot exceed your hero level
+  - Hero class is now analogous to the Level 1 upgrades
+    - Vanguard (Lead from the Front) higher XP from land gains
+    - Shadow (Lead from the Shadows) higher XP from ops
+    - Champion (new) can gain additional XP from hero battles
+  - You can change your class ONCE per round, which will give you a full reset of upgrades and skill points to reallocate as you choose, but at a penalty
+  - Scion remains an advanced class that you can only change to by meeting the conquered acres requirements and it will continue to grant you the Disarmament upgrade
+  - Raid espionage and magic tactics now earn hero experience like operations, within the same daily cap
+  - Info operations against bots now award XP, within the same daily cap
+  - Shrines now use each race's home land type
+- Attacking bots now invade other bots at a minimum of every 1-3 days, even if they normally wouldn't have enough offense
+- When bots attack each other, they lose half as much land but generated land is increased to make up the difference, actual land gain shown as a tooltip over the land lost value in the town crier
+- "Cancel my attack if the target leaves my 75% range" is now checked by default
 
 ## [1.52.4] - 2026-11-23
 ### Added
