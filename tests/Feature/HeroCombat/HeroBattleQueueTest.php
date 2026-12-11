@@ -142,7 +142,7 @@ class HeroBattleQueueTest extends AbstractTestCase
 
     public function testTwoVersusTwoGivesEachHeroAnIdenticalAllyAtTheLowerLevel(): void
     {
-        [$alice, $bob, $battle] = $this->twoVersusTwo(1200, 3500);
+        [$alice, $bob, $battle] = $this->twoVersusTwo($this->xpForLevel(3), $this->xpForLevel(7));
 
         $this->assertCount(4, $battle->combatants);
         $aliceSide = $this->sideOf($battle, $alice);

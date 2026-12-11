@@ -62,7 +62,7 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
 
     public function testGetPassiveBonus_IgnoresTheLegacyActiveSkill()
     {
-        $hero = $this->heroAtExperience(1750, 'alchemist');
+        $hero = $this->heroAtExperience($this->xpForLevel(4), 'alchemist');
 
         $this->assertEquals(0, $this->heroCalculator->getPassiveBonus($hero, 'platinum_production'));
     }
@@ -205,15 +205,14 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
     {
         $testCases = [
             ['xp' => 0, 'expectedLevel' => 0],
-            ['xp' => 50, 'expectedLevel' => 0],
-            ['xp' => 200, 'expectedLevel' => 1],
-            ['xp' => 699, 'expectedLevel' => 1],
-            ['xp' => 700, 'expectedLevel' => 2],
-            ['xp' => 1800, 'expectedLevel' => 4],
-            ['xp' => 2500, 'expectedLevel' => 5], // Between level 5 and 6
-            ['xp' => 3000, 'expectedLevel' => 6],
-            ['xp' => 10000, 'expectedLevel' => 12],
-            ['xp' => 15000, 'expectedLevel' => 12], // Beyond max level
+            ['xp' => $this->xpForLevel(1) - 1, 'expectedLevel' => 0],
+            ['xp' => $this->xpForLevel(1), 'expectedLevel' => 1],
+            ['xp' => $this->xpForLevel(2) - 1, 'expectedLevel' => 1],
+            ['xp' => $this->xpForLevel(2), 'expectedLevel' => 2],
+            ['xp' => intdiv($this->xpForLevel(4) + $this->xpForLevel(5), 2), 'expectedLevel' => 4],
+            ['xp' => $this->xpForLevel(6), 'expectedLevel' => 6],
+            ['xp' => $this->xpForLevel(12), 'expectedLevel' => 12],
+            ['xp' => $this->xpForLevel(12) + 5000, 'expectedLevel' => 12],
         ];
 
         foreach ($testCases as $testCase) {
@@ -225,11 +224,11 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
     public function testGetCurrentLevelXP_ReturnsCorrectMinimum()
     {
         $testCases = [
-            ['xp' => 50, 'expectedMinimum' => 0],    // Level 0
-            ['xp' => 250, 'expectedMinimum' => 200], // Level 1
-            ['xp' => 1800, 'expectedMinimum' => 1750], // Level 4
-            ['xp' => 3000, 'expectedMinimum' => 2900], // Level 5
-            ['xp' => 15000, 'expectedMinimum' => 10000], // Level 12 (max)
+            ['xp' => $this->xpForLevel(1) - 1, 'expectedMinimum' => 0],
+            ['xp' => $this->xpForLevel(1) + 50, 'expectedMinimum' => $this->xpForLevel(1)],
+            ['xp' => $this->xpForLevel(4) + 50, 'expectedMinimum' => $this->xpForLevel(4)],
+            ['xp' => $this->xpForLevel(6), 'expectedMinimum' => $this->xpForLevel(6)],
+            ['xp' => $this->xpForLevel(12) + 5000, 'expectedMinimum' => $this->xpForLevel(12)],
         ];
 
         foreach ($testCases as $testCase) {
@@ -348,11 +347,11 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
     public function testGetNextLevelXP_ReturnsCorrectNextLevel()
     {
         $testCases = [
-            ['xp' => 50, 'expectedNext' => 200],   // Level 0 -> 1
-            ['xp' => 250, 'expectedNext' => 700],  // Level 1 -> 2
-            ['xp' => 1250, 'expectedNext' => 1750], // Level 3 -> 4
-            ['xp' => 2350, 'expectedNext' => 2900], // Level 5 -> 6
-            ['xp' => 15000, 'expectedNext' => 99999], // Level 12 (max) -> beyond
+            ['xp' => $this->xpForLevel(1) - 1, 'expectedNext' => $this->xpForLevel(1)],
+            ['xp' => $this->xpForLevel(1) + 50, 'expectedNext' => $this->xpForLevel(2)],
+            ['xp' => $this->xpForLevel(3) + 50, 'expectedNext' => $this->xpForLevel(4)],
+            ['xp' => $this->xpForLevel(5) + 50, 'expectedNext' => $this->xpForLevel(6)],
+            ['xp' => $this->xpForLevel(12) + 5000, 'expectedNext' => 99999],
         ];
 
         foreach ($testCases as $testCase) {
@@ -404,14 +403,14 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
 
     public function testUpgradeSlotsOnlyCoverDominionUpgrades()
     {
-        $hero = $this->heroAtExperience(10000); // Level 12
+        $hero = $this->heroAtExperience($this->xpForLevel(12)); // Level 12
 
         $this->assertEquals([2, 4, 6], array_keys($this->heroCalculator->getUpgradeSlots($hero)), 'The level 1 doctrine slot is gone');
     }
 
     public function testOldDoctrinePicksDoNotShowAsASlot()
     {
-        $hero = $this->heroAtExperience(10000);
+        $hero = $this->heroAtExperience($this->xpForLevel(12));
         $this->unlock($hero, 'lead_from_the_front');
 
         $this->assertEquals([2, 4, 6], array_keys($this->heroCalculator->getUpgradeSlots($hero)));
@@ -430,14 +429,14 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
     public function testUnlockableCountGrowsWithLevel()
     {
         $this->assertEquals(0, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience(0)));
-        $this->assertEquals(0, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience(200)), 'Level 1');
-        $this->assertEquals(1, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience(1200)), 'Level 3: 2');
-        $this->assertEquals(3, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience(5000)), 'Level 9: 2, 4, 6');
+        $this->assertEquals(0, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience($this->xpForLevel(1))), 'Level 1');
+        $this->assertEquals(1, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience($this->xpForLevel(3))), 'Level 3: 2');
+        $this->assertEquals(3, $this->heroCalculator->getUnlockableUpgradeCount($this->heroAtExperience($this->xpForLevel(9))), 'Level 9: 2, 4, 6');
     }
 
     public function testOnePickPerLevel()
     {
-        $hero = $this->heroAtExperience(1200); // Level 3
+        $hero = $this->heroAtExperience($this->xpForLevel(3)); // Level 3
         $illusion = HeroUpgrade::where('key', 'illusion')->firstOrFail();
         $spyglass = HeroUpgrade::where('key', 'spyglass')->firstOrFail();
         $divination = HeroUpgrade::where('key', 'divination')->firstOrFail();
@@ -453,7 +452,7 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
 
     public function testUpgradesDoNotGrantCombatStats()
     {
-        $hero = $this->heroAtExperience(2900); // Level 6
+        $hero = $this->heroAtExperience($this->xpForLevel(6)); // Level 6
         $base = $this->heroCalculator->getBaseCombatStats(6);
 
         $this->unlock($hero, 'lead_from_the_front');

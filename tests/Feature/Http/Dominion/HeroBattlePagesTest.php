@@ -34,7 +34,7 @@ class HeroBattlePagesTest extends AbstractTestCase
             'name' => 'Page Hero',
             'class' => 'vanguard',
             'skills' => ['blacksmith' => 4],
-            'experience' => 2000,
+            'experience' => $this->xpForLevel(4) + 250,
         ]);
         $this->selectDominion($dominion->fresh());
 
@@ -126,7 +126,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testBattlePageShowsTheHerosTechniques(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 3500, 'loadout' => ['technique' => 'shield_bash']]);
+        $dominion->hero->update(['experience' => $this->xpForLevel(7), 'loadout' => ['technique' => 'shield_bash']]);
         app(HeroBattleService::class)->createEncounterBattle('heart_of_ice', [$dominion->fresh()], 'practice');
 
         $this->get(route('dominion.heroes.battles'))
@@ -138,7 +138,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     {
         $dominion = $this->heroDominion();
         $dominion->hero->update([
-            'experience' => 2300,
+            'experience' => $this->xpForLevel(5),
             'skills' => ['blacksmith' => 4, 'infiltrator' => 5],
             'loadout' => ['ability' => 'shadow_strike'],
         ]);
@@ -159,7 +159,7 @@ class HeroBattlePagesTest extends AbstractTestCase
         Hero::factory()->create([
             'dominion_id' => $ally->id,
             'name' => 'Ally Hero',
-            'experience' => 2000,
+            'experience' => $this->xpForLevel(4) + 250,
         ]);
         $battle = app(HeroBattleService::class)->createEncounterBattle('grand_magister', [$dominion, $ally->refresh()], 'practice');
         $battle->combatants()->whereNotNull('hero_id')->update(['automated' => false]);
@@ -282,13 +282,13 @@ class HeroBattlePagesTest extends AbstractTestCase
             ->assertOk()
             ->assertSee('Page Hero')
             ->assertSee('Level 4 ' . app(\OpenDominion\Helpers\HeroHelper::class)->getClassDisplayName('vanguard'))
-            ->assertSee('2,000 / 2,300 XP · 300 to level 5');
+            ->assertSee(number_format($this->xpForLevel(4) + 250) . ' / ' . number_format($this->xpForLevel(5)) . ' XP · ' . number_format($this->xpForLevel(5) - $this->xpForLevel(4) - 250) . ' to level 5');
     }
 
     public function testHeroesPageSplitsUpgradesFromTheLoadout(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 2300, 'loadout' => ['technique' => 'backstab']]);
+        $dominion->hero->update(['experience' => $this->xpForLevel(5), 'loadout' => ['technique' => 'backstab']]);
 
         $sections = $this->heroSections($this->get(route('dominion.heroes'))->assertOk()->getContent());
 
@@ -310,7 +310,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testHeroesPageShowsRatingAndGearStatChanges(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->forceFill(['experience' => 5000, 'loadout' => ['gear' => ['greatsword']], 'combat_rating' => 1043, 'stat_combat_wins' => 7, 'stat_combat_losses' => 4, 'stat_combat_draws' => 1])->save();
+        $dominion->hero->forceFill(['experience' => $this->xpForLevel(9), 'loadout' => ['gear' => ['greatsword']], 'combat_rating' => 1043, 'stat_combat_wins' => 7, 'stat_combat_losses' => 4, 'stat_combat_draws' => 1])->save();
 
         $heroBattle = $this->heroSections($this->get(route('dominion.heroes'))->assertOk()->getContent())['heroBattle'];
 
@@ -419,7 +419,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testChosenTilesKeepTheFullDescriptionInATooltip(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 2900, 'loadout' => ['technique' => 'backstab']]);
+        $dominion->hero->update(['experience' => $this->xpForLevel(6), 'loadout' => ['technique' => 'backstab']]);
         \OpenDominion\Models\HeroHeroUpgrade::create([
             'hero_id' => $dominion->hero->id,
             'hero_upgrade_id' => \OpenDominion\Models\HeroUpgrade::where('key', 'evocation')->firstOrFail()->id,
@@ -443,7 +443,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testLoadoutFormShowsWhatIsEquippedAndWhatIsLocked(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 1200, 'loadout' => ['technique' => 'backstab']]);
+        $dominion->hero->update(['experience' => $this->xpForLevel(3), 'loadout' => ['technique' => 'backstab']]);
 
         $content = $this->get(route('dominion.heroes'))->assertOk()->getContent();
 
@@ -456,7 +456,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testClassOptionsKeepTheirRequirementOnceMet(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 2300, 'skills' => ['blacksmith' => 5]]);
+        $dominion->hero->update(['experience' => $this->xpForLevel(5), 'skills' => ['blacksmith' => 5]]);
         $heroHelper = app(\OpenDominion\Helpers\HeroHelper::class);
         $registry = app(\OpenDominion\HeroCombat\Registry\CombatRegistry::class);
 
@@ -470,7 +470,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testEmptySlotTilesOnlyHighlightOptionsTheHeroCanEquip(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 2300, 'skills' => ['blacksmith' => 5]]);
+        $dominion->hero->update(['experience' => $this->xpForLevel(5), 'skills' => ['blacksmith' => 5]]);
 
         $content = $this->get(route('dominion.heroes'))->assertOk()->getContent();
 
@@ -483,7 +483,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testSavingTheLoadoutThroughTheRoute(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 10000]);
+        $dominion->hero->update(['experience' => $this->xpForLevel(12)]);
 
         $this->post(route('dominion.heroes.loadout'), [
             'technique' => 'riposte',
@@ -512,7 +512,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testSidebarBadgeCountsUpgradesAndEmptyLoadoutSlots(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 1200]);
+        $dominion->hero->update(['experience' => $this->xpForLevel(3)]);
 
         $this->assertMatchesRegularExpression(
             '/Heroes\s*<span class="badge text-bg-primary">3<\/span>/',
@@ -524,7 +524,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testSidebarBadgeCountsEverySpendableSkillPoint(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 1200, 'renown' => 3000, 'skills' => [], 'loadout' => ['technique' => 'backstab', 'gear' => ['greatsword']]]);
+        $dominion->hero->update(['experience' => $this->xpForLevel(3), 'renown' => 3000, 'skills' => [], 'loadout' => ['technique' => 'backstab', 'gear' => ['greatsword']]]);
 
         $this->assertMatchesRegularExpression(
             '/Heroes\s*<span class="badge text-bg-primary">4<\/span>/',
@@ -539,11 +539,11 @@ class HeroBattlePagesTest extends AbstractTestCase
     public static function rankUpStatuses(): array
     {
         return [
-            'enough skill points' => [1200, ['blacksmith' => 1], 0, 'farmer', 'available', false],
-            'not enough skill points stays clickable' => [1200, ['blacksmith' => 3], 500, 'farmer', 'points', false],
-            'shrine skill points make it affordable' => [1200, ['blacksmith' => 3], 1000, 'farmer', 'available', false],
-            'rank at the hero level' => [1200, ['blacksmith' => 3], 5000, 'blacksmith', 'level-cap', true],
-            'highest rank' => [6000, ['blacksmith' => 10], 0, 'blacksmith', 'max-rank', true],
+            'enough skill points' => [3, ['blacksmith' => 1], 0, 'farmer', 'available', false],
+            'not enough skill points stays clickable' => [3, ['blacksmith' => 3], 500, 'farmer', 'points', false],
+            'shrine skill points make it affordable' => [3, ['blacksmith' => 3], 1000, 'farmer', 'available', false],
+            'rank at the hero level' => [3, ['blacksmith' => 3], 5000, 'blacksmith', 'level-cap', true],
+            'highest rank' => [10, ['blacksmith' => 10], 0, 'blacksmith', 'max-rank', true],
         ];
     }
 
@@ -551,11 +551,11 @@ class HeroBattlePagesTest extends AbstractTestCase
      * @param array<string, int> $skills
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('rankUpStatuses')]
-    public function testHeroesPageShowsWhetherEachSkillCanRankUp(int $experience, array $skills, int $shrineRenown, string $skill, string $status, bool $disabled): void
+    public function testHeroesPageShowsWhetherEachSkillCanRankUp(int $level, array $skills, int $shrineRenown, string $skill, string $status, bool $disabled): void
     {
         $dominion = $this->heroDominion();
-        $levelRenown = (int) app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getExperienceLevel($experience) * \OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_LEVEL;
-        $dominion->hero->update(['experience' => $experience, 'skills' => $skills, 'renown' => $levelRenown + $shrineRenown]);
+        $levelRenown = $level * \OpenDominion\Calculators\Dominion\HeroCalculator::RENOWN_PER_LEVEL;
+        $dominion->hero->update(['experience' => $this->xpForLevel($level), 'skills' => $skills, 'renown' => $levelRenown + $shrineRenown]);
 
         $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.heroes'))->assertOk()->getContent());
 
@@ -652,7 +652,7 @@ class HeroBattlePagesTest extends AbstractTestCase
     public function testSidebarBadgeSkipsFilledLoadoutSlots(): void
     {
         $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => 1200, 'loadout' => ['technique' => 'backstab']]);
+        $dominion->hero->update(['experience' => $this->xpForLevel(3), 'loadout' => ['technique' => 'backstab']]);
 
         $this->assertMatchesRegularExpression(
             '/Heroes\s*<span class="badge text-bg-primary">2<\/span>/',
@@ -687,5 +687,30 @@ class HeroBattlePagesTest extends AbstractTestCase
             $this->assertEquals('--', trim($table->filter("tr[data-class=\"{$basicClass}\"] td")->last()->text()), "{$basicClass} has no requirement");
         }
         $this->assertNotEquals('--', trim($table->filter('tr[data-class="scion"] td')->last()->text()));
+    }
+
+    public function testScribesSkillRanksStopAtTheMaxRankAndLevelsListOnlyXp(): void
+    {
+        $this->createAndImpersonateUser();
+        $heroCalculator = app(\OpenDominion\Calculators\Dominion\HeroCalculator::class);
+        $enabledSkillCount = count(app(\OpenDominion\Helpers\HeroHelper::class)->getEnabledSkills());
+        $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('scribes.heroes'))->assertOk()->getContent());
+
+        $ranks = $page->filter('#hero-skill-ranks');
+        $this->assertCount(1 + $enabledSkillCount, $ranks->filter('thead th'));
+        $this->assertCount(\OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK, $ranks->filter('tbody tr'));
+        $this->assertEquals(\OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK, (int) $ranks->filter('tbody tr')->last()->attr('data-rank'));
+
+        $levelCount = $heroCalculator->getExperienceLevels()->where('level', '>', 0)->count();
+
+        $verticalLevels = $page->filter('#hero-levels-vertical');
+        $this->assertCount(2, $verticalLevels->filter('thead th'));
+        $this->assertCount($levelCount, $verticalLevels->filter('tbody tr'));
+
+        $horizontalLevels = $page->filter('#hero-levels-horizontal');
+        $this->assertCount(2, $horizontalLevels->filter('tbody tr'));
+        foreach ($horizontalLevels->filter('tbody tr') as $row) {
+            $this->assertCount($levelCount, (new \Symfony\Component\DomCrawler\Crawler($row))->filter('td'));
+        }
     }
 }

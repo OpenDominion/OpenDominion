@@ -83,39 +83,39 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testTechniquesOpenAtLevelsThreeAndSeven(): void
     {
-        $this->assertSame([], $this->availableKeys($this->dominionWithHero(700)->hero, LoadoutSlot::Technique), 'Level 2');
+        $this->assertSame([], $this->availableKeys($this->dominionWithHero($this->xpForLevel(2))->hero, LoadoutSlot::Technique), 'Level 2');
 
-        $levelThree = $this->availableKeys($this->dominionWithHero(1200)->hero, LoadoutSlot::Technique);
+        $levelThree = $this->availableKeys($this->dominionWithHero($this->xpForLevel(3))->hero, LoadoutSlot::Technique);
         $this->assertCount(5, $levelThree);
         $this->assertContains('backstab', $levelThree);
         $this->assertNotContains('riposte', $levelThree);
 
-        $this->assertCount(5, $this->availableKeys($this->dominionWithHero(2900)->hero, LoadoutSlot::Technique), 'Level 6');
+        $this->assertCount(5, $this->availableKeys($this->dominionWithHero($this->xpForLevel(6))->hero, LoadoutSlot::Technique), 'Level 6');
 
-        $levelSeven = $this->availableKeys($this->dominionWithHero(3500)->hero, LoadoutSlot::Technique);
+        $levelSeven = $this->availableKeys($this->dominionWithHero($this->xpForLevel(7))->hero, LoadoutSlot::Technique);
         $this->assertCount(9, $levelSeven);
         $this->assertContains('riposte', $levelSeven);
     }
 
     public function testGearOpensAtLevelThree(): void
     {
-        $this->assertSame([], $this->availableKeys($this->dominionWithHero(700)->hero, LoadoutSlot::Gear), 'Level 2');
-        $this->assertCount(6, $this->availableKeys($this->dominionWithHero(1200)->hero, LoadoutSlot::Gear));
+        $this->assertSame([], $this->availableKeys($this->dominionWithHero($this->xpForLevel(2))->hero, LoadoutSlot::Gear), 'Level 2');
+        $this->assertCount(6, $this->availableKeys($this->dominionWithHero($this->xpForLevel(3))->hero, LoadoutSlot::Gear));
     }
 
     public function testClassAbilitiesOpenAtClassLevelFiveWithoutAHeroLevelRequirement(): void
     {
-        $this->assertSame([], $this->availableKeys($this->dominionWithHero(1750)->hero, LoadoutSlot::Ability), 'Level 4');
-        $this->assertEqualsCanonicalizing(['forge', 'blade_flurry', 'whirlwind'], $this->availableKeys($this->dominionWithHero(2300)->hero, LoadoutSlot::Ability), 'Only the class played, plus the abilities open to every class');
+        $this->assertSame([], $this->availableKeys($this->dominionWithHero($this->xpForLevel(4))->hero, LoadoutSlot::Ability), 'Level 4');
+        $this->assertEqualsCanonicalizing(['forge', 'blade_flurry', 'whirlwind'], $this->availableKeys($this->dominionWithHero($this->xpForLevel(5))->hero, LoadoutSlot::Ability), 'Only the class played, plus the abilities open to every class');
     }
 
     public function testHealersAndSorcerersUnlockTheirTechniqueAtClassLevelFive(): void
     {
-        $this->assertNotContains('mending', $this->availableKeys($this->dominionWithHero(1750, 'healer')->hero, LoadoutSlot::Technique), 'Healer level 4');
-        $this->assertContains('mending', $this->availableKeys($this->dominionWithHero(2300, 'healer')->hero, LoadoutSlot::Technique));
-        $this->assertContains('channeling', $this->availableKeys($this->dominionWithHero(2300, 'sorcerer')->hero, LoadoutSlot::Technique));
+        $this->assertNotContains('mending', $this->availableKeys($this->dominionWithHero($this->xpForLevel(4), 'healer')->hero, LoadoutSlot::Technique), 'Healer level 4');
+        $this->assertContains('mending', $this->availableKeys($this->dominionWithHero($this->xpForLevel(5), 'healer')->hero, LoadoutSlot::Technique));
+        $this->assertContains('channeling', $this->availableKeys($this->dominionWithHero($this->xpForLevel(5), 'sorcerer')->hero, LoadoutSlot::Technique));
 
-        $blacksmith = $this->availableKeys($this->dominionWithHero(5000)->hero, LoadoutSlot::Technique);
+        $blacksmith = $this->availableKeys($this->dominionWithHero($this->xpForLevel(9))->hero, LoadoutSlot::Technique);
         $this->assertNotContains('mending', $blacksmith, 'Only for Healers');
         $this->assertNotContains('channeling', $blacksmith, 'Only for Sorcerers');
     }
@@ -123,9 +123,9 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
     public function testEveryClassCanEquipBladeFlurryAndWhirlwindAtLevelFive(): void
     {
         foreach (array_keys(HeroSkillLoadouts::SIGNATURES) as $class) {
-            $this->assertSame([], $this->availableKeys($this->dominionWithHero(1750, $class)->hero, LoadoutSlot::Ability), "{$class} at level 4");
+            $this->assertSame([], $this->availableKeys($this->dominionWithHero($this->xpForLevel(4), $class)->hero, LoadoutSlot::Ability), "{$class} at level 4");
 
-            $available = $this->availableKeys($this->dominionWithHero(2300, $class)->hero, LoadoutSlot::Ability);
+            $available = $this->availableKeys($this->dominionWithHero($this->xpForLevel(5), $class)->hero, LoadoutSlot::Ability);
             $this->assertContains('blade_flurry', $available, $class);
             $this->assertContains('whirlwind', $available, $class);
         }
@@ -133,7 +133,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testSignaturesOpenForEverySkillAtRankFive(): void
     {
-        $hero = $this->dominionWithHero(5000, 'blacksmith', ['blacksmith' => 5, 'farmer' => 5, 'alchemist' => 4])->hero;
+        $hero = $this->dominionWithHero($this->xpForLevel(9), 'blacksmith', ['blacksmith' => 5, 'farmer' => 5, 'alchemist' => 4])->hero;
 
         $this->assertEqualsCanonicalizing(['forge', 'blade_flurry', 'whirlwind'], $this->availableKeys($hero, LoadoutSlot::Ability));
         $this->assertContains('hardiness', $this->availableKeys($hero, LoadoutSlot::Technique), 'Farmer rank 5');
@@ -142,7 +142,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testRankingUpASkillKeepsTheLoadout(): void
     {
-        $dominion = $this->dominionWithHero(10000);
+        $dominion = $this->dominionWithHero($this->xpForLevel(12));
         $this->heroActionService->updateLoadout($dominion, 'riposte', 'forge', ['greatsword', 'hooded_cloak']);
 
         $this->heroActionService->rankUpSkill($dominion->refresh(), 'farmer');
@@ -156,7 +156,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testUpdatingTheLoadoutStoresEverySlot(): void
     {
-        $dominion = $this->dominionWithHero(10000);
+        $dominion = $this->dominionWithHero($this->xpForLevel(12));
 
         $result = $this->heroActionService->updateLoadout($dominion, 'backstab', 'forge', ['greatsword', 'hooded_cloak']);
 
@@ -169,7 +169,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testSlotsCanBeClearedAndSwappedFreely(): void
     {
-        $dominion = $this->dominionWithHero(10000);
+        $dominion = $this->dominionWithHero($this->xpForLevel(12));
         $this->heroActionService->updateLoadout($dominion, 'backstab', 'forge', ['greatsword', 'hooded_cloak']);
 
         $this->heroActionService->updateLoadout($dominion->refresh(), 'feint', '', []);
@@ -183,7 +183,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testCannotEquipOptionsAboveTheHerosLevel(): void
     {
-        $dominion = $this->dominionWithHero(2900); // Level 6
+        $dominion = $this->dominionWithHero($this->xpForLevel(6)); // Level 6
 
         $this->expectException(GameException::class);
         $this->heroActionService->updateLoadout($dominion, 'riposte', null, []);
@@ -191,7 +191,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testCannotEquipAnotherClassesAbility(): void
     {
-        $dominion = $this->dominionWithHero(5000);
+        $dominion = $this->dominionWithHero($this->xpForLevel(9));
 
         $this->expectException(GameException::class);
         $this->heroActionService->updateLoadout($dominion, null, 'shadow_strike', []);
@@ -199,7 +199,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testCannotEquipAnOptionInTheWrongSlot(): void
     {
-        $dominion = $this->dominionWithHero(5000);
+        $dominion = $this->dominionWithHero($this->xpForLevel(9));
 
         $this->expectException(GameException::class);
         $this->heroActionService->updateLoadout($dominion, 'greatsword', null, []);
@@ -207,7 +207,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testCannotEquipUnknownOptions(): void
     {
-        $dominion = $this->dominionWithHero(5000);
+        $dominion = $this->dominionWithHero($this->xpForLevel(9));
 
         $this->expectException(GameException::class);
         $this->heroActionService->updateLoadout($dominion, 'overpower', null, []);
@@ -215,7 +215,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testCannotEquipTwoOfTheSamePieceOfGear(): void
     {
-        $dominion = $this->dominionWithHero(10000);
+        $dominion = $this->dominionWithHero($this->xpForLevel(12));
 
         $this->expectException(GameException::class);
         $this->expectExceptionMessage('one of each piece of gear');
@@ -224,7 +224,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testCannotBringThreePiecesOfGear(): void
     {
-        $dominion = $this->dominionWithHero(10000);
+        $dominion = $this->dominionWithHero($this->xpForLevel(12));
 
         $this->expectException(GameException::class);
         $this->expectExceptionMessage('2 pieces of gear');
@@ -233,7 +233,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testTheSecondPieceOfGearOpensAtLevelSeven(): void
     {
-        $dominion = $this->dominionWithHero(2900); // Level 6
+        $dominion = $this->dominionWithHero($this->xpForLevel(6)); // Level 6
 
         try {
             $this->heroActionService->updateLoadout($dominion, null, null, ['greatsword', 'hooded_cloak']);
@@ -242,14 +242,14 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
             $this->assertNull($dominion->hero->fresh()->loadout);
         }
 
-        $dominion->hero->update(['experience' => 3500]);
+        $dominion->hero->update(['experience' => $this->xpForLevel(7)]);
         $this->heroActionService->updateLoadout($dominion->refresh(), null, null, ['greatsword', 'hooded_cloak']);
         $this->assertEquals(['greatsword', 'hooded_cloak'], $this->equippedKeys($dominion->hero->fresh(), LoadoutSlot::Gear));
     }
 
     public function testGearCannotTakeEvasionBelowZero(): void
     {
-        $dominion = $this->dominionWithHero(10000);
+        $dominion = $this->dominionWithHero($this->xpForLevel(12));
 
         $this->expectException(GameException::class);
         $this->heroActionService->updateLoadout($dominion, null, null, ['greatsword', 'plate_armor']);
@@ -257,7 +257,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testAStoredLoadoutThatTakesEvasionBelowZeroKeepsOnlyTheFirstPiece(): void
     {
-        $hero = $this->dominionWithHero(10000)->hero;
+        $hero = $this->dominionWithHero($this->xpForLevel(12))->hero;
         $hero->loadout = ['gear' => ['greatsword', 'plate_armor']];
 
         $this->assertEquals(['greatsword'], $this->equippedKeys($hero, LoadoutSlot::Gear));
@@ -265,7 +265,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testRejectedChangesLeaveTheLoadoutAlone(): void
     {
-        $dominion = $this->dominionWithHero(5000);
+        $dominion = $this->dominionWithHero($this->xpForLevel(9));
         $this->heroActionService->updateLoadout($dominion, 'backstab', null, []);
 
         try {
@@ -278,7 +278,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testLockedDominionsCannotChangeTheLoadout(): void
     {
-        $dominion = $this->dominionWithHero(5000);
+        $dominion = $this->dominionWithHero($this->xpForLevel(9));
         $dominion->locked_at = now();
         $dominion->save();
 
@@ -296,7 +296,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testStoredOptionsTheHeroCannotUseAreIgnored(): void
     {
-        $hero = $this->dominionWithHero(700)->hero;
+        $hero = $this->dominionWithHero($this->xpForLevel(2))->hero;
         $hero->loadout = ['technique' => 'overpower', 'ability' => 'hardiness', 'gear' => ['greatsword']];
 
         $this->assertSame([], $this->equippedKeys($hero, LoadoutSlot::Technique));
@@ -307,7 +307,7 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testBothPiecesOfGearChangeCombatStats(): void
     {
-        $hero = $this->dominionWithHero(10000)->hero;
+        $hero = $this->dominionWithHero($this->xpForLevel(12))->hero;
         $base = $this->heroCalculator->getBaseCombatStats(12);
 
         $hero->loadout = ['gear' => ['greatsword', 'swordbreaker']];
@@ -322,15 +322,15 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
     public function testEmptySlotCountOnlyIncludesSlotsTheHeroCanFill(): void
     {
         $this->assertEquals(0, $this->heroCalculator->getEmptyLoadoutSlotCount(null));
-        $this->assertEquals(0, $this->heroCalculator->getEmptyLoadoutSlotCount($this->dominionWithHero(700)->hero), 'Level 2');
-        $this->assertEquals(2, $this->heroCalculator->getEmptyLoadoutSlotCount($this->dominionWithHero(1200)->hero), 'Level 3: technique, one gear');
-        $this->assertEquals(3, $this->heroCalculator->getEmptyLoadoutSlotCount($this->dominionWithHero(2300)->hero), 'Level 5: technique, ability, one gear');
-        $this->assertEquals(4, $this->heroCalculator->getEmptyLoadoutSlotCount($this->dominionWithHero(3500)->hero), 'Level 7: everything');
+        $this->assertEquals(0, $this->heroCalculator->getEmptyLoadoutSlotCount($this->dominionWithHero($this->xpForLevel(2))->hero), 'Level 2');
+        $this->assertEquals(2, $this->heroCalculator->getEmptyLoadoutSlotCount($this->dominionWithHero($this->xpForLevel(3))->hero), 'Level 3: technique, one gear');
+        $this->assertEquals(3, $this->heroCalculator->getEmptyLoadoutSlotCount($this->dominionWithHero($this->xpForLevel(5))->hero), 'Level 5: technique, ability, one gear');
+        $this->assertEquals(4, $this->heroCalculator->getEmptyLoadoutSlotCount($this->dominionWithHero($this->xpForLevel(7))->hero), 'Level 7: everything');
     }
 
     public function testFillingSlotsReducesTheEmptySlotCount(): void
     {
-        $hero = $this->dominionWithHero(2300)->hero;
+        $hero = $this->dominionWithHero($this->xpForLevel(5))->hero;
 
         $hero->loadout = ['technique' => 'backstab', 'gear' => ['greatsword']];
         $this->assertEquals(1, $this->heroCalculator->getEmptyLoadoutSlotCount($hero));
@@ -341,27 +341,27 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testNewLoadoutSlotsFollowEachRequirement(): void
     {
-        $hero = $this->dominionWithHero(5000)->hero;
+        $hero = $this->dominionWithHero($this->xpForLevel(9))->hero;
 
-        $hero->experience = 1200;
-        $this->assertEquals(['technique', 'gear'], $this->heroCalculator->getNewLoadoutSlots($hero, 700));
+        $hero->experience = $this->xpForLevel(3);
+        $this->assertEquals(['technique', 'gear'], $this->heroCalculator->getNewLoadoutSlots($hero, $this->xpForLevel(2)));
 
-        $hero->experience = 2300;
-        $this->assertEquals(['ability'], $this->heroCalculator->getNewLoadoutSlots($hero, 1750));
+        $hero->experience = $this->xpForLevel(5);
+        $this->assertEquals(['ability'], $this->heroCalculator->getNewLoadoutSlots($hero, $this->xpForLevel(4)));
 
-        $hero->experience = 3500;
-        $this->assertEquals(['technique', 'gear'], $this->heroCalculator->getNewLoadoutSlots($hero, 2900), 'Technique II and the second gear slot');
+        $hero->experience = $this->xpForLevel(7);
+        $this->assertEquals(['technique', 'gear'], $this->heroCalculator->getNewLoadoutSlots($hero, $this->xpForLevel(6)), 'Technique II and the second gear slot');
 
-        $hero->experience = 5000;
-        $this->assertSame([], $this->heroCalculator->getNewLoadoutSlots($hero, 4250));
+        $hero->experience = $this->xpForLevel(9);
+        $this->assertSame([], $this->heroCalculator->getNewLoadoutSlots($hero, $this->xpForLevel(8)));
 
-        $hero->experience = 1750;
-        $this->assertSame([], $this->heroCalculator->getNewLoadoutSlots($hero, 1200));
+        $hero->experience = $this->xpForLevel(4);
+        $this->assertSame([], $this->heroCalculator->getNewLoadoutSlots($hero, $this->xpForLevel(3)));
     }
 
     public function testSignaturesNeedRankFiveEvenOnAHighLevelHero(): void
     {
-        $hero = $this->dominionWithHero(5000, 'alchemist', ['alchemist' => 4, 'blacksmith' => 5])->hero;
+        $hero = $this->dominionWithHero($this->xpForLevel(9), 'alchemist', ['alchemist' => 4, 'blacksmith' => 5])->hero;
 
         $abilities = $this->availableKeys($hero, LoadoutSlot::Ability);
         $this->assertContains('forge', $abilities);
@@ -370,10 +370,10 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testLevelUpNotificationMentionsNewCombatOptions(): void
     {
-        $dominion = $this->dominionWithHero(700);
+        $dominion = $this->dominionWithHero($this->xpForLevel(2));
         $hero = $dominion->hero;
 
-        $hero->experience = 1200;
+        $hero->experience = $this->xpForLevel(3);
         $hero->save();
 
         Notification::assertSentTo($dominion, WebNotification::class, function (WebNotification $notification) use ($dominion) {
@@ -387,10 +387,10 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testLevelUpNotificationStaysPlainWithoutNewOptions(): void
     {
-        $dominion = $this->dominionWithHero(1200);
+        $dominion = $this->dominionWithHero($this->xpForLevel(3));
         $hero = $dominion->hero;
 
-        $hero->experience = 1750;
+        $hero->experience = $this->xpForLevel(4);
         $hero->save();
 
         Notification::assertSentTo($dominion, WebNotification::class, function (WebNotification $notification) use ($dominion) {
@@ -400,10 +400,10 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testLevelUpNotificationCountsEveryLevelGained(): void
     {
-        $dominion = $this->dominionWithHero(700);
+        $dominion = $this->dominionWithHero($this->xpForLevel(2));
         $hero = $dominion->hero;
 
-        $hero->experience = 1750;
+        $hero->experience = $this->xpForLevel(4);
         $hero->save();
 
         Notification::assertSentTo($dominion, WebNotification::class, function (WebNotification $notification) use ($dominion) {
@@ -415,10 +415,10 @@ class HeroLoadoutTest extends AbstractBrowserKitTestCase
 
     public function testLosingExperienceSendsNoLevelNotification(): void
     {
-        $dominion = $this->dominionWithHero(1750);
+        $dominion = $this->dominionWithHero($this->xpForLevel(4));
         $hero = $dominion->hero;
 
-        $hero->experience = 1200;
+        $hero->experience = $this->xpForLevel(3);
         $hero->save();
 
         Notification::assertNothingSent();

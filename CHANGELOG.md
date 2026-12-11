@@ -52,6 +52,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
 - When bots attack each other, they lose half as much land but generated land is increased to make up the difference, actual land gain shown as a tooltip over the land lost value in the town crier
 - "Cancel my attack if the target leaves my 75% range" is now checked by default
 - Search page updated with additional filters and allows marking/unmarking dominions for observation (like the bounty board does)
+- Burning/Lightning Storm: duration now increases by 1 for every 2 days between days 4 and 44, starting at 20 and rising to 40 (was 20 to 30, rising every 4 days)
+- Rejuvenation: duration will be calculated the same as Burning/Lightning Storm, starting at 20 and rising to 40 (from 48)
 - Firewalker: Alchemist Flame now adds 15 points to Forges per Alchemy every hour (from 25)
 - Gnome Juggernaut: base offensive power changed to 6.5, +1 vs 75% (from 7, +0.5 vs 85%)
 - Goblin: gem investment bonus increased to 15% (from 10%)

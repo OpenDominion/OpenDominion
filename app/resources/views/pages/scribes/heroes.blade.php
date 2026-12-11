@@ -10,9 +10,9 @@
             <div class="row">
                 <div class="col-md-12">
                     <p>Each dominion can select one hero that gains experience and levels up, unlocking new upgrades. Each level gives 1 skill point, and shrines add 40% more per 1% owned when the level is gained, up to 200% (3 skill points per level) at 5% owned.</p>
-                    <p>Each skill point buys one skill rank. A skill's rank can't exceed the hero's level, up to rank {{ \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK }}. Every skill gives its full bonus, and rank {{ \OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts::SIGNATURE_RANK }} unlocks its signature for the hero's combat loadout. Ranks are permanent.</p>
+                    <p>Each skill point buys one skill rank. A skill's rank can't exceed the hero's level, up to rank {{ \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK }}. Every skill gives its full bonus, and rank {{ \OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts::SIGNATURE_RANK }} unlocks its signature for the hero's combat loadout.</p>
                     <p>A hero's class decides where it gains experience. Invasions only count against dominions at least 75% of your size, and bounties give every class experience. Before the round starts a hero can change class freely; after that it can change once per round: it keeps its level and upgrades but loses its progress toward the next level, every skill rank is refunded, and {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::CLASS_CHANGE_RENOWN_LOSS * 100) }}% of its skill points are lost for good. A Scion cannot invade and cannot change class again.</p>
-                    <p>All hero upgrades are <b>permanent</b>, but a hero's combat loadout can be changed at any time.</p>
+                    <p>A hero's combat loadout can be changed at any time.</p>
                 </div>
                 <div class="col-md-12">
                     <h4>Classes</h4>
@@ -45,8 +45,47 @@
                             @endforeach
                         </table>
                     </div>
+                    @php
+                        $heroLevels = $heroCalculator->getExperienceLevels()->where('level', '>', 0);
+                    @endphp
+                    <div class="table-responsive d-none d-lg-block">
+                        <table class="table table-striped table-sm" id="hero-levels-horizontal">
+                            <tbody>
+                                <tr>
+                                    <th>Level</th>
+                                    @foreach ($heroLevels as $level)
+                                        <td>{{ $level['level'] }}</td>
+                                    @endforeach
+                                </tr>
+                                <tr>
+                                    <th>XP Required</th>
+                                    @foreach ($heroLevels as $level)
+                                        <td>{{ number_format($level['xp']) }}</td>
+                                    @endforeach
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="table-responsive d-lg-none">
+                        <table class="table table-striped table-sm" id="hero-levels-vertical">
+                            <thead>
+                                <tr>
+                                    <th>Level</th>
+                                    <th>XP Required</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($heroLevels as $level)
+                                    <tr>
+                                        <td>{{ $level['level'] }}</td>
+                                        <td>{{ number_format($level['xp']) }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-                <div class="col-md-4">
+                <div class="col-lg-4">
                     <h4>Skills</h4>
                     <div class="table-responsive">
                         <table class="table table-striped">
@@ -69,7 +108,32 @@
                         </table>
                     </div>
                 </div>
-                <div class="col-md-8 table-responsive">
+                <div class="col-lg-8">
+                    <h4>Skill Bonuses</h4>
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="hero-skill-ranks">
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    @foreach ($heroHelper->getEnabledSkills() as $skill)
+                                        <th>{{ $skill['name'] }}</th>
+                                    @endforeach
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (range(1, \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK) as $rank)
+                                    <tr data-rank="{{ $rank }}">
+                                        <td>{{ $rank }}</td>
+                                        @foreach ($heroHelper->getEnabledSkills() as $skill)
+                                            <td>{{ number_format($heroCalculator->calculatePassiveBonus($skill['perk_type'], $rank), 2) }}%</td>
+                                        @endforeach
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="col-md-12">
                     <h4>Hero Upgrades</h4>
                     <div class="table-responsive">
                         <table class="table table-striped">
@@ -102,7 +166,8 @@
                             @endforeach
                         </table>
                     </div>
-
+                </div>
+                <div class="col-md-12">
                     <h4>Combat Loadout</h4>
                     @php
                         $heroCalculator = app(\OpenDominion\Calculators\Dominion\HeroCalculator::class);
@@ -161,42 +226,6 @@
             <em>
                 <p>More information can be found on the <a href="https://wiki.opendominion.net/wiki/Heroes">wiki</a>.</p>
             </em>
-        </div>
-    </div>
-    <div class="card">
-        <div class="card-header">
-            <span class="card-title">Levels</span>
-        </div>
-        <div class="card-body table-responsive">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Level</th>
-                        <th>XP</th>
-                        <th>Skill Points</th>
-                        @foreach ($heroHelper->getEnabledSkills() as $skill)
-                            <th>{{ $skill['name'] }} (max rank)</th>
-                        @endforeach
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($heroCalculator->getExperienceLevels() as $level)
-                        @if ($level['level'] !== 0)
-                            @php
-                                $maxRank = min($level['level'], \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK);
-                            @endphp
-                            <tr>
-                                <td>{{ $level['level'] }}</td>
-                                <td>{{ number_format($level['xp']) }}</td>
-                                <td>{{ $level['level'] }}</td>
-                                @foreach ($heroHelper->getEnabledSkills() as $skill)
-                                    <td>{{ number_format($heroCalculator->calculatePassiveBonus($skill['perk_type'], $maxRank), 2) }}%</td>
-                                @endforeach
-                            </tr>
-                        @endif
-                    @endforeach
-                </tbody>
-            </table>
         </div>
     </div>
 @endsection

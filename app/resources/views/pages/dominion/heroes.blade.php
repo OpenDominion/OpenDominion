@@ -43,36 +43,36 @@
                     <div class="card-footer">
                         <button type="submit" class="btn btn-primary" {{ $selectedDominion->isLocked() ? 'disabled' : null }}>Create Hero</button>
                     </div>
-                </div>
+                    </div>
+                </form>
 
                 <div class="card">
                     <div class="card-header">
                         <span class="card-title">Skill Bonuses</span>
                     </div>
                     <div class="card-body table-responsive">
-                            <table class="table">
-                                <thead>
+                        <table class="table table-striped mb-0" id="hero-skill-bonuses">
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    @foreach ($heroHelper->getEnabledSkills() as $skill)
+                                        <th>{{ $skill['name'] }}</th>
+                                    @endforeach
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (range(1, \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK) as $rank)
                                     <tr>
-                                        <th>Rank</th>
+                                        <td>{{ $rank }}</td>
                                         @foreach ($heroHelper->getEnabledSkills() as $skill)
-                                            <th>{{ $skill['name'] }}</th>
+                                            <td>{{ number_format($heroCalculator->calculatePassiveBonus($skill['perk_type'], $rank), 2) }}%</td>
                                         @endforeach
                                     </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (range(1, \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK) as $rank)
-                                        <tr>
-                                            <td>{{ $rank }}</td>
-                                            @foreach ($heroHelper->getEnabledSkills() as $skill)
-                                                <td>{{ number_format($heroCalculator->calculatePassiveBonus($skill['perk_type'], $rank), 2) }}%</td>
-                                            @endforeach
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
+                                @endforeach
+                            </tbody>
+                        </table>
                     </div>
                 </div>
-                </form>
             @else
                 <div class="card card-primary">
                     <div class="card-header">
@@ -394,7 +394,7 @@
                             @endforeach
                         </ul>
                     @endif
-                    <p>Each hero level gives 1 skill point, and shrines add up to 200% more (up to 3 skill points) when the level is gained. Spend 1 skill point to raise a skill one rank. A skill's rank can't exceed your hero's level, up to rank {{ \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK }}. Every skill gives its full bonus, and rank {{ \OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts::SIGNATURE_RANK }} unlocks its signature for your combat loadout. Ranks are <b>permanent</b>.</p>
+                    <p>Each hero level gives 1 skill point, and shrines add up to 200% more (up to 3 skill points) when the level is gained. Spend 1 skill point to raise a skill one rank. A skill's rank can't exceed your hero's level, up to rank {{ \OpenDominion\Calculators\Dominion\HeroCalculator::MAX_SKILL_RANK }}. Every skill gives its full bonus, and rank {{ \OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts::SIGNATURE_RANK }} unlocks its signature for your combat loadout.</p>
                     <p>Before the round starts you can change class freely. After that, your hero can change class once: it keeps its level and upgrades but loses its progress toward the next level, every skill rank is refunded, and {{ number_format(\OpenDominion\Calculators\Dominion\HeroCalculator::CLASS_CHANGE_RENOWN_LOSS * 100) }}% of its skill points are lost for good. A Scion cannot invade or change class again.</p>
                     @if ($hero !== null)
                         <p id="hero-class-change">
@@ -409,7 +409,7 @@
                             @endif
                         </p>
                     @endif
-                    <p>All hero upgrades are <b>permanent</b>, but your combat loadout can be changed at any time.</p>
+                    <p>Your combat loadout can be changed at any time.</p>
                 </div>
             </div>
 
@@ -422,7 +422,7 @@
                         <thead>
                             <tr>
                                 <th>Level</th>
-                                <th class="text-end">XP</th>
+                                <th class="text-end">XP Required</th>
                             </tr>
                         </thead>
                         <tbody>

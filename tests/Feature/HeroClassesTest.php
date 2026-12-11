@@ -80,6 +80,19 @@ class HeroClassesTest extends AbstractTestCase
         $this->assertEquals('vanguard', $this->dominion->refresh()->hero->class);
     }
 
+    public function testHeroCreationPageListsSkillBonusesOutsideTheForm(): void
+    {
+        $this->selectDominion($this->dominion);
+
+        $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.heroes'))->assertOk()->getContent());
+        $createForm = $page->filter('form[action="' . route('dominion.heroes.create') . '"]');
+
+        $this->assertCount(1, $createForm);
+        $this->assertCount(0, $createForm->filter('#hero-skill-bonuses'));
+        $this->assertCount(HeroCalculator::MAX_SKILL_RANK, $page->filter('#hero-skill-bonuses tbody tr'));
+        $this->assertCount(1 + count(app(HeroHelper::class)->getEnabledSkills()), $page->filter('#hero-skill-bonuses thead th'));
+    }
+
     public function testChangingClassThroughTheRoute(): void
     {
         $this->giveHero('vanguard', 6);
