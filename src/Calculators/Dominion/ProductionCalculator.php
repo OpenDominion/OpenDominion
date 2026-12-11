@@ -113,10 +113,12 @@ class ProductionCalculator
 
         // Round Perk: Unprotected Boats
         $platinumPerUnprotectedBoat = $dominion->getRoundPerkValue('unprotected_boat_platinum_production');
-        $isInRoyalOrEliteGuard = $this->guardMembershipService->isRoyalGuardMember($dominion)
-            || $this->guardMembershipService->isEliteGuardMember($dominion);
-        if ($platinumPerUnprotectedBoat != 0 && !$isInRoyalOrEliteGuard) {
-            $platinum += ($this->getUnprotectedBoats($dominion) * $platinumPerUnprotectedBoat);
+        if ($platinumPerUnprotectedBoat != 0) {
+            $isInRoyalOrEliteGuard = $this->guardMembershipService->isRoyalGuardMember($dominion)
+                || $this->guardMembershipService->isEliteGuardMember($dominion);
+            if (!$isInRoyalOrEliteGuard) {
+                $platinum += ($this->getUnprotectedBoats($dominion) * $platinumPerUnprotectedBoat);
+            }
         }
 
         return $platinum;

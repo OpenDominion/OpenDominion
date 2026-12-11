@@ -477,7 +477,8 @@ class TreasureHuntTest extends AbstractTestCase
 
         $html = $this->get(route('dominion.explore'))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/<button type="submit"[^>]*\sdisabled>\s*Set Sail/', $html);
+        $expeditionForm = preg_quote('action="' . route('dominion.explore.expedition') . '"', '/');
+        $this->assertMatchesRegularExpression('/' . $expeditionForm . '(?:(?!<\/form>).)*<button type="submit"[^>]*\sdisabled>/s', $html);
     }
 
     protected function createHuntingDominion(Round $round): Dominion

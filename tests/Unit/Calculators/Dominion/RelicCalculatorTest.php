@@ -48,19 +48,23 @@ class RelicCalculatorTest extends AbstractBrowserKitTestCase
         return app(RelicCalculator::class);
     }
 
+    /**
+     * @return array<string, array{float, int}>
+     */
     public static function marketPriceProvider(): array
     {
         return [
             'just found' => [0, 25000],
-            'half way' => [36, 37500],
-            'fully appreciated' => [72, 50000],
-            'holds at max' => [100, 50000],
+            'half way' => [0.5, 37500],
+            'fully appreciated' => [1, 50000],
+            'holds at max' => [1.5, 50000],
         ];
     }
 
     #[DataProvider('marketPriceProvider')]
-    public function testMarketPriceClimbsFromMinToMax(int $hoursHeld, int $expectedPrice): void
+    public function testMarketPriceClimbsFromMinToMax(float $fractionOfAppreciation, int $expectedPrice): void
     {
+        $hoursHeld = (int) round(config('relics.appreciation_hours') * $fractionOfAppreciation);
         $relic = Relic::factory()->ownedBy($this->dominion)->create([
             'rarity' => 'rare',
             'acquired_at' => now()->subHours($hoursHeld),
@@ -206,20 +210,21 @@ class RelicCalculatorTest extends AbstractBrowserKitTestCase
         $this->assertTrue($calculator->isInventoryFull($this->dominion));
     }
 
-    public function testHighAlertLastsTwelveHoursAfterATheft(): void
+    public function testHighAlertLastsForConfiguredHoursAfterATheft(): void
     {
+        $highAlertHours = config('relics.steal.high_alert_hours');
         $thief = $this->createDominionWithLegacyStats($this->createUser(), $this->round);
         $relic = Relic::factory()->ownedBy($thief)->create([
             'source' => Relic::SOURCE_STOLEN,
             'previous_owner_dominion_id' => $this->dominion->id,
-            'acquired_at' => now()->subHours(11),
+            'acquired_at' => now()->subHours($highAlertHours - 1),
         ]);
 
         $calculator = app(RelicCalculator::class);
         $this->assertTrue($calculator->isOnHighAlert($this->dominion));
         $this->assertFalse($calculator->isOnHighAlert($thief));
 
-        $relic->update(['acquired_at' => now()->subHours(12)]);
+        $relic->update(['acquired_at' => now()->subHours($highAlertHours)]);
         $this->assertFalse($calculator->isOnHighAlert($this->dominion));
     }
 
