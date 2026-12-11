@@ -49,6 +49,14 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
 - Attacking bots now invade other bots at a minimum of every 1-3 days, even if they normally wouldn't have enough offense
 - When bots attack each other, they lose half as much land but generated land is increased to make up the difference, actual land gain shown as a tooltip over the land lost value in the town crier
 - "Cancel my attack if the target leaves my 75% range" is now checked by default
+- Firewalker: Alchemist Flame now adds 15 points to Forges per Alchemy every hour (from 25)
+- Gnome Juggernaut: base offensive power changed to 6.5, +1 vs 75% (from 7, +0.5 vs 85%)
+- Goblin: gem investment bonus increased to 15% (from 10%)
+- Halfling: boat capacity bonus removed (was +5)
+- Lycanthrope Garou: -15p (1135p from 1150p)
+- Merfolk: added -10% castle investment penalty
+- Nomad: construction platinum cost penalty removed (was +10%)
+- Sylvan Centaur: -25p (925p from 950p)
 
 ## [1.52.4] - 2026-11-23
 ### Added

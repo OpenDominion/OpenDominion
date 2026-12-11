@@ -367,7 +367,7 @@ class TickService
             $dominions = collect([$dominion]);
         }
 
-        $this->performSpellEffects($dominions->pluck('id')->all());
+        $this->performSpellEffects($round, $dominions->pluck('id')->all());
         $this->performRaceUnitProduction($dominions);
 
         $relicsAtMaxValue = $tickAll ? $this->getRelicsReachingMaxValue($round) : collect();
@@ -731,9 +731,9 @@ class TickService
         }
     }
 
-    protected function performSpellEffects(array $dominionIds)
+    protected function performSpellEffects(Round $round, array $dominionIds)
     {
-        DB::transaction(function () use ($dominionIds) {
+        DB::transaction(function () use ($round, $dominionIds) {
             // Convert status effects
             $burningSpell = Spell::where('key', 'burning')->first();
             $lightningStormSpell = Spell::where('key', 'lightning_storm')->first();
@@ -746,7 +746,7 @@ class TickService
                     ->where('duration', '<=', 0)
                     ->update([
                         'spell_id' => $rejuvenationSpell->id,
-                        'duration' => $rejuvenationSpell->duration
+                        'duration' => $rejuvenationSpell->duration + $this->spellCalculator->getStatusEffectDurationExtension($round),
                     ]);
             }
 

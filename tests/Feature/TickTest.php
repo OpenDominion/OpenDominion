@@ -8,7 +8,9 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
 use OpenDominion\Calculators\Dominion\ProductionCalculator;
 use OpenDominion\Calculators\Dominion\SpellCalculator;
+use OpenDominion\Models\DominionSpell;
 use OpenDominion\Models\Race;
+use OpenDominion\Models\Spell;
 use OpenDominion\Services\Dominion\Actions\SpellActionService;
 use OpenDominion\Services\Dominion\QueueService;
 use OpenDominion\Services\Dominion\TickService;
@@ -441,5 +443,29 @@ class TickTest extends AbstractBrowserKitTestCase
 
         $this->seeInDatabase('daily_rankings', ['dominion_id' => $humanDominion->id, 'key' => 'largest-dominions', 'rank' => 1]);
         $this->notSeeInDatabase('daily_rankings', ['dominion_id' => $botDominion->id]);
+    }
+
+    public function testExpiringBurningConvertsToRejuvenationWithDayExtension(): void
+    {
+        $round = $this->createRound('-23 days');
+        $dominion = $this->createDominionWithLegacyStats($this->createUser(), $round);
+        $burningSpell = Spell::where('key', 'burning')->firstOrFail();
+        $rejuvenationSpell = Spell::where('key', 'rejuvenation')->firstOrFail();
+
+        DominionSpell::create([
+            'dominion_id' => $dominion->id,
+            'spell_id' => $burningSpell->id,
+            'duration' => 1,
+            'cast_by_dominion_id' => $dominion->id,
+        ]);
+
+        app(TickService::class)->performTick($round);
+
+        $this->notSeeInDatabase('dominion_spells', ['dominion_id' => $dominion->id, 'spell_id' => $burningSpell->id]);
+        $this->seeInDatabase('dominion_spells', [
+            'dominion_id' => $dominion->id,
+            'spell_id' => $rejuvenationSpell->id,
+            'duration' => $rejuvenationSpell->duration + 10,
+        ]);
     }
 }

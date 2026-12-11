@@ -259,7 +259,7 @@ alchemist_flame:
     - firewalker
   perks:
     platinum_production_raw: 12
-    alchemy_improvement_forges_raw: 25
+    alchemy_improvement_forges_raw: 15
 erosion:
   name: Erosion
   category: self
@@ -608,7 +608,7 @@ rejuvenation:
   school: abjuration
   cost_mana: 0
   cost_strength: 0
-  duration: 48
+  duration: 20
   perks:
     enemy_spell_damage: -75
     population_growth: 200

@@ -7,6 +7,7 @@ use OpenDominion\Calculators\Dominion\OpsCalculator;
 use OpenDominion\Helpers\SpellHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\DominionSpell;
+use OpenDominion\Models\Round;
 use OpenDominion\Models\Spell;
 
 class SpellCalculator
@@ -243,6 +244,18 @@ class SpellCalculator
         }
 
         return $duration;
+    }
+
+    /**
+     * Returns the extra duration (in ticks) added to status effects (Burning, Lightning Storm, Rejuvenation)
+     * based on the day of the round: +1 hour every 2 days after day 4, up to +20.
+     *
+     * @param Round $round
+     * @return int
+     */
+    public function getStatusEffectDurationExtension(Round $round): int
+    {
+        return (int) clamp(rfloor(($round->daysInRound() - 4) / 2), 0, 20);
     }
 
     /**

@@ -1347,7 +1347,7 @@ class SpellActionService
                             $statusEffect = $statusEffectSpell->name;
                             $duration = $statusEffectSpell->duration + $target->getTechPerkValue("enemy_{$statusEffectKey}_duration");
                             // Extend duration
-                            $duration += clamp(rfloor(($target->round->daysInRound() - 4) / 4), 0, 10);
+                            $duration += $this->spellCalculator->getStatusEffectDurationExtension($target->round);
                             if ($mutualWarDeclared) {
                                 $duration += 12;
                             }
