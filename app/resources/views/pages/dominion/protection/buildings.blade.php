@@ -5,7 +5,11 @@
 @section('content')
     <div class="row">
         @php
-            $defaultBuildings = $buildingHelper->getDefaultBuildings($selectedDominion->protection_type == 'quick');
+            $defaultBuildings = $buildingHelper->getDefaultBuildings($selectedDominion);
+            $hasSelectedBuildings = collect($buildingHelper->getBuildingTypes())
+                ->sum(fn ($buildingType) => $selectedDominion->{"building_{$buildingType}"}) > 0;
+            $homeLandType = $selectedDominion->race->home_land_type;
+            $barrenAmount = $hasSelectedBuildings ? $landCalculator->getTotalBarrenLand($selectedDominion) : $defaultBuildings['barren'];
         @endphp
         <div class="col-sm-12 col-md-9">
             <div class="card card-primary">
@@ -44,10 +48,23 @@
                                                         </span>
                                                     </td>
                                                     <td>
-                                                        <input type="number" name="construct[building_{{ $buildingType }}]" class="form-control text-center" placeholder="{{ array_get($defaultBuildings, $buildingType, 0) }}" value="{{ $selectedDominion->{"building_{$buildingType}"} ?: null }}">
+                                                        @php
+                                                            $buildingAmount = $hasSelectedBuildings
+                                                                ? $selectedDominion->{"building_{$buildingType}"}
+                                                                : array_get($defaultBuildings, $buildingType, 0);
+                                                        @endphp
+                                                        <input type="number" name="construct[building_{{ $buildingType }}]" class="form-control text-center" min="0" placeholder="0" value="{{ old("construct.building_{$buildingType}", $buildingAmount ?: null) }}">
                                                     </td>
                                                 </tr>
                                             @endforeach
+                                            @if ($landType == $homeLandType)
+                                                <tr>
+                                                    <td>Barren</td>
+                                                    <td>
+                                                        <input type="number" name="barren" id="barren_land" class="form-control text-center" min="0" placeholder="0" value="{{ old('barren', $barrenAmount ?: null) }}">
+                                                    </td>
+                                                </tr>
+                                            @endif
                                         </tbody>
                                     @endforeach
                                 </table>
@@ -80,10 +97,23 @@
                                                         </span>
                                                     </td>
                                                     <td>
-                                                        <input type="number" name="construct[building_{{ $buildingType }}]" class="form-control text-center" placeholder="{{ array_get($defaultBuildings, $buildingType, 0) }}" value="{{ $selectedDominion->{"building_{$buildingType}"} ?: null }}">
+                                                        @php
+                                                            $buildingAmount = $hasSelectedBuildings
+                                                                ? $selectedDominion->{"building_{$buildingType}"}
+                                                                : array_get($defaultBuildings, $buildingType, 0);
+                                                        @endphp
+                                                        <input type="number" name="construct[building_{{ $buildingType }}]" class="form-control text-center" min="0" placeholder="0" value="{{ old("construct.building_{$buildingType}", $buildingAmount ?: null) }}">
                                                     </td>
                                                 </tr>
                                             @endforeach
+                                            @if ($landType == $homeLandType)
+                                                <tr>
+                                                    <td>Barren</td>
+                                                    <td>
+                                                        <input type="number" name="barren" id="barren_land" class="form-control text-center" min="0" placeholder="0" value="{{ old('barren', $barrenAmount ?: null) }}">
+                                                    </td>
+                                                </tr>
+                                            @endif
                                         </tbody>
                                     @endforeach
                                 </table>
@@ -93,6 +123,7 @@
                     </div>
                     <div class="card-footer">
                         <button type="submit" class="btn btn-primary" {{ $selectedDominion->isLocked() ? 'disabled' : null }} disabled>Build</button>
+                        <button type="button" id="clear_buildings" class="btn btn-dark">Clear</button>
                         <div class="float-end">
                             <h4>
                                 Total Buildings:
@@ -143,20 +174,23 @@
             var submitButtonElement = $('button[type=submit]');
             var totalBuildingsElement = $('#total_buildings');
             var totalLandElement = $('#total_land');
+            var buildingInputElements = $('input[name*="construct"]');
+            var barrenLandElement = $('#barren_land');
 
             function sumBuildingInputs() {
                 var total = 0;
-                $('input[name*="construct"]').each(function() {
+                buildingInputElements.each(function() {
                     total += parseInt($(this).val()) || 0;
                 });
                 return total;
             }
 
             function updateTotal() {
-                var total = sumBuildingInputs();
+                var buildingTotal = sumBuildingInputs();
+                var total = buildingTotal + (parseInt(barrenLandElement.val()) || 0);
                 totalBuildingsElement.text(total);
-                var expectedTotal = parseInt(totalLandElement.text());
-                if (total == expectedTotal) {
+                var expectedTotal = parseInt(totalLandElement.text().replace(/,/g, ''));
+                if (buildingTotal > 0 && total == expectedTotal) {
                     totalBuildingsElement.removeClass('text-red');
                     totalBuildingsElement.addClass('text-green');
                     submitButtonElement.removeAttr('disabled');
@@ -169,7 +203,12 @@
 
             updateTotal();
 
-            $('input[name*="construct"]').on('change keyup', function() {
+            buildingInputElements.add(barrenLandElement).on('change keyup', function() {
+                updateTotal();
+            });
+
+            $('#clear_buildings').on('click', function() {
+                buildingInputElements.add(barrenLandElement).val('');
                 updateTotal();
             });
         })(jQuery);

@@ -46,12 +46,10 @@ class HeroBattleQueueTest extends AbstractTestCase
         $user = $impersonate ? $this->createAndImpersonateUser() : $this->createUser();
         $dominion = $this->createDominionWithLegacyStats($user, $round ?? $this->round, Race::where('name', 'Human')->firstOrFail());
 
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $dominion->id,
             'name' => 'Queue Hero ' . $dominion->id,
-            'class' => 'blacksmith',
             'experience' => $experience,
-            'class_data' => [],
         ]);
 
         return $dominion->refresh();
@@ -144,7 +142,7 @@ class HeroBattleQueueTest extends AbstractTestCase
 
     public function testTwoVersusTwoGivesEachHeroAnIdenticalAllyAtTheLowerLevel(): void
     {
-        [$alice, $bob, $battle] = $this->twoVersusTwo(1200, 3500);
+        [$alice, $bob, $battle] = $this->twoVersusTwo($this->xpForLevel(3), $this->xpForLevel(7));
 
         $this->assertCount(4, $battle->combatants);
         $aliceSide = $this->sideOf($battle, $alice);

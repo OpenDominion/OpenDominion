@@ -610,6 +610,12 @@
                                                     {!! bonus_display(($heroCalculator->getExperienceMultiplier($target) - 1) * 100) !!}
                                                 </td>
                                             </tr>
+                                            <tr data-stat="hero-skill-points">
+                                                <td>Hero Skill Points per Level:</td>
+                                                <td>
+                                                    <strong>{{ $heroHelper->formatSkillPoints($heroCalculator->renownToSkillPoints($heroCalculator->getLevelUpRenown($target))) }}</strong>
+                                                </td>
+                                            </tr>
                                             <tr>
                                                 <td>Raid Score:</td>
                                                 <td>

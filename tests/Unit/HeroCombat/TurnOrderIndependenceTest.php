@@ -3,7 +3,7 @@
 namespace OpenDominion\Tests\Unit\HeroCombat;
 
 use Closure;
-use OpenDominion\HeroCombat\Content\Loadouts\HeroClassLoadouts;
+use OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts;
 use OpenDominion\HeroCombat\Content\Loadouts\LoadoutSlot;
 use OpenDominion\HeroCombat\Engine\ActionValidator;
 use OpenDominion\HeroCombat\Engine\Battle;
@@ -149,7 +149,7 @@ class TurnOrderIndependenceTest extends TestCase
                     $grants[] = $key;
                 }
             }
-            $abilities = (new HeroClassLoadouts())->withGrants(HeroClassLoadouts::BASIC_ABILITIES, $grants);
+            $abilities = (new HeroSkillLoadouts())->withGrants(HeroSkillLoadouts::BASIC_ABILITIES, $grants);
             $builder->hero($name, team: $heroes[$name]['team'], stats: $stats, abilities: $abilities);
         }
 

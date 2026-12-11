@@ -92,6 +92,30 @@ class RoundPerkPagesTest extends AbstractTestCase
         $this->assertSame(0, $this->round->perks()->count());
     }
 
+    public function testBuildingPerkAcceptsKnownBuildingTypes(): void
+    {
+        $this->be($this->adminUser());
+
+        $this->post(route('staff.administrator.rounds.perks.create', $this->round), [
+            'key' => 'enable_building',
+            'value' => 'forest_haven, dock',
+        ])->assertSessionDoesntHaveErrors();
+
+        $this->assertSame('enable_building', $this->round->perks()->firstOrFail()->key);
+    }
+
+    public function testBuildingPerkRejectsUnknownBuildingTypes(): void
+    {
+        $this->be($this->adminUser());
+
+        $this->post(route('staff.administrator.rounds.perks.create', $this->round), [
+            'key' => 'disable_building',
+            'value' => 'forest_haven, not_a_building',
+        ])->assertSessionHasErrors(['value']);
+
+        $this->assertSame(0, $this->round->perks()->count());
+    }
+
     public function testPerkFromAnotherRoundCannotBeEditedThroughThisRound(): void
     {
         $this->be($this->adminUser());
@@ -164,6 +188,25 @@ class RoundPerkPagesTest extends AbstractTestCase
             ->assertSee('Active Day 30')
             ->assertSee('Active Day 20-25')
             ->assertSee('All races, Ending Day 15');
+    }
+
+    public function testStatusPageInformationOmitsBuildingPerks(): void
+    {
+        $user = $this->createAndImpersonateUser();
+        $dominion = $this->createDominion($user, $this->round, Race::where('key', 'human')->firstOrFail(), null, [
+            'protection_finished' => true,
+        ]);
+
+        app(RoundPerkService::class)->create($this->round, ['key' => 'enable_building', 'value' => 'shipyard']);
+        app(RoundPerkService::class)->create($this->round, ['key' => 'disable_building', 'value' => 'factory']);
+
+        $this->selectDominion($dominion->fresh());
+
+        $html = $this->get(route('dominion.status'))->assertOk()->getContent();
+
+        $information = substr($html, strpos($html, 'card-title">Information'), strpos($html, 'My Rankings') - strpos($html, 'card-title">Information'));
+        $this->assertStringNotContainsString('<th>Round Perks</th>', $information);
+        $this->assertStringContainsString('<th>Event</th>', $html);
     }
 
     public function testStatusPageHidesRoundPerksWhenNoneExist(): void

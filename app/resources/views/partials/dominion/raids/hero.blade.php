@@ -69,7 +69,7 @@
                                                         <option value="">Go alone</option>
                                                     @endif
                                                     @foreach ($companions as $companion)
-                                                        <option value="{{ $companion->id }}">{{ $companion->name }} ({{ $heroHelper->getClassDisplayName($companion->class) }}, {{ $companion->dominion->name }})</option>
+                                                        <option value="{{ $companion->id }}">{{ $companion->name }} ({{ $companion->class ? $heroHelper->getClassDisplayName($companion->class) : 'Hero' }}, {{ $companion->dominion->name }})</option>
                                                     @endforeach
                                                 </select>
                                             @elseif ($needsCompanion)
@@ -96,9 +96,9 @@
                                                 @endif
                                                 <br/>
                                                 <small class="text-muted">
-                                                    <strong>Engineers</strong> can use explosives to damage all enemies at once.<br/>
-                                                    <strong>Sorcerers</strong> can unleash Great Flood to damage all enemies at once.<br/>
-                                                    <strong>Infiltrators</strong> can pierce through the Planewalker's evasion with Shadow Strike.
+                                                    Heroes with the <strong>Engineer</strong> skill can use explosives to damage all enemies at once.<br/>
+                                                    Heroes with the <strong>Sorcerer</strong> skill can unleash Great Flood to damage all enemies at once.<br/>
+                                                    Heroes with the <strong>Infiltrator</strong> skill can pierce through the Planewalker's evasion with Shadow Strike.
                                                 </small>
                                             </div>
                                         </td>

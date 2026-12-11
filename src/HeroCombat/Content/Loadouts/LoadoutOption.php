@@ -9,7 +9,7 @@ namespace OpenDominion\HeroCombat\Content\Loadouts;
 final readonly class LoadoutOption
 {
     /**
-     * @param int $level hero level required, or class level for a class signature
+     * @param int $level hero level required, or skill level for a skill signature
      * @param string|null $name required for gear; techniques and abilities use their class's name
      * @param array<string, int> $stats combat stat changes keyed by Stat value
      */

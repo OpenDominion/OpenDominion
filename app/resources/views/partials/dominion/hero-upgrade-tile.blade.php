@@ -5,9 +5,9 @@
 @endphp
 @if ($upgrade !== null)
     @php($description = $heroHelper->getUpgradeDescription($upgrade))
-    <div class="hero-tile" title="{{ $description }}" data-bs-toggle="tooltip" tabindex="0">
+    <div class="hero-tile" title="{{ $description }}" data-bs-toggle="tooltip" tabindex="0" data-upgrade="{{ $upgrade->key }}">
         <i class="ra {{ $upgrade->icon }}"></i>
-        <div class="hero-tile-label">{{ $upgrade->type === 'directive' ? 'Directive' : "Lv {$level} · {$typeLabel}" }}</div>
+        <div class="hero-tile-label">{{ $upgrade->type === 'directive' ? 'Directive' : ((int) $level === 0 ? $typeLabel : "Lv {$level} · {$typeLabel}") }}</div>
         <div class="hero-tile-name">{{ $upgrade->name }}</div>
         <div class="hero-tile-description">{{ $description }}</div>
     </div>

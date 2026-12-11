@@ -80,7 +80,9 @@ class ScribesController extends AbstractController
             }
         }
 
-        $buildingTypeWithLandType['home'] = null;
+        foreach (BuildingHelper::HOME_LAND_BUILDINGS as $buildingType) {
+            $buildingTypeWithLandType[$buildingType] = null;
+        }
 
         ksort($buildingTypeWithLandType);
 

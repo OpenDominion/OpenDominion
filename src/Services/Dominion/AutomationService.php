@@ -3,11 +3,14 @@
 namespace OpenDominion\Services\Dominion;
 
 use DB;
+use OpenDominion\Calculators\Dominion\Actions\BankingCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Helpers\AIHelper;
+use OpenDominion\Helpers\BuildingHelper;
+use OpenDominion\Helpers\ImprovementHelper;
 use OpenDominion\Helpers\LandHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Spell;
@@ -36,15 +39,23 @@ class AutomationService
     public const MAX_TEMPLATE_SLOTS = 3;
 
     public const AUTOMATABLE_ACTIONS = [
+        'bank',
         'construct',
         'daily_bonus',
         'draft_rate',
         'explore',
+        'invest',
         'release',
         'rezone',
         'spell',
         'train',
     ];
+
+    /** @var BankingCalculator */
+    protected $bankingCalculator;
+
+    /** @var ImprovementHelper */
+    protected $improvementHelper;
 
     /** @var BankActionService */
     protected $bankActionService;
@@ -90,6 +101,9 @@ class AutomationService
      */
     public function __construct()
     {
+        $this->bankingCalculator = app(BankingCalculator::class);
+        $this->improvementHelper = app(ImprovementHelper::class);
+
         // Action Services
         $this->bankActionService = app(BankActionService::class);
         $this->changeDraftRateActionService = app(ChangeDraftRateActionService::class);
@@ -193,8 +207,20 @@ class AutomationService
         $totalLand = $landCalculator->getTotalLand($dominion);
 
         $totalBuildings = array_sum($data);
-        if ($totalBuildings !== $totalLand) {
+        $hasNegativeAmount = collect($data)->contains(fn ($amount) => $amount < 0);
+        if ($hasNegativeAmount || $totalBuildings < 1 || $totalBuildings > $totalLand) {
             throw new GameException('Invalid building count.');
+        }
+
+        $buildingHelper = app(BuildingHelper::class);
+        foreach ($data as $buildingType => $amount) {
+            $buildingKey = str_replace('building_', '', $buildingType);
+            if ($amount > 0 && $buildingHelper->isBuildingDisabled($buildingKey, $dominion)) {
+                throw new GameException(sprintf(
+                    'You cannot construct %s.',
+                    $buildingHelper->getBuildingName($buildingKey)
+                ));
+            }
         }
 
         $landHelper = app(LandHelper::class);
@@ -212,6 +238,8 @@ class AutomationService
             $dominion->{$buildingType} = $amount;
             $dominion->{"land_{$landType}"} += $amount;
         }
+
+        $dominion->{"land_{$dominion->race->home_land_type}"} += $totalLand - $totalBuildings;
 
         $populationCalculator = app(PopulationCalculator::class);
         $dominion->peasants = $populationCalculator->getMaxPeasantPopulation($dominion);
@@ -596,7 +624,7 @@ class AutomationService
                     throw new GameException('Invalid automated action.');
                 }
 
-                $this->validateAutomatedAction($action);
+                $this->validateAutomatedAction($dominion, $action);
             }
             if (!empty($actions)) {
                 $normalizedConfig[$tick] = $actions;
@@ -627,7 +655,7 @@ class AutomationService
         $dominion->save();
     }
 
-    protected function validateAutomatedAction(array $action): void
+    protected function validateAutomatedAction(Dominion $dominion, array $action): void
     {
         if (!isset($action['action']) || !in_array($action['action'], static::AUTOMATABLE_ACTIONS, true)) {
             throw new GameException('Invalid automated action.');
@@ -636,6 +664,46 @@ class AutomationService
         if ($action['action'] === 'spell' && in_array($action['key'] ?? null, ['ares_call', 'fools_gold'], true)) {
             throw new GameException('You cannot automate this spell.');
         }
+
+        if (in_array($action['action'], ['bank', 'invest'], true)) {
+            $amount = $action['amount'] ?? null;
+            if ($amount !== null && (filter_var($amount, FILTER_VALIDATE_INT) === false || (int) $amount < 0)) {
+                throw new GameException('Invalid amount for automated action.');
+            }
+        }
+
+        if ($action['action'] === 'bank' && !$this->isValidAutomatedExchange($dominion, $action['key'] ?? null, $action['key2'] ?? null)) {
+            throw new GameException('You cannot automate this resource exchange.');
+        }
+
+        if ($action['action'] === 'invest' && !$this->isValidAutomatedInvestment($action['key'] ?? null, $action['key2'] ?? null)) {
+            throw new GameException('You cannot automate this investment.');
+        }
+    }
+
+    /**
+     * Whether the bank allows selling $source for $target for this dominion.
+     */
+    public function isValidAutomatedExchange(Dominion $dominion, ?string $source, ?string $target): bool
+    {
+        if ($source === null || $target === null || $source === $target) {
+            return false;
+        }
+
+        $resources = $this->bankingCalculator->getResources($dominion);
+
+        return isset($resources[$source], $resources[$target])
+            && $resources[$source]['sell'] > 0
+            && $resources[$target]['buy'] > 0;
+    }
+
+    /**
+     * Whether $resource can be invested into the $improvement castle improvement.
+     */
+    public function isValidAutomatedInvestment(?string $resource, ?string $improvement): bool
+    {
+        return in_array($resource, array_keys($this->improveActionService->getImprovementWorth()), true)
+            && in_array($improvement, $this->improvementHelper->getImprovementTypes(), true);
     }
 
     protected function containsPaidAction(array $actions): bool

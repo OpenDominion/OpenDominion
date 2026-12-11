@@ -251,13 +251,22 @@ class VoodooMageWaaughTest extends TestCase
 
     // Encounter
 
-    public function testScholarsAndSorcerersAreClearMinded(): void
+    public function testSorcerersAreClearMindedWhateverTheirClass(): void
     {
         $encounter = new VoodooMageWaaughEncounter();
 
-        $this->assertEquals(['clear_minded' => []], $encounter->playerEffects($this->player(), ['scholar']));
-        $this->assertEquals(['clear_minded' => []], $encounter->playerEffects($this->player(), ['blacksmith', 'sorcerer']));
-        $this->assertEquals([], $encounter->playerEffects($this->player(), ['blacksmith']));
+        $this->assertEquals([], $encounter->playerEffects($this->player(), [], 'scholar'), 'Scholar is no longer a class');
+        $this->assertEquals(['clear_minded' => []], $encounter->playerEffects($this->player(), ['sorcerer'], 'scion'));
+        $this->assertEquals(['clear_minded' => []], $encounter->playerEffects($this->player(), ['blacksmith', 'sorcerer'], 'vanguard'));
+        $this->assertEquals([], $encounter->playerEffects($this->player(), ['blacksmith'], 'shadow'));
+        $this->assertEquals([], $encounter->playerEffects($this->player(), ['blacksmith'], null));
+    }
+
+    public function testOldScholarSkillKeyIsNotClearMinded(): void
+    {
+        $encounter = new VoodooMageWaaughEncounter();
+
+        $this->assertEquals([], $encounter->playerEffects($this->player(), ['scholar', 'steward'], 'vanguard'));
     }
 
     public function testFocusingOnTheExhaleTurnAvoidsBoneSplinter(): void

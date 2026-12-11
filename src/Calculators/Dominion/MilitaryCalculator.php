@@ -5,12 +5,10 @@ namespace OpenDominion\Calculators\Dominion;
 use DB;
 use OpenDominion\Calculators\Dominion\SpellCalculator;
 use OpenDominion\Helpers\SpellHelper;
-use OpenDominion\Helpers\ValuablesHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\GameEvent;
 use OpenDominion\Models\Realm;
 use OpenDominion\Models\Unit;
-use OpenDominion\Models\Valuable;
 use OpenDominion\Services\Dominion\GovernmentService;
 use OpenDominion\Services\Dominion\QueueService;
 
@@ -36,6 +34,12 @@ class MilitaryCalculator
      */
     public const LAND_GEN_RATIO = 1.00;
 
+    /**
+     * @var float Share of normal land loss a non-player dominion suffers when invaded by another
+     *            non-player dominion; the attacker's total land gain is unchanged
+     */
+    public const BOT_INVASION_LAND_LOSS_RATIO = 0.5;
+
     /** @var GovernmentService */
     protected $governmentService;
 
@@ -56,6 +60,9 @@ class MilitaryCalculator
 
     /** @var SpellHelper */
     protected $spellHelper;
+
+    /** @var ShipCalculator */
+    protected $shipCalculator;
 
     /** @var bool */
     protected $forTick = false;
@@ -78,7 +85,8 @@ class MilitaryCalculator
         LandCalculator $landCalculator,
         QueueService $queueService,
         SpellCalculator $spellCalculator,
-        SpellHelper $spellHelper
+        SpellHelper $spellHelper,
+        ShipCalculator $shipCalculator
     )
     {
         $this->governmentService = $governmentService;
@@ -88,6 +96,7 @@ class MilitaryCalculator
         $this->queueService = $queueService;
         $this->spellCalculator = $spellCalculator;
         $this->spellHelper = $spellHelper;
+        $this->shipCalculator = $shipCalculator;
     }
 
     /**
@@ -220,6 +229,15 @@ class MilitaryCalculator
         // Heroes
         if ($dominion->hero !== null) {
             $multiplier += $dominion->hero->getPerkMultiplier('offense');
+        }
+
+        // Warships
+        if ($dominion->calc !== null && !isset($dominion->calc['invasion'])) {
+            if (isset($dominion->calc['warships_percent'])) {
+                $multiplier += $this->shipCalculator->getOffensivePowerMultiplierForWarshipsPercentage((float)$dominion->calc['warships_percent']);
+            }
+        } else {
+            $multiplier += $this->shipCalculator->getOffensivePowerMultiplier($dominion, $dominion->warshipsSent);
         }
 
         return $multiplier;
@@ -1037,13 +1055,6 @@ class MilitaryCalculator
         $maxMasteryBonus = 2;
         $regen += min(1000, $dominion->spy_mastery) / 1000 * $maxMasteryBonus;
 
-        // Active valuables investigations each impose a flat regen penalty.
-        $activeInvestigations = Valuable::query()
-            ->where('source_dominion_id', $dominion->id)
-            ->where('status', Valuable::STATUS_INVESTIGATING)
-            ->count();
-        $regen -= $activeInvestigations * ValuablesHelper::SPY_STRENGTH_PER_INVESTIGATION;
-
         return $regen;
     }
 
@@ -1179,8 +1190,15 @@ class MilitaryCalculator
         // Docks
         $boatsProtected = $dominion->building_dock * (static::BOATS_PROTECTED_PER_DOCK + (0.05 * $dominion->round->daysInRound()));
 
-        // Habor
-        $boatsProtected *= (1 + $this->improvementCalculator->getImprovementMultiplierBonus($dominion, 'harbor', true));
+        $multiplier = 1;
+
+        // Harbor
+        $multiplier += $this->improvementCalculator->getImprovementMultiplierBonus($dominion, 'harbor', true);
+
+        // Racial Bonus
+        $multiplier += $dominion->race->getPerkMultiplier('boat_protection');
+
+        $boatsProtected *= max(0, $multiplier);
 
         return rceil($boatsProtected);
     }

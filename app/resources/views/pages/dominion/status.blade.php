@@ -79,7 +79,9 @@
                         </table>
 
                         @php
-                            $activeRoundPerks = $roundPerks->where('status', \OpenDominion\Services\RoundPerkService::STATUS_ACTIVE)->pluck('perk');
+                            $activeRoundPerks = $roundPerks->where('status', \OpenDominion\Services\RoundPerkService::STATUS_ACTIVE)
+                                ->pluck('perk')
+                                ->reject(fn ($perk) => in_array($perk->key, $roundPerkHelper->getBuildingPerkKeys(), true));
                         @endphp
                         @if ($activeRoundPerks->isNotEmpty())
                             <table class="table table-sm mb-2">

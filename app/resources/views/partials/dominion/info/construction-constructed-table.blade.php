@@ -31,6 +31,9 @@
 
                 $totalConstructedLandWithIncoming += $amountWithIncoming;
             @endphp
+            @if (!$amountWithIncoming && $buildingHelper->isBuildingDisabledInRound($buildingType, $selectedDominion))
+                @continue
+            @endif
             <tr>
                 <td>
                     <span data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $buildingHelper->getBuildingHelpString($buildingType) }}">

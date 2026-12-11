@@ -29,7 +29,7 @@ use OpenDominion\Services\Dominion\GuardMembershipService;
 use OpenDominion\Services\Dominion\HistoryService;
 use OpenDominion\Services\Dominion\ProtectionService;
 use OpenDominion\Services\Dominion\QueueService;
-use OpenDominion\Services\Dominion\ValuablesService;
+use OpenDominion\Services\Dominion\RelicService;
 use OpenDominion\Services\NotificationService;
 use OpenDominion\Traits\DominionGuardsTrait;
 
@@ -88,8 +88,8 @@ class SpellActionService
     /** @var SpellHelper */
     protected $spellHelper;
 
-    /** @var ValuablesService */
-    protected $valuablesService;
+    /** @var RelicService */
+    protected $relicService;
 
     /**
      * SpellActionService constructor.
@@ -113,7 +113,7 @@ class SpellActionService
         $this->rangeCalculator = app(RangeCalculator::class);
         $this->spellCalculator = app(SpellCalculator::class);
         $this->spellHelper = app(SpellHelper::class);
-        $this->valuablesService = app(ValuablesService::class);
+        $this->relicService = app(RelicService::class);
     }
 
     public const BLACK_OPS_HOURS_AFTER_ROUND_START = 24 * 3;
@@ -231,11 +231,6 @@ class SpellActionService
                 throw new LogicException("Unknown type for spell {$spell->key}");
             }
 
-            // No XP for bots
-            if ($target && $target->user_id == null) {
-                $xpValue = 0;
-            }
-
             // No XP for repeat ops
             if ($this->spellHelper->isInfoOpSpell($spell)) {
                 if ($latestOp !== null && !$latestOp->isStale()) {
@@ -273,7 +268,7 @@ class SpellActionService
                     $cappedRawXp = 0;
                     if ($dominion->hero && $xpValue > 0) {
                         $rawXp = $this->heroCalculator->getRawExperienceGain($dominion, $xpValue, 'magic');
-                        $remainingCap = max(0, HeroCalculator::DAILY_OPS_XP_CAP - $dominion->daily_xp);
+                        $remainingCap = max(0, $this->heroCalculator->getDailyOpsXpCap($dominion->hero) - $dominion->daily_xp);
                         $cappedRawXp = min($rawXp, $remainingCap);
                         $xpGain = $cappedRawXp * $this->heroCalculator->getExperienceMultiplier($dominion);
                     }
@@ -518,7 +513,7 @@ class SpellActionService
 
         $discoveryMessage = '';
         if ($latestOp === null || $latestOp->isStale()) {
-            $discoveryMessage = $this->valuablesService->attemptPassiveDiscovery($dominion, $target, 'wizards');
+            $discoveryMessage = $this->relicService->attemptInfoOpFind($dominion, $target, 'wizards');
         }
 
         return [
@@ -1352,7 +1347,7 @@ class SpellActionService
                             $statusEffect = $statusEffectSpell->name;
                             $duration = $statusEffectSpell->duration + $target->getTechPerkValue("enemy_{$statusEffectKey}_duration");
                             // Extend duration
-                            $duration += clamp(rfloor(($target->round->daysInRound() - 4) / 4), 0, 10);
+                            $duration += $this->spellCalculator->getStatusEffectDurationExtension($target->round);
                             if ($mutualWarDeclared) {
                                 $duration += 12;
                             }

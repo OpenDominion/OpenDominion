@@ -4,6 +4,7 @@ namespace OpenDominion\Tests\Unit\Calculators\Dominion;
 
 use Mockery as m;
 use Mockery\Mock;
+use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\PrestigeCalculator;
@@ -30,6 +31,12 @@ class PrestigeCalculatorTest extends AbstractBrowserKitTestCase
     /** @var Mock|MilitaryCalculator */
     protected $militaryCalculator;
 
+    /** @var Mock|HeroCalculator */
+    protected $heroCalculator;
+
+    /** @var Mock|Race */
+    protected $targetRace;
+
     /** @var Mock|PrestigeCalculator */
     protected $sut;
 
@@ -44,11 +51,15 @@ class PrestigeCalculatorTest extends AbstractBrowserKitTestCase
         $this->target = m::mock(Dominion::class);
         $this->race = m::mock(Race::class);
         $this->realm = m::mock(Realm::class);
+        $this->targetRace = m::mock(Race::class);
+        $this->targetRace->shouldReceive('getAttribute')->with('key')->andReturn('human')->byDefault();
+        $this->target->shouldReceive('getAttribute')->with('race')->andReturn($this->targetRace)->byDefault();
 
         $this->sut = m::mock(PrestigeCalculator::class, [
             $this->governmentService = m::mock(GovernmentService::class),
             $this->landCalculator = m::mock(LandCalculator::class),
             $this->militaryCalculator = m::mock(MilitaryCalculator::class),
+            $this->heroCalculator = m::mock(HeroCalculator::class),
         ])->makePartial();
     }
 
@@ -187,6 +198,35 @@ class PrestigeCalculatorTest extends AbstractBrowserKitTestCase
             $expectedMultiplier,
             $this->sut->getPrestigeGainMultiplier($this->dominion, $this->target)
         );
+    }
+
+    /**
+     * @return array<string, array{string, float}>
+     */
+    public static function getPrestigeGainMultiplierPrivateerProvider(): array
+    {
+        return [
+            'pirate target' => ['pirate', 1.25],
+            'other target' => ['human', 1.0],
+        ];
+    }
+
+    #[DataProvider('getPrestigeGainMultiplierPrivateerProvider')]
+    public function testGetPrestigeGainMultiplierAddsPrivateerBonusOnlyAgainstPirates(string $targetRaceKey, float $expectedMultiplier): void
+    {
+        $this->dominion->shouldReceive('getAttribute')->with('morale')->andReturn(100);
+        $this->dominion->shouldReceive('getAttribute')->with('race')->andReturn($this->race);
+        $this->race->shouldReceive('getPerkMultiplier')->with('prestige_gains')->andReturn(0);
+        $this->dominion->shouldReceive('getTechPerkMultiplier')->with('prestige_gains')->andReturn(0);
+        $this->dominion->shouldReceive('getWonderPerkMultiplier')->with('prestige_gains')->andReturn(0);
+        $this->dominion->shouldReceive('getAttribute')->with('realm')->andReturn($this->realm);
+        $this->target->shouldReceive('getAttribute')->with('realm')->andReturn($this->realm);
+        $this->targetRace->shouldReceive('getAttribute')->with('key')->andReturn($targetRaceKey);
+        $this->heroCalculator->shouldReceive('getHeroPerkMultiplier')->with($this->dominion, 'prestige_gains_vs_pirate')->andReturn(0.25);
+        $this->governmentService->shouldReceive('isMutualWarEscalated')->andReturn(false);
+        $this->governmentService->shouldReceive('isWarEscalated')->andReturn(false);
+
+        $this->assertEquals($expectedMultiplier, $this->sut->getPrestigeGainMultiplier($this->dominion, $this->target));
     }
 
     public static function getPrestigeGainMultiplierMoraleProvider()

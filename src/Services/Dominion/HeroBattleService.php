@@ -7,7 +7,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Exceptions\GameException;
-use OpenDominion\HeroCombat\Content\Loadouts\HeroClassLoadouts;
+use OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts;
 use OpenDominion\HeroCombat\Contracts\Encounter;
 use OpenDominion\HeroCombat\Engine\Battle;
 use OpenDominion\HeroCombat\Engine\BattleEngine;
@@ -39,7 +39,7 @@ class HeroBattleService
         protected CombatRegistry $registry,
         protected BattleRepository $repository,
         protected CombatantFactory $combatantFactory,
-        protected HeroClassLoadouts $loadouts,
+        protected HeroSkillLoadouts $loadouts,
         protected HeroCalculator $heroCalculator,
         protected HeroBattleOutcomeService $outcomeService,
         protected ProtectionService $protectionService,
@@ -182,11 +182,11 @@ class HeroBattleService
 
             foreach ($party as [$hero, $controllerId]) {
                 $combatant = $this->combatantFactory->addHero($battle, $hero, self::PLAYER_TEAM, [], $controllerId);
-                $heroClasses = $this->combatantFactory->heroClasses($hero);
-                $grants = $encounter->playerGrants($combatant, $heroClasses);
+                $heroSkills = $this->combatantFactory->heroSkills($hero);
+                $grants = $encounter->playerGrants($combatant, $heroSkills, $hero->class);
                 $combatant->abilities = $this->loadouts->withGrants($combatant->abilities, $grants);
 
-                foreach ($encounter->playerEffects($combatant, $heroClasses) as $effectKey => $data) {
+                foreach ($encounter->playerEffects($combatant, $heroSkills, $hero->class) as $effectKey => $data) {
                     $battle->effects->apply($combatant, $effectKey, null, 1, $data);
                 }
             }

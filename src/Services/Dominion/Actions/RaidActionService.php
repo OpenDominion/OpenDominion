@@ -134,6 +134,8 @@ class RaidActionService
                 $dominion->{$attr} -= $cost;
             }
 
+            $this->grantOpsExperience($dominion, $costs);
+
             // Save dominion changes
             $dominion->stat_raid_score += $pointsEarned;
             $dominion->save(['event' => HistoryService::EVENT_ACTION_RAID_ACTION]);
@@ -161,6 +163,31 @@ class RaidActionService
                 'costs' => $costs,
             ]
         ];
+    }
+
+    /**
+     * Espionage and magic tactics earn hero experience exactly like operations: per point of
+     * spy or wizard strength spent, at the class's spy or magic rate, within the daily ops cap.
+     *
+     * @param array<string, int|float> $costs
+     */
+    protected function grantOpsExperience(Dominion $dominion, array $costs): void
+    {
+        $strengthBySource = [
+            'spy' => $costs['spy_strength'] ?? 0,
+            'magic' => $costs['wizard_strength'] ?? 0,
+        ];
+
+        foreach ($strengthBySource as $source => $strength) {
+            $rawExperience = $this->heroCalculator->getCappedRawOpsExperience($dominion, $strength, $source);
+            if ($rawExperience <= 0) {
+                continue;
+            }
+
+            $dominion->daily_xp += $rawExperience;
+            $dominion->hero->experience += $rawExperience * $this->heroCalculator->getExperienceMultiplier($dominion);
+            $dominion->hero->save();
+        }
     }
 
     protected function processHeroBattle(Dominion $dominion, RaidObjectiveTactic $tactic, array $data): array
@@ -231,7 +258,7 @@ class RaidActionService
 
             $damageDealt *= $multiplier;
 
-            // Apply tactic-specific bonuses (race, hero_class, alignment, daily_ranking)
+            // Apply tactic-specific bonuses (race, hero_skill, hero_class, alignment, daily_ranking)
             $bonusMultiplier = $this->raidCalculator->getTacticBonusMultiplier($dominion, $tactic);
             $damageDealt *= $bonusMultiplier;
 

@@ -3,8 +3,8 @@
 namespace OpenDominion\Services\Dominion\Actions;
 
 use DB;
+use Illuminate\Support\Collection;
 use LogicException;
-use OpenDominion\Calculators\Dominion\Actions\TechCalculator;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Helpers\HeroHelper;
@@ -21,6 +21,7 @@ use OpenDominion\Models\HeroBattle;
 use OpenDominion\Models\HeroCombatant;
 use OpenDominion\Models\HeroHeroUpgrade;
 use OpenDominion\Models\HeroUpgrade;
+use OpenDominion\Models\Relic;
 use OpenDominion\Models\Spell;
 use OpenDominion\Services\Dominion\HeroBattleService;
 use OpenDominion\Services\Dominion\HistoryService;
@@ -81,36 +82,7 @@ class HeroActionService
                 'hero_upgrade_id' => $upgrade->id
             ]);
 
-            // Apply Status Effects
-            if ($upgrade->type === 'effect') {
-                $statusEffectSpell = Spell::where('key', $upgrade->key)->first();
-                if ($statusEffectSpell !== null) {
-                    DominionSpell::create([
-                        'dominion_id' => $dominion->id,
-                        'spell_id' => $statusEffectSpell->id,
-                        'duration' => $statusEffectSpell->duration,
-                        'cast_by_dominion_id' => $dominion->id,
-                    ]);
-                }
-            }
-
-            // Apply Immediate Effects
-            if ($upgrade->type === 'immediate') {
-                // Special case for tech refund
-                $techRefundMultiplier = $upgrade->getPerkValue('tech_refund') / 100;
-                if ($techRefundMultiplier) {
-                    $techCalculator = app(TechCalculator::class);
-                    $techCost = $techCalculator->getTechCost($dominion);
-                    $techCount = $dominion->techs->filter(function ($tech) {
-                        return $tech->pivot->source_id === null;
-                    })->count();
-                    $fullRefundCount = min($techCount, 5);
-                    $partialRefundCount = $techCount - $fullRefundCount;
-                    $techRefund = (int) ($techCost * ($fullRefundCount + ($partialRefundCount * $techRefundMultiplier)));
-                    $dominion->resource_tech += $techRefund;
-                    DominionTech::where('dominion_id', $dominion->id)->whereNull('source_id')->delete();
-                }
-            }
+            $this->applyUpgradeEffects($dominion, $upgrade);
 
             $dominion->save([
                 'event' => HistoryService::EVENT_ACTION_HERO,
@@ -160,6 +132,13 @@ class HeroActionService
             LoadoutSlot::Gear->value => array_values($gear),
         ];
 
+        $relicGear = $this->getRelicGear($dominion, $loadout[LoadoutSlot::Gear->value]);
+        foreach ($relicGear as $relic) {
+            if ($relic->is_listed) {
+                throw new GameException("Unlist {$relic->name} before equipping it.");
+            }
+        }
+
         foreach ($loadout as $slotValue => $keys) {
             $slot = LoadoutSlot::from($slotValue);
             if (array_filter((array) $keys) !== [] && !$this->heroCalculator->isLoadoutSlotEnabled($slot)) {
@@ -175,14 +154,23 @@ class HeroActionService
             }
         }
 
-        $gearOptions = array_map(fn (string $key) => app(CombatRegistry::class)->loadoutOption($key), $loadout[LoadoutSlot::Gear->value]);
+        $availableGear = $this->heroCalculator->getAvailableLoadoutOptions($dominion->hero, LoadoutSlot::Gear);
+        $gearOptions = array_map(fn (string $key) => $availableGear[$key], $loadout[LoadoutSlot::Gear->value]);
         if (!$this->heroCalculator->gearKeepsEvasion($gearOptions)) {
             throw new GameException('That gear would take your evasion below 0.');
         }
 
-        DB::transaction(function () use ($dominion, $loadout) {
+        DB::transaction(function () use ($dominion, $loadout, $relicGear) {
             $dominion->hero->loadout = $loadout;
             $dominion->hero->save();
+
+            // Equipping a relic binds it for good
+            foreach ($relicGear as $relic) {
+                if (!$relic->is_bound) {
+                    $relic->is_bound = true;
+                    $relic->save();
+                }
+            }
 
             $dominion->save([
                 'event' => HistoryService::EVENT_ACTION_HERO,
@@ -196,12 +184,8 @@ class HeroActionService
     }
 
     /**
-     * Does a create hero action for a Dominion.
+     * Does a create hero action for a Dominion. A hero starts as an enabled basic class.
      *
-     * @param Dominion $dominion
-     * @param string $name
-     * @param string $class
-     * @return array
      * @throws LogicException
      * @throws GameException
      */
@@ -213,17 +197,16 @@ class HeroActionService
             throw new GameException('You can only have one hero at a time.');
         }
 
-        $heroClasses = $this->heroHelper->getBasicClasses()->keyBy('key');
-        if (!isset($heroClasses[$class])) {
+        $selectedClass = $this->heroHelper->getBasicClasses()->get($class);
+        if ($selectedClass === null) {
             throw new LogicException('Failed to find hero class ' . $class);
         }
-        $selectedClass = $heroClasses[$class];
 
         DB::transaction(function () use ($dominion, $name, $selectedClass) {
             $dominion->heroes()->create([
                 'name' => $name,
                 'class' => $selectedClass['key'],
-                'last_class_change_at' => $dominion->round->hasStarted() ? now() : $dominion->round->start_date
+                'skills' => [],
             ]);
 
             $dominion->save([
@@ -241,111 +224,147 @@ class HeroActionService
     }
 
     /**
-     * Does a change hero class action for a Dominion.
+     * Applies an upgrade's one-off effects when the hero gains it: a status effect spell, or an
+     * immediate effect such as Revised Strategy's tech reset and refund. The caller saves the
+     * dominion.
+     */
+    protected function applyUpgradeEffects(Dominion $dominion, HeroUpgrade $upgrade): void
+    {
+        if ($upgrade->type === 'effect') {
+            $statusEffectSpell = Spell::where('key', $upgrade->key)->first();
+            if ($statusEffectSpell !== null) {
+                DominionSpell::create([
+                    'dominion_id' => $dominion->id,
+                    'spell_id' => $statusEffectSpell->id,
+                    'duration' => $statusEffectSpell->duration,
+                    'cast_by_dominion_id' => $dominion->id,
+                ]);
+            }
+        }
+
+        if ($upgrade->type === 'immediate' && $upgrade->getPerkValue('tech_refund')) {
+            $dominion->resource_tech += $this->heroCalculator->getTechRefund($dominion, $upgrade);
+            DominionTech::where('dominion_id', $dominion->id)->whereNull('source_id')->delete();
+            $dominion->unsetRelation('techs');
+        }
+    }
+
+    /**
+     * Changes the hero's class. Before the round starts this is free. After it, the one change
+     * per round drops the hero's experience to its level's threshold, returns every skill to
+     * rank 0 (refunding its Renown, which is derived from ranks), and takes
+     * HeroCalculator::CLASS_CHANGE_RENOWN_LOSS of its Renown for good. Either way it grants the
+     * new class's directives, such as the Scion's Disarmament.
      *
-     * @param Dominion $dominion
-     * @param string $class
-     * @return array
-     * @throws LogicException
+     * @param string[] $upgradeKeys optional level-0 upgrades of the new class to take with the
+     *     change (Scion's Revised Strategy); offered only here
      * @throws GameException
      */
-    public function changeClass(Dominion $dominion, string $class): array
+    public function changeClass(Dominion $dominion, string $class, array $upgradeKeys = []): array
     {
         $this->guardLockedDominion($dominion);
 
-        if ($dominion->heroes->isEmpty()) {
-            throw new GameException('You do not have a hero to change class.');
+        if ($dominion->hero === null) {
+            throw new GameException('You have not selected a hero.');
         }
 
-        // Check cooldown
-        if (!$this->heroCalculator->canChangeClass($dominion->hero)) {
-            $hoursRemaining = $this->heroCalculator->hoursUntilClassChange($dominion->hero);
-            throw new GameException("You cannot change your hero class for another {$hoursRemaining} hours.");
-        }
+        $definition = $this->heroHelper->getClasses()->get($class);
 
-        $heroClasses = $this->heroHelper->getClasses()->keyBy('key');
-        $selectedClass = $heroClasses[$class] ?? null;
-        if ($selectedClass === null) {
-            throw new LogicException('Failed to find hero class ' . $class);
-        }
+        $newLevel = DB::transaction(function () use ($dominion, $class, $upgradeKeys) {
+            $hero = Hero::query()->whereKey($dominion->hero->id)->lockForUpdate()->firstOrFail();
+            $hero->setRelation('dominion', $dominion);
 
-        if ($selectedClass['class_type'] === 'advanced') {
-            if ($dominion->{$selectedClass['requirement_stat']} < $selectedClass['requirement_value']) {
-                throw new GameException('You do not meet the requirements to select this hero class.');
-            }
-        }
-
-        DB::transaction(function () use ($dominion, $selectedClass) {
-            // TODO: Consider deleting upgrades for Scion?
-            // HeroHeroUpgrade::where('hero_id', $dominion->hero->id)->delete();
-
-            if ($selectedClass['class_type'] === 'advanced') {
-                // Advanced Class Upgrades
-                $advancedUpgrades = HeroUpgrade::query()
-                    ->where('level', 0)
-                    ->where('type', 'directive')
-                    ->get()
-                    ->filter(function ($upgrade) use ($selectedClass) {
-                        return in_array($selectedClass['key'], $upgrade->classes);
-                    });
-                foreach ($advancedUpgrades as $advancedUpgrade) {
-                    if (!$dominion->hero->upgrades->pluck('key')->contains($advancedUpgrade->key)) {
-                        HeroHeroUpgrade::create([
-                            'hero_id' => $dominion->hero->id,
-                            'hero_upgrade_id' => $advancedUpgrade->id
-                        ]);
-                    }
-                }
+            $blocker = $this->heroCalculator->getClassChangeBlocker($hero, $class);
+            if ($blocker !== null) {
+                throw new GameException($blocker);
             }
 
-            // Get previous experience
-            $xp = 0;
-            $classData = $dominion->hero->class_data ?? [];
-            if (isset($classData[$selectedClass['key']])) {
-                $xp = $classData[$selectedClass['key']]['experience'];
+            $preview = $this->heroCalculator->getClassChangePreview($hero, $class);
+
+            $chosenUpgrades = $preview['optionalUpgrades']->whereIn('key', $upgradeKeys);
+            if ($chosenUpgrades->count() !== count(array_unique($upgradeKeys))) {
+                throw new GameException('That upgrade is not offered with this class change.');
             }
 
-            // Cap current class XP at minimum for current level (lose excess XP), with a max loss of CLASS_CHANGE_XP_PENALTY
-            $cappedExperience = min($dominion->hero->experience, $this->heroCalculator->getCurrentLevelXP($dominion->hero));
-            $cappedExperience = max($cappedExperience, $dominion->hero->experience - HeroCalculator::CLASS_CHANGE_XP_PENALTY);
-            $currentLevel = $this->heroCalculator->getHeroLevel($dominion->hero);
-            $currentPerkType = $this->heroHelper->getPassivePerkType($dominion->hero->class);
-            $currentBonus = $this->heroCalculator->calculatePassiveBonus($currentPerkType, $currentLevel) * (1 - HeroCalculator::INACTIVE_CLASS_PENALTY);
-
-            // Store current class state
-            if (isset($classData[$dominion->hero->class])) {
-                $classData[$dominion->hero->class]['level'] = $currentLevel;
-                $classData[$dominion->hero->class]['experience'] = $cappedExperience;
-                $classData[$dominion->hero->class]['bonus'] = $currentBonus;
-            } else {
-                $classData[$dominion->hero->class] = [
-                    'key' => $dominion->hero->class,
-                    'level' => $currentLevel,
-                    'experience' => $cappedExperience,
-                    'perk_type' => $currentPerkType,
-                    'bonus' => $currentBonus,
-                ];
+            foreach ($preview['grantedUpgrades']->concat($chosenUpgrades) as $upgrade) {
+                HeroHeroUpgrade::create([
+                    'hero_id' => $hero->id,
+                    'hero_upgrade_id' => $upgrade->id,
+                ]);
+                $this->applyUpgradeEffects($dominion, $upgrade);
             }
 
-            // Update current class state
-            $dominion->hero()->update([
-                'class' => $selectedClass['key'],
-                'experience' => $xp,
-                'class_data' => $classData,
-                'last_class_change_at' => $dominion->round->hasStarted() ? now() : $dominion->round->start_date,
-            ]);
+            if ($dominion->round->hasStarted()) {
+                $hero->experience = $preview['experience'];
+                $hero->skills = [];
+                $hero->renown = $preview['renown'];
+                $hero->class_changed_at = now();
+            }
 
+            $hero->class = $class;
+            $hero->save();
+
+            $dominion->setRelation('hero', $hero->refresh());
             $dominion->save([
                 'event' => HistoryService::EVENT_ACTION_HERO_CLASS_CHANGE,
-                'action' => $selectedClass['key']
+                'action' => $class,
             ]);
+
+            return $preview['level'];
         });
 
         return [
             'message' => sprintf(
-                'Your hero has changed to %s class.',
-                $selectedClass['name']
-            )
+                'Your hero is now a level %d %s.',
+                $newLevel,
+                $definition['name']
+            ),
+        ];
+    }
+
+    /**
+     * Buys the next rank of a skill with Renown. Ranks are permanent: there is no respec.
+     *
+     * @throws GameException
+     */
+    public function rankUpSkill(Dominion $dominion, string $skill): array
+    {
+        $this->guardLockedDominion($dominion);
+
+        if ($dominion->hero === null) {
+            throw new GameException('You have not selected a hero.');
+        }
+
+        $rank = DB::transaction(function () use ($dominion, $skill) {
+            // Lock the hero so two rank-ups at once can't both spend the same Renown
+            $hero = Hero::query()->whereKey($dominion->hero->id)->lockForUpdate()->firstOrFail();
+            $hero->setRelation('dominion', $dominion);
+
+            $blocker = $this->heroCalculator->getRankUpBlocker($hero, $skill);
+            if ($blocker !== null) {
+                throw new GameException($blocker);
+            }
+
+            $skills = $hero->skills ?? [];
+            $skills[$skill] = $this->heroCalculator->getSkillRank($hero, $skill) + 1;
+            $hero->skills = $skills;
+            $hero->save();
+
+            $dominion->setRelation('hero', $hero);
+            $dominion->save([
+                'event' => HistoryService::EVENT_ACTION_HERO,
+                'action' => $skill,
+            ]);
+
+            return $skills[$skill];
+        });
+
+        return [
+            'message' => sprintf(
+                '%s is now rank %d.',
+                $this->heroHelper->getSkillDisplayName($skill),
+                $rank
+            ),
         ];
     }
 
@@ -512,5 +531,25 @@ class HeroActionService
         array_splice($actions, $index, 1);
         $combatant->actions = $actions;
         $combatant->save();
+    }
+
+    /**
+     * The dominion's held relics named among the chosen gear keys.
+     *
+     * @param string[] $gearKeys
+     * @return Collection<int, Relic>
+     */
+    protected function getRelicGear(Dominion $dominion, array $gearKeys): Collection
+    {
+        $relicIds = collect($gearKeys)
+            ->filter(fn (string $key) => str_starts_with($key, Relic::LOADOUT_KEY_PREFIX))
+            ->map(fn (string $key) => (int) substr($key, strlen(Relic::LOADOUT_KEY_PREFIX)))
+            ->all();
+
+        if ($relicIds === []) {
+            return collect();
+        }
+
+        return $dominion->relics()->held()->whereIn('id', $relicIds)->get();
     }
 }

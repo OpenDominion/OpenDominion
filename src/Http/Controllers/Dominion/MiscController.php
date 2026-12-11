@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use OpenDominion\Calculators\Dominion\BuildingCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Exceptions\GameException;
@@ -330,8 +331,8 @@ class MiscController extends AbstractDominionController
             $this->guardLockedDominion($dominion, true);
 
             if ($dominion->isBuildingPhase()) {
-                $landCalculator = app(LandCalculator::class);
-                if ($landCalculator->getTotalBarrenLand($dominion) > 0) {
+                $buildingCalculator = app(BuildingCalculator::class);
+                if ($buildingCalculator->getTotalBuildings($dominion) === 0) {
                     throw new GameException('You have not selected your starting buildings.');
                 }
 
@@ -482,7 +483,7 @@ class MiscController extends AbstractDominionController
             $settings['resources_overview'] = $request->get('resources_overview');
             $settings['guard_lock'] = $request->get('guard_lock');
             $settings['hidden_links'] = $request->get('hidden_links');
-            $settings['hide_intel_for_sale_badge'] = $request->get('hide_intel_for_sale_badge');
+            $settings['hide_relics_for_sale_badge'] = $request->get('hide_relics_for_sale_badge');
             $settings['hide_council_badge'] = $request->get('hide_council_badge');
             $settings['hide_forum_badge'] = $request->get('hide_forum_badge');
             $settings['hide_bot_attack_badge'] = $request->get('hide_bot_attack_badge');

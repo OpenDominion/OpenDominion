@@ -3,7 +3,7 @@
 namespace OpenDominion\Tests\Unit\HeroCombat;
 
 use OpenDominion\HeroCombat\Content\Abilities\Boss\Bloodrend;
-use OpenDominion\HeroCombat\Content\Loadouts\HeroClassLoadouts;
+use OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts;
 use OpenDominion\HeroCombat\Engine\Battle;
 use OpenDominion\HeroCombat\Engine\Events\BattleEvent;
 use OpenDominion\HeroCombat\Engine\Events\EventType;
@@ -225,7 +225,7 @@ class SimultaneousResolutionTest extends TestCase
     {
         $battle = $this->ordered($firstTeamFirst, [
             'Hero' => ['team' => 1],
-            'Boss' => ['team' => 2, 'stats' => ['health' => 200], 'abilities' => array_merge(HeroClassLoadouts::BASIC_ABILITIES, ['bloodrend'])],
+            'Boss' => ['team' => 2, 'stats' => ['health' => 200], 'abilities' => array_merge(HeroSkillLoadouts::BASIC_ABILITIES, ['bloodrend'])],
         ]);
         $this->queue($battle, 'Hero', 'attack', 'Boss');
         $this->queue($battle, 'Boss', 'bloodrend', 'Hero');
@@ -325,7 +325,7 @@ class SimultaneousResolutionTest extends TestCase
                 $name,
                 team: $combatants[$name]['team'],
                 stats: $combatants[$name]['stats'] ?? [],
-                abilities: $combatants[$name]['abilities'] ?? HeroClassLoadouts::BASIC_ABILITIES,
+                abilities: $combatants[$name]['abilities'] ?? HeroSkillLoadouts::BASIC_ABILITIES,
             );
         }
 

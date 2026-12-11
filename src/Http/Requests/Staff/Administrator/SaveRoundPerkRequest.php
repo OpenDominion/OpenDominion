@@ -2,7 +2,9 @@
 
 namespace OpenDominion\Http\Requests\Staff\Administrator;
 
+use Closure;
 use Illuminate\Validation\Rule;
+use OpenDominion\Helpers\BuildingHelper;
 use OpenDominion\Helpers\RoundPerkHelper;
 use OpenDominion\Http\Requests\AbstractRequest;
 
@@ -17,13 +19,32 @@ class SaveRoundPerkRequest extends AbstractRequest
 
         return [
             'key' => ['required', 'string', Rule::in(array_keys($roundPerkHelper->getPerkTypes()))],
-            'value' => ['required', 'string', 'max:191'],
+            'value' => ['required', 'string', 'max:191', $this->buildingValueRule($roundPerkHelper)],
             'alignment' => ['nullable', 'string', Rule::in($roundPerkHelper->getAlignments())],
             'from_day' => ['nullable', 'integer', 'min:1'],
             'until_day' => ['nullable', 'integer', 'min:1', Rule::when($this->filled('from_day'), 'gte:from_day')],
             'name' => ['nullable', 'string', 'max:191'],
             'description' => ['nullable', 'string', 'max:191'],
         ];
+    }
+
+    /**
+     * Building perks must name only known building keys.
+     */
+    protected function buildingValueRule(RoundPerkHelper $roundPerkHelper): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($roundPerkHelper) {
+            if (!in_array($this->input('key'), $roundPerkHelper->getBuildingPerkKeys(), true)) {
+                return;
+            }
+
+            $buildingTypes = app(BuildingHelper::class)->getBuildingTypes();
+            $invalid = array_diff(array_map('trim', explode(',', (string)$value)), $buildingTypes);
+
+            if (!empty($invalid)) {
+                $fail('Unknown building type(s): ' . implode(', ', $invalid) . '.');
+            }
+        };
     }
 
     /**

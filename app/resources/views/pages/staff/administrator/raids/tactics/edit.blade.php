@@ -60,7 +60,9 @@
                             <label for="bonuses">Bonuses (JSON)</label>
                             <textarea name="bonuses" id="bonuses" class="form-control" rows="6">{{ old('bonuses', json_encode($tactic->bonuses ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) }}</textarea>
                             <small class="text-muted">
-                                <strong>Format:</strong> {"hero_class": {"infiltrator": 1.25}, "race": {"halfling": 1.2}, "tech": {"tech_13_1": 1.15}}
+                                <strong>Format:</strong> {"hero_skill": {"infiltrator": 1.25}, "hero_class": {"shadow": 1.1}, "race": {"halfling": 1.2}, "tech": {"tech_13_1": 1.15}}
+                                <br>
+                                hero_skill applies to any skill the hero has ranked; hero_class applies to the hero's current class.
                                 <br>
                                 Multipliers: 1.2 = 20% bonus, 0.9 = 10% penalty. Multiple bonuses do not stack.
                             </small>

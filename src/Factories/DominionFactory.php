@@ -4,6 +4,7 @@ namespace OpenDominion\Factories;
 
 use DB;
 use OpenDominion\Exceptions\GameException;
+use OpenDominion\Helpers\AIHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\DominionSpell;
 use OpenDominion\Models\Pack;
@@ -278,6 +279,8 @@ class DominionFactory
             'resource_gems' => $startingAttributes['resource_gems'],
             'resource_tech' => $startingAttributes['resource_tech'],
             'resource_boats' => $startingAttributes['resource_boats'],
+            'resource_ships' => 0,
+            'resource_warships' => 0,
 
             'improvement_science' => 0,
             'improvement_keep' => 0,
@@ -323,6 +326,7 @@ class DominionFactory
             'building_shrine' => 0,
             'building_barracks' => 0,
             'building_dock' => 0,
+            'building_shipyard' => 0,
 
             'protection_type' => $startingAttributes['protection_type'],
             'protection_ticks' => $startingAttributes['protection_ticks'],
@@ -536,6 +540,7 @@ class DominionFactory
             'building_shrine' => 0,
             'building_barracks' => 0,
             'building_dock' => 0,
+            'building_shipyard' => 0,
         ];
 
         return $startingBuildings;
@@ -598,6 +603,8 @@ class DominionFactory
             'resource_gems' => 0,
             'resource_tech' => 0,
             'resource_boats' => 0,
+            'resource_ships' => 0,
+            'resource_warships' => 0,
 
             'improvement_science' => 0,
             'improvement_keep' => 0,
@@ -691,7 +698,7 @@ class DominionFactory
         // Generate random starting build
         $startingAttributes = $this->getStartingAttributes();
         $startingBuildings = $this->getNonPlayerBuildings($race, $landSize);
-        $startingLand = $this->getNonPlayerLand($race, $startingBuildings);
+        $startingLand = $this->getNonPlayerLand($race, $startingBuildings, $landSize);
 
         $dominion = new Dominion([
             'user_id' => null,
@@ -720,6 +727,8 @@ class DominionFactory
             'resource_gems' => 0,
             'resource_tech' => 0,
             'resource_boats' => 0,
+            'resource_ships' => 0,
+            'resource_warships' => 0,
 
             'improvement_science' => 0,
             'improvement_keep' => 0,
@@ -764,7 +773,8 @@ class DominionFactory
             'building_guard_tower' => $startingBuildings['building_guard_tower'],
             'building_shrine' => 0,
             'building_barracks' => 0,
-            'building_dock' => 0,
+            'building_dock' => $startingBuildings['building_dock'],
+            'building_shipyard' => 0,
 
             'royal_guard_active_at' => (clone $realm)->round->start_date->addDays(6),
             'protection_type' => 'bot',
@@ -874,7 +884,15 @@ class DominionFactory
             'building_shrine' => 0,
             'building_barracks' => 0,
             'building_dock' => 0,
+            'building_shipyard' => 0,
         ];
+
+        // Races housed on barren water get food from docks and leave remaining land as barren water
+        $usesBarrenWater = app(AIHelper::class)->usesBarrenWater($race);
+        if ($usesBarrenWater) {
+            $startingBuildings['building_home'] = 0;
+            $startingBuildings['building_farm'] = 0;
+        }
 
         $landAvailable = $landSize - array_sum($startingBuildings);
         $racesWithoutOre = ['Firewalker', 'Lizardfolk', 'Merfolk', 'Nox', 'Orc', 'Spirit', 'Sylvan', 'Undead', 'Vampire'];
@@ -891,6 +909,12 @@ class DominionFactory
                 }
             }
             $landAvailable -= $startingBuildings['building_ore_mine'];
+        }
+
+        // Docks
+        if ($usesBarrenWater) {
+            $startingBuildings['building_dock'] += min((int) round(AIHelper::BARREN_WATER_STARTING_DOCK_PERCENTAGE * $landSize), max(0, $landAvailable));
+            $landAvailable -= $startingBuildings['building_dock'];
         }
 
         // Temples
@@ -911,13 +935,13 @@ class DominionFactory
         }
 
         // Guard Towers
-        if (!in_array($race->name, $landBasedRaces) && $landAvailable > 150) {
+        if (!in_array($race->name, $landBasedRaces) && !$usesBarrenWater && $landAvailable > 150) {
             $startingBuildings['building_guard_tower'] += min(mt_rand(40, 100), $landAvailable);
             $landAvailable -= $startingBuildings['building_guard_tower'];
         }
 
         // Remainder into Homes
-        if ($landAvailable > 0) {
+        if ($landAvailable > 0 && !$usesBarrenWater) {
             $startingBuildings['building_home'] += $landAvailable;
         }
 
@@ -927,11 +951,14 @@ class DominionFactory
     /**
      * Get amount of total starting land a non player Dominion starts with.
      *
+     * Land not covered by buildings is left barren on the race's home land type.
+     *
      * @param Race $race
      * @param array $startingBuildings
+     * @param int $landSize
      * @return array
      */
-    protected function getNonPlayerLand(Race $race, array $startingBuildings): array
+    protected function getNonPlayerLand(Race $race, array $startingBuildings, int $landSize): array
     {
         $startingLand = [
             'land_plain' => $startingBuildings['building_alchemy'] + $startingBuildings['building_farm'] + $startingBuildings['building_smithy'],
@@ -940,10 +967,11 @@ class DominionFactory
             'land_cavern' => 0,
             'land_forest' => $startingBuildings['building_lumberyard'],
             'land_hill' => $startingBuildings['building_factory'] + $startingBuildings['building_guard_tower'],
-            'land_water' => 0,
+            'land_water' => $startingBuildings['building_dock'],
         ];
 
         $startingLand["land_{$race->home_land_type}"] += $startingBuildings['building_home'];
+        $startingLand["land_{$race->home_land_type}"] += max(0, $landSize - array_sum($startingBuildings));
 
         return $startingLand;
     }

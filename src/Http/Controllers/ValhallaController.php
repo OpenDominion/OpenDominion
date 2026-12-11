@@ -7,6 +7,7 @@ use Illuminate\Http\Response;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\NetworthCalculator;
 use OpenDominion\Helpers\CountryHelper;
+use OpenDominion\Helpers\HeroHelper;
 use OpenDominion\Helpers\RankingsHelper;
 use OpenDominion\Models\DailyRanking;
 use OpenDominion\Models\Dominion;
@@ -761,7 +762,7 @@ class ValhallaController extends AbstractController
                     '#' => null,
                     'dominion' => $dominion->name,
                     'hero' => $dominion->hero->name,
-                    'class' => ucwords($dominion->hero->class),
+                    'class' => $dominion->hero->class ? app(HeroHelper::class)->getClassDisplayName($dominion->hero->class) : '',
                     'player' => $player,
                     'race' => $dominion->race->name,
                     'realm' => $dominion->realm->number,

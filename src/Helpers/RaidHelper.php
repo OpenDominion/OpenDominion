@@ -102,7 +102,8 @@ class RaidHelper
             'race' => 'array', // [race => modifier]
             'tech' => 'array', // [tech => modifier]
             'unit' => 'array', // [unit_type => modifier]
-            'hero_class' => 'array', // [class => modifier]
+            'hero_skill' => 'array', // [skill => modifier] - applies for any skill the hero has ranked
+            'hero_class' => 'array', // [class => modifier] - applies for the hero's current class
             'alignment' => 'array', // [alignment => modifier]
             'daily_ranking' => 'array', // [ranking_key => modifier] - applies when dominion holds rank 1
         ];
@@ -119,9 +120,10 @@ class RaidHelper
         $rankingsHelper = app(RankingsHelper::class);
 
         return [
-            'hero_classes' => $heroHelper->getClasses()->pluck('key')->toArray(),
+            'hero_skills' => $heroHelper->getEnabledSkills()->keys()->values()->toArray(),
+            'hero_classes' => $heroHelper->getEnabledClasses()->keys()->values()->toArray(),
             'alignments' => ['good', 'evil'],
-            'daily_rankings' => $rankingsHelper->getRankings()->pluck('key')->toArray(),
+            'daily_rankings' => array_keys($rankingsHelper->getRankings()),
         ];
     }
 
@@ -146,15 +148,23 @@ class RaidHelper
             }
         }
 
+        // Hero skill bonuses
+        if (isset($bonuses['hero_skill'])) {
+            $skills = app(HeroHelper::class)->getSkills();
+            foreach ($bonuses['hero_skill'] as $skill => $multiplier) {
+                $percent = ($multiplier - 1) * 100;
+                $skillName = $skills->has($skill) ? $skills[$skill]['name'] : ucfirst($skill);
+                $descriptions[] = sprintf('%+g%% for heroes with the %s skill', $percent, $skillName);
+            }
+        }
+
         // Hero class bonuses
         if (isset($bonuses['hero_class'])) {
-            $heroHelper = app(HeroHelper::class);
+            $classes = app(HeroHelper::class)->getClasses();
             foreach ($bonuses['hero_class'] as $class => $multiplier) {
                 $percent = ($multiplier - 1) * 100;
-                $className = $heroHelper->getClasses()->has($class)
-                    ? $heroHelper->getClasses()[$class]['name']
-                    : ucfirst($class);
-                $descriptions[] = sprintf('%+g%% for %s hero', $percent, $className);
+                $className = $classes->has($class) ? $classes[$class]['name'] : ucfirst($class);
+                $descriptions[] = sprintf('%+g%% for %s heroes', $percent, $className);
             }
         }
 

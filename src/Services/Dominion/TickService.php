@@ -14,6 +14,8 @@ use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\OpsCalculator;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
 use OpenDominion\Calculators\Dominion\ProductionCalculator;
+use OpenDominion\Calculators\Dominion\RelicCalculator;
+use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Calculators\Dominion\SpellCalculator;
 use OpenDominion\Calculators\NetworthCalculator;
 use OpenDominion\Helpers\RankingsHelper;
@@ -24,6 +26,7 @@ use OpenDominion\Models\GameEvent;
 use OpenDominion\Models\Race;
 use OpenDominion\Models\Realm;
 use OpenDominion\Models\RealmWar;
+use OpenDominion\Models\Relic;
 use OpenDominion\Models\Round;
 use OpenDominion\Models\Spell;
 use OpenDominion\Models\SpellPerkType;
@@ -31,7 +34,7 @@ use OpenDominion\Services\Dominion\AutomationService;
 use OpenDominion\Services\Dominion\GovernmentService;
 use OpenDominion\Services\Dominion\HeroBattleService;
 use OpenDominion\Services\Dominion\HeroTournamentService;
-use OpenDominion\Services\Dominion\ValuablesService;
+use OpenDominion\Services\Dominion\RelicService;
 use OpenDominion\Services\NotificationService;
 use OpenDominion\Services\RaidService;
 use OpenDominion\Services\ValorService;
@@ -76,6 +79,9 @@ class TickService
     /** @var QueueService */
     protected $queueService;
 
+    /** @var ShipCalculator */
+    protected $shipCalculator;
+
     /** @var RankingsHelper */
     protected $rankingsHelper;
 
@@ -85,8 +91,11 @@ class TickService
     /** @var SpellCalculator */
     protected $spellCalculator;
 
-    /** @var ValuablesService */
-    protected $valuablesService;
+    /** @var RelicCalculator */
+    protected $relicCalculator;
+
+    /** @var RelicService */
+    protected $relicService;
 
     /** @var WonderService */
     protected $wonderService;
@@ -106,12 +115,14 @@ class TickService
         $this->notificationService = app(NotificationService::class);
         $this->opsCalculator = app(OpsCalculator::class);
         $this->populationCalculator = app(PopulationCalculator::class);
+        $this->shipCalculator = app(ShipCalculator::class);
         $this->productionCalculator = app(ProductionCalculator::class);
         $this->queueService = app(QueueService::class);
         $this->rankingsHelper = app(RankingsHelper::class);
         $this->raidService = app(RaidService::class);
         $this->spellCalculator = app(SpellCalculator::class);
-        $this->valuablesService = app(ValuablesService::class);
+        $this->relicCalculator = app(RelicCalculator::class);
+        $this->relicService = app(RelicService::class);
         $this->wonderService = app(WonderService::class);
     }
 
@@ -148,9 +159,6 @@ class TickService
 
             // Process completed raids and distribute rewards
             $this->raidService->processCompletedRaids($round);
-
-            // Auto-complete and expire valuables investigations
-            $this->valuablesService->processValuables($round);
         }
 
         // Realm Assignment
@@ -239,6 +247,7 @@ class TickService
                     'dominions.resilience' => DB::raw('dominions.resilience + dominion_tick.resilience'),
                     'dominions.fireball_meter' => DB::raw('dominions.fireball_meter + dominion_tick.fireball_meter'),
                     'dominions.lightning_bolt_meter' => DB::raw('dominions.lightning_bolt_meter + dominion_tick.lightning_bolt_meter'),
+                    'dominions.relic_search_meter' => DB::raw('dominions.relic_search_meter + dominion_tick.relic_search_meter'),
                     'dominions.resource_platinum' => DB::raw('dominions.resource_platinum + dominion_tick.resource_platinum'),
                     'dominions.resource_food' => DB::raw('dominions.resource_food + dominion_tick.resource_food'),
                     'dominions.resource_lumber' => DB::raw('dominions.resource_lumber + dominion_tick.resource_lumber'),
@@ -247,6 +256,8 @@ class TickService
                     'dominions.resource_gems' => DB::raw('dominions.resource_gems + dominion_tick.resource_gems'),
                     'dominions.resource_tech' => DB::raw('dominions.resource_tech + dominion_tick.resource_tech'),
                     'dominions.resource_boats' => DB::raw('dominions.resource_boats + dominion_tick.resource_boats'),
+                    'dominions.resource_ships' => DB::raw('dominions.resource_ships + dominion_tick.resource_ships'),
+                    'dominions.resource_warships' => DB::raw('dominions.resource_warships + dominion_tick.resource_warships'),
                     'dominions.improvement_science' => DB::raw('dominions.improvement_science + dominion_tick.improvement_science'),
                     'dominions.improvement_keep' => DB::raw('dominions.improvement_keep + dominion_tick.improvement_keep'),
                     'dominions.improvement_forges' => DB::raw('dominions.improvement_forges + dominion_tick.improvement_forges'),
@@ -287,6 +298,7 @@ class TickService
                     'dominions.building_shrine' => DB::raw('dominions.building_shrine + dominion_tick.building_shrine'),
                     'dominions.building_barracks' => DB::raw('dominions.building_barracks + dominion_tick.building_barracks'),
                     'dominions.building_dock' => DB::raw('dominions.building_dock + dominion_tick.building_dock'),
+                    'dominions.building_shipyard' => DB::raw('dominions.building_shipyard + dominion_tick.building_shipyard'),
                     'dominions.stat_total_platinum_production' => DB::raw('dominions.stat_total_platinum_production + dominion_tick.resource_platinum'),
                     'dominions.stat_total_food_production' => DB::raw('dominions.stat_total_food_production + dominion_tick.resource_food_production'),
                     'dominions.stat_total_lumber_production' => DB::raw('dominions.stat_total_lumber_production + dominion_tick.resource_lumber_production'),
@@ -295,6 +307,8 @@ class TickService
                     'dominions.stat_total_gem_production' => DB::raw('dominions.stat_total_gem_production + dominion_tick.resource_gems'),
                     'dominions.stat_total_tech_production' => DB::raw('dominions.stat_total_tech_production + dominion_tick.resource_tech'),
                     'dominions.stat_total_boat_production' => DB::raw('dominions.stat_total_boat_production + dominion_tick.resource_boat_production'),
+                    'dominions.stat_total_ship_production' => DB::raw('dominions.stat_total_ship_production + dominion_tick.resource_ship_production'),
+                    'dominions.stat_total_warship_production' => DB::raw('dominions.stat_total_warship_production + dominion_tick.resource_warship_production'),
                     'dominions.stat_total_food_decay' => DB::raw('dominions.stat_total_food_decay + dominion_tick.resource_food_decay'),
                     'dominions.stat_total_lumber_decay' => DB::raw('dominions.stat_total_lumber_decay + dominion_tick.resource_lumber_decay'),
                     'dominions.stat_total_mana_decay' => DB::raw('dominions.stat_total_mana_decay + dominion_tick.resource_mana_decay'),
@@ -353,11 +367,20 @@ class TickService
             $dominions = collect([$dominion]);
         }
 
-        $this->performSpellEffects($dominions->pluck('id')->all());
+        $this->performSpellEffects($round, $dominions->pluck('id')->all());
         $this->performRaceUnitProduction($dominions);
 
+        $relicsAtMaxValue = $tickAll ? $this->getRelicsReachingMaxValue($round) : collect();
+        $returningHuntDominionIds = $this->getReturningHuntDominionIds($round, $tickAll ? null : $dominion);
+
         foreach ($dominions as $dominion) {
-            DB::transaction(function () use ($dominion) {
+            DB::transaction(function () use ($dominion, $relicsAtMaxValue, $returningHuntDominionIds) {
+                $this->processRelics($dominion, $relicsAtMaxValue->get($dominion->id));
+
+                if ($returningHuntDominionIds->contains($dominion->id)) {
+                    $this->processTreasureHunt($dominion);
+                }
+
                 if (!empty($dominion->tick->starvation_casualties)) {
                     $this->notificationService->queueNotification(
                         'starvation_occurred',
@@ -561,6 +584,8 @@ class TickService
                             'resource_gems' => 'stat_total_gem_production',
                             'resource_tech' => 'stat_total_tech_production',
                             'resource_boat_production' => 'stat_total_boat_production',
+                            'resource_ship_production' => 'stat_total_ship_production',
+                            'resource_warship_production' => 'stat_total_warship_production',
                             'resource_food_decay' => 'stat_total_food_decay',
                             'resource_lumber_decay' => 'stat_total_lumber_decay',
                             'resource_mana_decay' => 'stat_total_mana_decay'
@@ -706,9 +731,9 @@ class TickService
         }
     }
 
-    protected function performSpellEffects(array $dominionIds)
+    protected function performSpellEffects(Round $round, array $dominionIds)
     {
-        DB::transaction(function () use ($dominionIds) {
+        DB::transaction(function () use ($round, $dominionIds) {
             // Convert status effects
             $burningSpell = Spell::where('key', 'burning')->first();
             $lightningStormSpell = Spell::where('key', 'lightning_storm')->first();
@@ -721,7 +746,7 @@ class TickService
                     ->where('duration', '<=', 0)
                     ->update([
                         'spell_id' => $rejuvenationSpell->id,
-                        'duration' => $rejuvenationSpell->duration
+                        'duration' => $rejuvenationSpell->duration + $this->spellCalculator->getStatusEffectDurationExtension($round),
                     ]);
             }
 
@@ -786,6 +811,105 @@ class TickService
                 }
             }
         }, 5);
+    }
+
+    /**
+     * Unbound relics in the round whose market value reaches its maximum at this tick: found
+     * during the hour that started appreciation_hours ago. Grouped by owner. Treasure maps have
+     * no market value.
+     *
+     * @return Collection<int, Collection<int, Relic>>
+     */
+    protected function getRelicsReachingMaxValue(Round $round): Collection
+    {
+        $maxedHour = $this->now->copy()->startOfHour()->subHours(config('relics.appreciation_hours'));
+
+        return Relic::query()
+            ->held()
+            ->where('round_id', $round->id)
+            ->where('is_bound', false)
+            ->where('category', '!=', Relic::CATEGORY_TREASURE_MAP)
+            ->where('acquired_at', '>=', $maxedHour)
+            ->where('acquired_at', '<', $maxedHour->copy()->addHour())
+            ->get()
+            ->groupBy('dominion_id');
+    }
+
+    /**
+     * Resolves a full Search meter and queues the hourly relic notifications.
+     *
+     * @param Collection<int, Relic>|null $relicsAtMaxValue
+     */
+    protected function processRelics(Dominion $dominion, ?Collection $relicsAtMaxValue): void
+    {
+        if ($dominion->relic_search_meter >= config('relics.search.meter_max')) {
+            $search = $this->relicService->completeSearch($dominion);
+
+            if ($search['relic'] !== null) {
+                $this->notificationService->queueNotification('relic_found', [
+                    'relicName' => $search['relic']->name,
+                    'rarity' => $search['relic']->rarity,
+                    'category' => $search['relic']->category,
+                    'searchStopped' => $search['searchStopped'],
+                ]);
+            }
+        }
+
+        if ($relicsAtMaxValue !== null && $relicsAtMaxValue->isNotEmpty()) {
+            $this->notificationService->queueNotification('relic_max_value', [
+                'relicNames' => $relicsAtMaxValue->pluck('name')->all(),
+            ]);
+        }
+    }
+
+    /**
+     * Dominions whose treasure hunt ships return this tick, found in one query rather than one
+     * per dominion. Limited to the given dominion when ticking just one.
+     *
+     * @return Collection<int, int>
+     */
+    protected function getReturningHuntDominionIds(Round $round, ?Dominion $dominion): Collection
+    {
+        return DB::table('dominion_queue')
+            ->join('dominions', 'dominion_queue.dominion_id', '=', 'dominions.id')
+            ->where('dominions.round_id', $round->id)
+            ->when($dominion !== null, fn ($query) => $query->where('dominions.id', $dominion->id))
+            ->where('dominion_queue.source', 'expedition')
+            ->where('dominion_queue.resource', 'resource_ships')
+            ->where('dominion_queue.hours', '<=', 0)
+            ->pluck('dominion_queue.dominion_id')
+            ->unique()
+            ->values();
+    }
+
+    /**
+     * Pays out a treasure hunt whose ships returned this tick: its maps and relics from relic
+     * tracking, plus the resources the queue just delivered. Runs before cleanupQueues removes
+     * the finished queue rows, and replaces their generic completion notification. Only called
+     * for dominions getReturningHuntDominionIds found.
+     */
+    protected function processTreasureHunt(Dominion $dominion): void
+    {
+        $finished = DB::table('dominion_queue')
+            ->where('dominion_id', $dominion->id)
+            ->where('source', 'expedition')
+            ->where('hours', '<=', 0)
+            ->get();
+
+        $haul = $this->relicService->completeTreasureHunt($dominion);
+
+        $resources = $finished->where('resource', '!=', 'resource_ships')->pluck('amount', 'resource')->all();
+        foreach ($haul['overflow'] as $resource => $amount) {
+            $resources[$resource] = ($resources[$resource] ?? 0) + $amount;
+        }
+
+        $this->notificationService->queueNotification('expedition_completed', [
+            'maps' => count($haul['maps']),
+            'relics' => count($haul['relics']),
+            'overflow' => !empty($haul['overflow']),
+            'resources' => $resources,
+            'searchStopped' => $haul['searchStopped'],
+        ]);
     }
 
     /**
@@ -884,6 +1008,8 @@ class TickService
 
         foreach ($finished->groupBy('source') as $source => $group) {
             if ($source === 'operations') continue;
+            // processTreasureHunt sends its own notification with the haul
+            if ($source === 'expedition') continue;
 
             $resources = [];
             foreach ($group as $row) {
@@ -992,6 +1118,9 @@ class TickService
             ->where('hours', '=', 1)
             ->get();
 
+        // Ships returning from a treasure hunt or war are retired, not delivered
+        $incomingQueue = $incomingQueue->reject(fn ($row) => in_array($row->resource, ['resource_ships', 'resource_warships'], true));
+
         foreach ($incomingQueue as $row) {
             $tick->{$row->resource} += $row->amount;
             // Temporarily add next hour's resources for accurate calculations
@@ -1026,6 +1155,12 @@ class TickService
         $tick->resource_tech += $this->productionCalculator->getTechProduction($dominion);
         $tick->resource_boats += $this->productionCalculator->getBoatProduction($dominion);
         $tick->resource_boat_production += $this->productionCalculator->getBoatProduction($dominion);
+        $treasureShipsReadied = $this->shipCalculator->getTreasureShipsReadiedPerHour($dominion);
+        $tick->resource_ships += $treasureShipsReadied;
+        $tick->resource_ship_production += $treasureShipsReadied;
+        $warshipsReadied = $this->shipCalculator->getWarshipsReadiedPerHour($dominion);
+        $tick->resource_warships += $warshipsReadied;
+        $tick->resource_warship_production += $warshipsReadied;
         $tick->resource_food_production += $this->productionCalculator->getFoodProduction($dominion);
         $tick->resource_food_decay += $this->productionCalculator->getFoodDecay($dominion);
         // Special case for Alchemist Flame
@@ -1060,11 +1195,15 @@ class TickService
         // Morale
         $tick->morale = $dominion->getMoraleGain();
 
-        // Spy Strength
+        // Spy Strength, less the relic Search drain. Regen is capped before the drain is taken
+        // so Search always costs something, even at full strength.
+        $searchDrain = $this->relicCalculator->getSearchDrain($dominion);
+        $tick->spy_strength = -$searchDrain;
         if ($dominion->spy_strength < 100) {
             $spyStrengthAdded = $this->militaryCalculator->getSpyStrengthRegen($dominion);
-            $tick->spy_strength = min($spyStrengthAdded, 100 - $dominion->spy_strength);
+            $tick->spy_strength += min($spyStrengthAdded, 100 - $dominion->spy_strength);
         }
+        $tick->relic_search_meter = $searchDrain > 0 ? $this->relicCalculator->getSearchProgress($dominion) : 0;
 
         // Wizard Strength
         if ($dominion->wizard_strength < 100) {

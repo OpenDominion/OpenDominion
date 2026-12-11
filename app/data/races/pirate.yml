@@ -1,0 +1,53 @@
+key: pirate
+name: Pirate
+alignment: evil
+description: >-
+  <p>Outcasts, deserters, and cutthroats from every corner of the world, Pirates follow the code of the sea and are bound together by the promise of plunder. They live aboard their ships in crowded harbors and on the open sea.</p>
+  <p>The coastline is never safe while their sails are on the horizon. Pirate raiders strike without warning, stripping docks bare of their ships and sailing off with every coin they can carry, long before the defenders can mount a pursuit.</p>
+attacker_difficulty: 2
+explorer_difficulty: 2
+converter_difficulty: 2
+home_land_type: water
+perks:
+  housing_disabled: 1
+  barren_water_population: 25
+  boat_protection: -50
+  boat_production: 100
+units:
+  - name: Buccaneer
+    cost:
+      platinum: 300
+      ore: 10
+    power:
+      offense: 3
+      defense: 0
+    perks:
+      plunder_boats: 0.01
+  - name: Deckhand
+    cost:
+      platinum: 325
+      ore: 0
+    power:
+      offense: 0
+      defense: 3
+  - name: Cannoneer
+    cost:
+      platinum: 750
+      ore: 50
+    power:
+      offense: 2
+      defense: 2
+    perks:
+      defense_from_land: water,20,3 # land type, ratio%, max
+  - name: Captain
+    cost:
+      platinum: 1500
+      boats: 1
+    power:
+      offense: 8
+      defense: 2
+    perks:
+      plunder_platinum: 20
+      plunder_gems: 5
+    need_boat: false
+playable: true

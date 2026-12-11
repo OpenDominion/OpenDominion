@@ -793,43 +793,7 @@
                     @slot('noPadding', true)
 
                     @foreach ($latestDisclosure->data as $hero)
-                        <h4 class="text-center">{{ $hero['name'] }}</h4>
-                        <table class="table table-sm">
-                            <colgroup>
-                                <col width="30%">
-                                <col width="10%">
-                                <col width="15%">
-                                <col width="30%">
-                                <col width="15%">
-                            </colgroup>
-                            <thead>
-                                <tr>
-                                    <th>Class</th>
-                                    <th>Level</th>
-                                    <th>Experience</th>
-                                    <th>Bonus</th>
-                                    <th>Amount</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td><b>{{ ucwords($hero['class']) }}</b></td>
-                                    <td>{{ $hero['level'] }}</td>
-                                    <td>{{ $hero['experience'] }} / {{ $hero['next_level_xp'] }}</td>
-                                    <td>{{ ucwords(str_replace('_', ' ', $heroHelper->getPassivePerkType($hero['class']))) }}</td>
-                                    <td>{{ number_format($hero['bonus'], 2) }}%</td>
-                                </tr>
-                                @foreach ($hero['inactive_classes'] ?? [] as $inactiveClass)
-                                    <tr>
-                                        <td>{{ ucwords($inactiveClass['key']) }}</td>
-                                        <td>{{ $inactiveClass['level'] }}</td>
-                                        <td>{{ $inactiveClass['experience'] }}</td>
-                                        <td>{{ ucwords(str_replace('_', ' ', $heroHelper->getPassivePerkType($inactiveClass['key']))) }}</td>
-                                        <td>{{ number_format($inactiveClass['bonus'], 2) }}%</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                        @include('partials.dominion.op-center.hero-disclosure', ['hero' => $hero])
                     @endforeach
                 @endif
 
@@ -905,7 +869,7 @@
                                     @php $upgrade = $allUpgrades[$key]; @endphp
                                     <tr>
                                         <td>{{ $upgrade->name }}</td>
-                                        <td>{{ $upgrade->type == 'directive' ? '--' : $upgrade->level }}</td>
+                                        <td>{{ $upgrade->type == 'directive' ? '--' : ($upgrade->level == 0 && $upgrade->classes ? $heroHelper->getClassDisplayName($upgrade->classes[0]) : $upgrade->level) }}</td>
                                         <td>{{ $heroHelper->getUpgradeDescription($upgrade) }}</td>
                                     </tr>
                                 @endforeach

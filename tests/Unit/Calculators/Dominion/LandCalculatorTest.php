@@ -91,6 +91,7 @@ class LandCalculatorTest extends AbstractBrowserKitTestCase
         $buildingTypesByLandType = [
             'plain' => [
                 'home',
+                'shrine',
                 'alchemy',
                 'farm',
                 'smithy',
@@ -111,16 +112,16 @@ class LandCalculatorTest extends AbstractBrowserKitTestCase
             ],
             'forest' => [
                 'lumberyard',
-                //'forest_haven',
+                'forest_haven',
             ],
             'hill' => [
                 'factory',
                 'guard_tower',
-                'shrine',
                 'barracks',
             ],
             'water' => [
                 'dock',
+                'shipyard',
             ],
         ];
 

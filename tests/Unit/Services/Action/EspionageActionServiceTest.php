@@ -6,20 +6,23 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use LogicException;
 use Notification;
+use OpenDominion\Calculators\Dominion\EspionageCalculator;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Exceptions\GameException;
-use OpenDominion\Helpers\NotificationHelper;
-use OpenDominion\Helpers\ValuablesHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\DominionSpell;
 use OpenDominion\Models\Hero;
+use OpenDominion\Models\HeroHeroUpgrade;
+use OpenDominion\Models\HeroUpgrade;
 use OpenDominion\Models\Race;
+use OpenDominion\Models\RealmWar;
+use OpenDominion\Models\Relic;
+use OpenDominion\Models\RelicTracking;
 use OpenDominion\Models\Round;
 use OpenDominion\Models\Spell;
-use OpenDominion\Models\Valuable;
-use OpenDominion\Models\ValuablesTracking;
 use OpenDominion\Notifications\WebNotification;
 use OpenDominion\Services\Dominion\Actions\EspionageActionService;
+use OpenDominion\Services\RoundPerkService;
 use OpenDominion\Tests\AbstractBrowserKitTestCase;
 
 class EspionageActionServiceTest extends AbstractBrowserKitTestCase
@@ -58,6 +61,8 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
 
         global $mockRandomChance;
         $mockRandomChance = false;
+
+        config(['relics.sources.treasure_maps' => false]);
     }
 
     public function testPerformOperation_SameSpa_LoseQuarterPercent()
@@ -575,12 +580,11 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->military_spies = 5000;
         $this->target->military_spies = 5000;
 
-        $hero = Hero::create([
+        $hero = Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 0,
-            'class_data' => [],
         ]);
 
         $this->dominion->daily_xp = 0;
@@ -591,9 +595,72 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->assertTrue($result['success']);
         $hero->refresh();
 
-        // Halfling default info op: xpValue=2, spy coefficient=0.5, raw=1.0
-        $this->assertEqualsWithDelta(1.0, (float) $this->dominion->daily_xp, 0.0001);
+        // Default info op: xpValue=2, Shadow spy coefficient=1.0, raw=2.0
+        $this->assertEqualsWithDelta(2.0, (float) $this->dominion->daily_xp, 0.0001);
         $this->assertGreaterThan($heroXpBefore, (float) $hero->experience);
+    }
+
+    public function testPerformOperation_InfoOpOnBot_AwardsXp()
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 5000;
+        $this->target->user_id = null;
+
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('shadow')->create();
+        $this->dominion->daily_xp = 0;
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
+
+        $this->assertTrue($result['success']);
+        $this->assertEqualsWithDelta(2.0, (float) $this->dominion->daily_xp, 0.0001);
+        $this->assertGreaterThan(0, (float) $hero->refresh()->experience);
+    }
+
+    public function testPerformOperation_ChampionGainsOpsXpAtTheLesserRateAndCap()
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 5000;
+
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('champion')->create();
+        $this->dominion->daily_xp = 0;
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
+
+        $this->assertTrue($result['success']);
+        // Default info op: xpValue=2, Champion spy coefficient=0.5, raw=1.0
+        $this->assertEqualsWithDelta(1.0, (float) $this->dominion->daily_xp, 0.0001);
+        $this->assertGreaterThan(0, (float) $hero->refresh()->experience);
+
+        $this->dominion->daily_xp = 30;
+        $experience = $hero->experience;
+        $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
+
+        $this->assertEquals(30, (float) $this->dominion->daily_xp, 'Champions cap at 30 a day');
+        $this->assertEquals($experience, (float) $hero->refresh()->experience);
+    }
+
+    public function testPerformOperation_VanguardGainsNoOpsXp()
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 5000;
+
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('vanguard')->create();
+        $this->dominion->daily_xp = 0;
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
+
+        $this->assertTrue($result['success']);
+        $this->assertEquals(0, (float) $this->dominion->daily_xp);
+        $this->assertEquals(0, (float) $hero->refresh()->experience);
     }
 
     public function testPerformOperation_DailyXp_CrossesCap_ClampsToCap()
@@ -604,21 +671,20 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->military_spies = 5000;
         $this->target->military_spies = 5000;
 
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 0,
-            'class_data' => [],
         ]);
 
-        // raw per op is 1.0; sit 0.5 below the cap so this op crosses it.
-        $this->dominion->daily_xp = HeroCalculator::DAILY_OPS_XP_CAP - 0.5;
+        // raw per op is 2.0; sit 0.5 below the cap so this op crosses it.
+        $this->dominion->daily_xp = $this->shadowOpsXpCap() - 0.5;
 
         $result = $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
 
         $this->assertTrue($result['success']);
-        $this->assertEqualsWithDelta(HeroCalculator::DAILY_OPS_XP_CAP, (float) $this->dominion->daily_xp, 0.0001);
+        $this->assertEqualsWithDelta($this->shadowOpsXpCap(), (float) $this->dominion->daily_xp, 0.0001);
     }
 
     public function testPerformOperation_DailyXp_AtCap_AwardsZeroXpButOpSucceeds()
@@ -629,15 +695,14 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->military_spies = 5000;
         $this->target->military_spies = 5000;
 
-        $hero = Hero::create([
+        $hero = Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 100,
-            'class_data' => [],
         ]);
 
-        $this->dominion->daily_xp = HeroCalculator::DAILY_OPS_XP_CAP;
+        $this->dominion->daily_xp = $this->shadowOpsXpCap();
         $statBefore = (int) $this->dominion->stat_espionage_success;
         $spyStrengthBefore = (float) $this->dominion->spy_strength;
 
@@ -645,7 +710,7 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
 
         $this->assertTrue($result['success']);
         $hero->refresh();
-        $this->assertEquals(HeroCalculator::DAILY_OPS_XP_CAP, (float) $this->dominion->daily_xp);
+        $this->assertEquals($this->shadowOpsXpCap(), (float) $this->dominion->daily_xp);
         $this->assertEquals(100, (float) $hero->experience);
         $this->assertEquals($statBefore + 1, (int) $this->dominion->stat_espionage_success);
         $this->assertLessThan($spyStrengthBefore, (float) $this->dominion->spy_strength);
@@ -659,130 +724,193 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->military_spies = 5000;
         $this->target->military_spies = 5000;
 
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $this->dominion->id,
             'name' => 'Test Hero',
-            'class' => 'alchemist',
+            'class' => 'shadow',
             'experience' => 0,
-            'class_data' => [],
         ]);
 
-        // Stack shrines so getExperienceMultiplier hits its +200% cap. Hero XP
-        // should jump, but daily_xp should still advance by raw 1.0.
+        // Shrines no longer touch experience; daily_xp still advances by raw 2.0.
         $this->dominion->building_shrine = 10000;
         $this->dominion->daily_xp = 0;
 
         $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
 
-        $this->assertEqualsWithDelta(1.0, (float) $this->dominion->daily_xp, 0.0001);
+        $this->assertEqualsWithDelta(2.0, (float) $this->dominion->daily_xp, 0.0001);
     }
 
-    public function testLocateValuables_Repelled_NoProgressAndSpiesLost()
+    public function testStealRelic_Success_TakesUnboundRelicAndNotifiesTarget()
     {
-        $this->markTestSkipped('Locate Valuables is disabled');
-
-        // mockRandomChance defaults to false in setUp -> the new ratio check fails.
-        $this->dominion->military_spies = 5000;
-        $this->target->military_spies = 50000; // huge SPA disadvantage forces failure
-        $spiesBefore = $this->dominion->military_spies;
-
-        $result = $this->espionageActionService->performOperation($this->dominion, 'locate_valuables', $this->target);
-
-        $this->assertFalse($result['success']);
-        $this->assertStringContainsString('prevented our Locate Valuables attempt', $result['message']);
-        $this->assertLessThan($spiesBefore, $this->dominion->military_spies);
-        $this->assertEquals(1, $this->dominion->stat_espionage_failure);
-
-        // Being repelled must not advance discovery progress
-        $this->assertEquals(0, ValuablesTracking::where('source_dominion_id', $this->dominion->id)->count());
-        $this->assertEquals(0, Valuable::where('source_dominion_id', $this->dominion->id)->count());
-    }
-
-    public function testLocateValuables_Repelled_StillCostsSpyStrength()
-    {
-        $this->markTestSkipped('Locate Valuables is disabled');
+        global $mockRandomChance;
+        $mockRandomChance = true;
 
         $this->dominion->military_spies = 5000;
-        $this->target->military_spies = 50000;
+        $this->target->military_spies = 5000;
+        $bound = Relic::factory()->ownedBy($this->target)->bound()->create();
+        $unbound = Relic::factory()->ownedBy($this->target)->listed()->create(['acquired_at' => now()->subHours(40)]);
         $strengthBefore = $this->dominion->spy_strength;
 
-        $this->espionageActionService->performOperation($this->dominion, 'locate_valuables', $this->target);
+        $result = $this->espionageActionService->performOperation($this->dominion, 'steal_relic', $this->target);
 
-        $this->assertEquals(
-            $strengthBefore - ValuablesHelper::SPY_OP_STRENGTH_COST,
-            $this->dominion->spy_strength
-        );
-    }
+        $this->assertTrue($result['success']);
+        $this->assertEquals($strengthBefore - config('relics.steal.spy_strength_cost'), $this->dominion->spy_strength);
 
-    public function testLocateValuables_Repelled_NotifiesTarget()
-    {
-        $this->markTestSkipped('Locate Valuables is disabled');
-
-        $this->dominion->military_spies = 5000;
-        $this->target->military_spies = 50000;
-
-        $this->espionageActionService->performOperation($this->dominion, 'locate_valuables', $this->target);
+        $unbound->refresh();
+        $this->assertEquals($this->dominion->id, $unbound->dominion_id);
+        $this->assertEquals($this->target->id, $unbound->previous_owner_dominion_id);
+        $this->assertEquals(Relic::SOURCE_STOLEN, $unbound->source);
+        $this->assertFalse($unbound->is_listed);
+        $this->assertTrue($unbound->acquired_at->gt(now()->subMinute()));
+        $this->assertEquals($this->target->id, $bound->refresh()->dominion_id);
 
         Notification::assertSentTo($this->target, WebNotification::class);
     }
 
-    public function testLocateValuables_RepelledNotificationRenders()
+    public function testStealRelic_TakesAnUnstartedTreasureMapButNotAStartedOne()
     {
-        // Notification::fake() short-circuits WebNotification::toArray(), so the
-        // renderer has to be exercised directly. Without a locate_valuables case
-        // this throws LogicException inside the action's DB transaction.
-        $message = app(NotificationHelper::class)->getNotificationMessage(
-            'irregular_dominion',
-            'repelled_spy_op',
-            [
-                'sourceDominionId' => $this->dominion->id,
-                'operationKey' => 'locate_valuables',
-                'unitsKilled' => '5 spies',
-            ]
-        );
-
-        $this->assertStringContainsString('searching our lands for valuables', $message);
-    }
-
-    public function testLocateValuables_Successful_CreatesValuable()
-    {
-        $this->markTestSkipped('Locate Valuables is disabled');
-
         global $mockRandomChance;
         $mockRandomChance = true;
 
-        $this->dominion->military_spies = 100000;
-        $this->target->military_spies = 0;
-        $spiesBefore = $this->dominion->military_spies;
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 5000;
+        $started = Relic::factory()->ownedBy($this->target)->treasureMap()->bound()->create();
+        $unstarted = Relic::factory()->ownedBy($this->target)->treasureMap()->create();
 
-        $result = $this->espionageActionService->performOperation($this->dominion, 'locate_valuables', $this->target);
+        $result = $this->espionageActionService->performOperation($this->dominion, 'steal_relic', $this->target);
 
         $this->assertTrue($result['success']);
-        $this->assertEquals(1, Valuable::where('source_dominion_id', $this->dominion->id)->count());
-        $this->assertEquals($spiesBefore, $this->dominion->military_spies);
-
-        $tracking = ValuablesTracking::where('source_dominion_id', $this->dominion->id)->first();
-        $this->assertEquals(0, $tracking->progress);
-        $this->assertNotNull($tracking->last_discovered_at);
+        $this->assertEquals($this->dominion->id, $unstarted->refresh()->dominion_id);
+        $this->assertEquals(Relic::MAP_STATUS_UNSTARTED, $unstarted->mapStatus());
+        $this->assertEquals($this->target->id, $started->refresh()->dominion_id);
     }
 
-    public function testLocateValuables_ZeroSpyRatio_ThrowsAndCostsNothing()
+    public function testStealRelic_NothingToTake_CostsStrengthButNoSpies()
     {
-        $this->markTestSkipped('Locate Valuables is disabled');
+        global $mockRandomChance;
+        $mockRandomChance = true;
 
-        $this->dominion->military_spies = 0;
-        $this->dominion->military_assassins = 0;
-        $this->dominion->save();
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 5000;
+        Relic::factory()->ownedBy($this->target)->bound()->create();
         $strengthBefore = $this->dominion->spy_strength;
+        $spiesBefore = $this->dominion->military_spies;
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'steal_relic', $this->target);
+
+        $this->assertTrue($result['success']);
+        $this->assertEquals($strengthBefore - config('relics.steal.spy_strength_cost'), $this->dominion->spy_strength);
+        $this->assertEquals($spiesBefore, $this->dominion->military_spies);
+        $this->assertEquals(0, $this->dominion->relics()->count());
+        Notification::assertSentTo($this->target, WebNotification::class);
+    }
+
+    public function testStealRelic_Failed_CostsStrengthAndSpies()
+    {
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 50000;
+        $relic = Relic::factory()->ownedBy($this->target)->create();
+        $strengthBefore = $this->dominion->spy_strength;
+        $spiesBefore = $this->dominion->military_spies;
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'steal_relic', $this->target);
+
+        $this->assertFalse($result['success']);
+        $this->assertEquals($strengthBefore - config('relics.steal.spy_strength_cost'), $this->dominion->spy_strength);
+        $this->assertLessThan($spiesBefore, $this->dominion->military_spies);
+        $this->assertEquals($this->target->id, $relic->refresh()->dominion_id);
+    }
+
+    public function testStealRelic_TargetOnHighAlert_ThrowsWithoutCost()
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 5000;
+        Relic::factory()->ownedBy($this->target)->count(2)->create();
+
+        $this->espionageActionService->performOperation($this->dominion, 'steal_relic', $this->target);
+        $strengthAfterFirst = $this->dominion->spy_strength;
 
         try {
-            $this->espionageActionService->performOperation($this->dominion, 'locate_valuables', $this->target);
-            $this->fail('Expected a GameException for a zero spy ratio');
+            $this->espionageActionService->performOperation($this->dominion, 'steal_relic', $this->target);
+            $this->fail('Expected the high alert to block a second theft.');
         } catch (GameException $e) {
-            $this->assertStringContainsString('spy force is too weak', $e->getMessage());
+            $this->assertEquals($strengthAfterFirst, $this->dominion->spy_strength);
         }
 
-        $this->assertEquals($strengthBefore, $this->dominion->fresh()->spy_strength);
+        $this->assertEquals(1, $this->target->relics()->count());
+    }
+
+    public function testStealRelic_ThiefInventoryFull_ThrowsWithoutCost()
+    {
+        $this->dominion->military_spies = 5000;
+        Relic::factory()->ownedBy($this->dominion)->count(config('relics.inventory_cap'))->create();
+        Relic::factory()->ownedBy($this->target)->create();
+        $strengthBefore = $this->dominion->spy_strength;
+
+        $this->expectException(GameException::class);
+
+        try {
+            $this->espionageActionService->performOperation($this->dominion, 'steal_relic', $this->target);
+        } finally {
+            $this->assertEquals($strengthBefore, $this->dominion->spy_strength);
+        }
+    }
+
+    public function testStealRelic_BotTarget_Throws()
+    {
+        $this->dominion->military_spies = 5000;
+        $this->target->user_id = null;
+
+        $this->expectException(GameException::class);
+
+        $this->espionageActionService->performOperation($this->dominion, 'steal_relic', $this->target);
+    }
+
+    public function testStealRelic_DuringRoundLock_Throws()
+    {
+        $this->round->start_date = now()->subHours(48);
+        $this->round->save();
+        $this->dominion->military_spies = 5000;
+
+        $this->expectException(GameException::class);
+
+        $this->espionageActionService->performOperation($this->dominion, 'steal_relic', $this->target);
+    }
+
+    public function testInfoOp_Find_GrantsRelicAndResetsProgress()
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 5000;
+        RelicTracking::create(['dominion_id' => $this->dominion->id, 'progress' => 10]);
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
+
+        $this->assertTrue($result['success']);
+        $relic = $this->dominion->relics()->first();
+        $this->assertNotNull($relic);
+        $this->assertEquals(Relic::SOURCE_INFO_OP, $relic->source);
+        $this->assertStringContainsString($relic->name, $result['message']);
+        $this->assertEquals(0, RelicTracking::where('dominion_id', $this->dominion->id)->value('progress'));
+    }
+
+    public function testInfoOp_RepeatOpOnFreshIntel_DoesNotRoll()
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 5000;
+
+        $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
+        $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
+
+        $this->assertEquals(1, $this->dominion->relics()->count());
     }
 
     public function testLocateValuables_Disabled_Throws()
@@ -794,6 +922,127 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->expectExceptionMessage("Cannot perform unknown operation 'locate_valuables'");
 
         $this->espionageActionService->performOperation($this->dominion, 'locate_valuables', $this->target);
+    }
+
+    public function testSabotageBoats_WithoutPerk_OutsideWar_Throws()
+    {
+        $this->prepareSabotageBoats();
+
+        $this->expectException(GameException::class);
+
+        $this->espionageActionService->performOperation($this->dominion, 'sabotage_boats', $this->target);
+    }
+
+    public function testSabotageBoats_RoundPerk_OutsideWar_DestroysBoatsWithoutMastery()
+    {
+        $this->prepareSabotageBoats();
+        $this->createRoundPerk(['key' => 'sabotage_boats_black_op', 'value' => '1']);
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'sabotage_boats', $this->target);
+
+        $this->assertTrue($result['success']);
+        $this->assertLessThan(1000, $this->target->resource_boats);
+        $this->assertEquals(0, $this->dominion->spy_mastery);
+    }
+
+    public function testSabotageBoats_HeroPerk_OutsideWar_DestroysBoats()
+    {
+        $this->prepareSabotageBoats();
+
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('shadow')->create();
+        $upgrade = HeroUpgrade::create([
+            'key' => 'test_sabotage_boats_black_op',
+            'name' => 'Test Upgrade',
+            'level' => 2,
+            'type' => 'item',
+            'icon' => 'ra-anchor',
+            'classes' => [],
+            'active' => true,
+        ]);
+        $upgrade->perks()->create(['key' => 'sabotage_boats_black_op', 'value' => '1']);
+        HeroHeroUpgrade::create(['hero_id' => $hero->id, 'hero_upgrade_id' => $upgrade->id]);
+        $this->dominion->load('hero');
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'sabotage_boats', $this->target);
+
+        $this->assertTrue($result['success']);
+        $this->assertLessThan(1000, $this->target->resource_boats);
+    }
+
+    public function testSabotageBoats_RoundPerkForOtherAlignment_OutsideWar_Throws()
+    {
+        $this->prepareSabotageBoats();
+        $otherAlignment = ($this->dominion->race->alignment === 'good' ? 'evil' : 'good');
+        $this->createRoundPerk(['key' => 'sabotage_boats_black_op', 'value' => '1', 'alignment' => $otherAlignment]);
+
+        $this->expectException(GameException::class);
+
+        $this->espionageActionService->performOperation($this->dominion, 'sabotage_boats', $this->target);
+    }
+
+    public function testSabotageBoats_ExpiredRoundPerk_OutsideWar_Throws()
+    {
+        $this->prepareSabotageBoats();
+        $this->createRoundPerk(['key' => 'sabotage_boats_black_op', 'value' => '1', 'until_day' => 1]);
+
+        $this->expectException(GameException::class);
+
+        $this->espionageActionService->performOperation($this->dominion, 'sabotage_boats', $this->target);
+    }
+
+    public function testSabotageBoats_RoundPerk_AtWar_GainsMastery()
+    {
+        $this->prepareSabotageBoats();
+        $this->createRoundPerk(['key' => 'sabotage_boats_black_op', 'value' => '1']);
+        RealmWar::create([
+            'source_realm_id' => $this->dominion->realm_id,
+            'target_realm_id' => $this->target->realm_id,
+        ]);
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'sabotage_boats', $this->target);
+
+        $this->assertTrue($result['success']);
+        $this->assertGreaterThan(0, $this->dominion->spy_mastery);
+    }
+
+    public function testSabotageBoats_RoundPerk_MovesToBlackOperations()
+    {
+        $espionageCalculator = app(EspionageCalculator::class);
+
+        $this->assertContains('sabotage_boats', $espionageCalculator->getWarOperations($this->dominion)->pluck('key'));
+        $this->assertNotContains('sabotage_boats', $espionageCalculator->getBlackOperations($this->dominion)->pluck('key'));
+
+        $this->createRoundPerk(['key' => 'sabotage_boats_black_op', 'value' => '1']);
+
+        $this->assertNotContains('sabotage_boats', $espionageCalculator->getWarOperations($this->dominion)->pluck('key'));
+        $this->assertContains('sabotage_boats', $espionageCalculator->getBlackOperations($this->dominion)->pluck('key'));
+        $this->assertContains('assassinate_draftees', $espionageCalculator->getBlackOperations($this->dominion)->pluck('key'));
+    }
+
+    /**
+     * Helper: a successful Sabotage Boats setup against a target with unprotected boats.
+     */
+    protected function prepareSabotageBoats(): void
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->military_spies = 5000;
+        $this->dominion->spy_mastery = 0;
+        $this->target->military_spies = 5000;
+        $this->target->resource_boats = 1000;
+        $this->target->building_dock = 0;
+    }
+
+    /**
+     * Helper: adds a round perk and reloads it onto the attacker's round.
+     *
+     * @param array<string, mixed> $attributes
+     */
+    protected function createRoundPerk(array $attributes): void
+    {
+        app(RoundPerkService::class)->create($this->round, $attributes);
+        $this->dominion->round->load('perks');
     }
 
     /**
@@ -820,5 +1069,13 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
             + $dominion->land_swamp
             + $dominion->land_forest
             + $dominion->land_water;
+    }
+
+    /**
+     * The daily raw ops experience cap of the Shadow heroes these tests use.
+     */
+    protected function shadowOpsXpCap(): int
+    {
+        return app(HeroCalculator::class)->getDailyOpsXpCap(Hero::factory()->ofClass('shadow')->make());
     }
 }

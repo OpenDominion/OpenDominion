@@ -28,6 +28,7 @@ use OpenDominion\Calculators\Dominion\PopulationCalculator;
 use OpenDominion\Calculators\Dominion\PrestigeCalculator;
 use OpenDominion\Calculators\Dominion\ProductionCalculator;
 use OpenDominion\Calculators\Dominion\RangeCalculator;
+use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Calculators\Dominion\SpellCalculator;
 use OpenDominion\Calculators\NetworthCalculator;
 use OpenDominion\Calculators\RaidCalculator;
@@ -144,6 +145,7 @@ class AppServiceProvider extends AbstractServiceProvider
         $this->app->singleton(PrestigeCalculator::class);
         $this->app->singleton(ProductionCalculator::class);
         $this->app->singleton(RangeCalculator::class);
+        $this->app->singleton(ShipCalculator::class);
         $this->app->singleton(SpellCalculator::class);
 
         // Dominion Action Calculators

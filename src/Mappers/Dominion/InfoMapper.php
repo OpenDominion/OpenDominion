@@ -9,6 +9,7 @@ use OpenDominion\Calculators\Dominion\ImprovementCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
+use OpenDominion\Calculators\Dominion\RelicCalculator;
 use OpenDominion\Calculators\Dominion\SpellCalculator;
 use OpenDominion\Calculators\NetworthCalculator;
 use OpenDominion\Helpers\BuildingHelper;
@@ -16,6 +17,7 @@ use OpenDominion\Helpers\HeroHelper;
 use OpenDominion\Helpers\ImprovementHelper;
 use OpenDominion\Helpers\LandHelper;
 use OpenDominion\Models\Dominion;
+use OpenDominion\Models\Relic;
 use OpenDominion\Services\Dominion\QueueService;
 
 class InfoMapper
@@ -101,6 +103,9 @@ class InfoMapper
                 $dominion,
                 'resource_boats'
             ),
+            // Ships away are used up, so only ships at home are revealed
+            'resource_ships' => $dominion->resource_ships,
+            'resource_warships' => $dominion->resource_warships,
 
             'morale' => $dominion->morale,
             'military_draftees' => null,
@@ -387,38 +392,74 @@ class InfoMapper
         return $techs;
     }
 
+    /**
+     * The hero as Disclosure and the realm advisor show it. Snapshots stored before the class
+     * rework have `inactive_classes` and a single `bonus` instead of `skills` and `renown`.
+     *
+     * @return array<int, array{name: string, class: ?string, level: float, experience: int, next_level_xp: int, renown: int, skills: array<int, array{key: string, rank: int, bonus: float}>, upgrades: array<string, string>, relics: array}>
+     */
     public function mapHeroes(Dominion $dominion): array
     {
-        if (!$dominion->hero) {
+        $hero = $dominion->hero;
+
+        if (!$hero) {
             return [];
         }
+        $hero->setRelation('dominion', $dominion);
 
-        $inactiveClasses = [];
-        foreach (collect($dominion->hero->class_data)->sortByDesc('experience') as $inactiveClass) {
-            if ($dominion->hero->class == $inactiveClass['key']) {
-                continue;
+        $skills = [];
+        foreach ($this->heroHelper->getSkills() as $skill) {
+            $rank = $this->heroCalculator->getSkillRank($hero, $skill['key']);
+            if ($rank > 0) {
+                $skills[] = [
+                    'key' => $skill['key'],
+                    'rank' => $rank,
+                    'bonus' => $this->heroCalculator->getPassiveBonus($hero, $skill['perk_type']),
+                ];
             }
-            $inactiveClasses[] = [
-                'key' => $inactiveClass['key'],
-                'level' => $this->heroCalculator->getExperienceLevel($inactiveClass['experience']),
-                'experience' => $inactiveClass['experience'],
-                'bonus' => $this->heroCalculator->getPassiveBonus($dominion->hero, $inactiveClass['perk_type']),
-            ];
         }
-        $currentPerkType = $this->heroHelper->getPassivePerkType($dominion->hero->class);
+        usort($skills, fn (array $a, array $b) => $b['rank'] <=> $a['rank']);
 
         return [
             [
-                'name' => $dominion->hero->name,
-                'class' => $dominion->hero->class,
-                'level' => $this->heroCalculator->getHeroLevel($dominion->hero),
-                'experience' => rfloor($dominion->hero->experience),
-                'next_level_xp' => $this->heroCalculator->getNextLevelXP($dominion->hero),
-                'bonus' => $this->heroCalculator->getPassiveBonus($dominion->hero, $currentPerkType),
-                'upgrades' => $dominion->hero->upgrades->pluck('name', 'key')->all(),
-                'inactive_classes' => $inactiveClasses,
+                'name' => $hero->name,
+                'class' => $hero->class,
+                'level' => $this->heroCalculator->getHeroLevel($hero),
+                'experience' => rfloor($hero->experience),
+                'next_level_xp' => $this->heroCalculator->getNextLevelXP($hero),
+                'renown' => (int) floor($this->heroCalculator->getAvailableRenown($hero)),
+                'skills' => $skills,
+                'upgrades' => $hero->upgrades->pluck('name', 'key')->all(),
+                'relics' => $this->mapRelics($dominion),
             ]
         ];
+    }
+
+    /**
+     * Every relic the dominion holds, for Disclosure and the realm advisor. Value is the
+     * current market value, or null for bound relics, which can't be sold.
+     *
+     * @return array<int, array{name: string, category: string, rarity: string, equipped: bool, listed: bool, bound: bool, value: int|null}>
+     */
+    public function mapRelics(Dominion $dominion): array
+    {
+        $relicCalculator = app(RelicCalculator::class);
+        $equippedKeys = (array) ($dominion->hero?->loadout['gear'] ?? []);
+
+        return $dominion->relics()
+            ->held()
+            ->orderByDesc('acquired_at')
+            ->get()
+            ->map(fn (Relic $relic) => [
+                'name' => $relic->name,
+                'category' => $relic->category,
+                'rarity' => $relic->rarity,
+                'equipped' => in_array($relic->loadoutKey(), $equippedKeys, true),
+                'listed' => $relic->is_listed,
+                'bound' => $relic->is_bound,
+                'value' => $relic->is_bound || $relic->isTreasureMap() ? null : $relicCalculator->getMarketPrice($relic),
+            ])
+            ->all();
     }
 
     public function mapResources(Dominion $dominion): array
@@ -427,6 +468,11 @@ class InfoMapper
 
         $this->queueService->getInvasionQueue($dominion)->each(static function ($row) use (&$data) {
             if (!starts_with($row->resource, 'resource_') && $row->resource !== 'prestige') {
+                return; // continue
+            }
+
+            // Ships away are used up and retired on return, so they never arrive
+            if (in_array($row->resource, ['resource_ships', 'resource_warships'], true)) {
                 return; // continue
             }
 

@@ -33,6 +33,9 @@
             ];
         @endphp
         @foreach ($buildingHelper->getBuildingTypes() as $buildingType)
+            @if (!array_get($data, "constructing.{$buildingType}") && $buildingHelper->isBuildingDisabledInRound($buildingType, $selectedDominion))
+                @continue
+            @endif
             <tr>
                 <td>{{ $buildingHelper->getBuildingName($buildingType) }}</td>
                 @for ($i = 1; $i <= 12; $i++)

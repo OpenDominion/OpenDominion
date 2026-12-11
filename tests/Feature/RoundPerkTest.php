@@ -7,11 +7,13 @@ use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Calculators\Dominion\ImprovementCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Calculators\Dominion\ProductionCalculator;
+use OpenDominion\Helpers\RoundPerkHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Race;
 use OpenDominion\Models\RealmWar;
 use OpenDominion\Models\Round;
 use OpenDominion\Models\RoundPerk;
+use OpenDominion\Services\Dominion\QueueService;
 use OpenDominion\Services\RoundPerkService;
 use OpenDominion\Tests\AbstractTestCase;
 
@@ -285,6 +287,97 @@ class RoundPerkTest extends AbstractTestCase
         $this->assertEqualsWithDelta($baseline + 150, $productionCalculator->getPlatinumProductionRaw($this->goodDominion), 0.0001);
     }
 
+    public function testUnprotectedBoatPlatinumPerkIncreasesRawPlatinumPerUnprotectedBoat(): void
+    {
+        $this->goodDominion->building_dock = 0;
+        $this->goodDominion->resource_boats = 100;
+        $productionCalculator = app(ProductionCalculator::class);
+        $baseline = $productionCalculator->getPlatinumProductionRaw($this->goodDominion);
+
+        $this->createPerk(['key' => 'unprotected_boat_platinum_production', 'value' => '0.5']);
+
+        $this->assertEqualsWithDelta($baseline + 50, $productionCalculator->getPlatinumProductionRaw($this->goodDominion), 0.0001);
+    }
+
+    public function testUnprotectedBoatPlatinumPerkAddsNothingInRoyalGuard(): void
+    {
+        $this->goodDominion->building_dock = 0;
+        $this->goodDominion->resource_boats = 100;
+        $this->goodDominion->royal_guard_active_at = now()->subHour();
+        $productionCalculator = app(ProductionCalculator::class);
+        $baseline = $productionCalculator->getPlatinumProductionRaw($this->goodDominion);
+
+        $this->createPerk(['key' => 'unprotected_boat_platinum_production', 'value' => '0.5']);
+
+        $this->assertEqualsWithDelta($baseline, $productionCalculator->getPlatinumProductionRaw($this->goodDominion), 0.0001);
+    }
+
+    public function testUnprotectedBoatPlatinumPerkAddsNothingInEliteGuard(): void
+    {
+        $this->goodDominion->building_dock = 0;
+        $this->goodDominion->resource_boats = 100;
+        $this->goodDominion->royal_guard_active_at = now()->subDay();
+        $this->goodDominion->elite_guard_active_at = now()->subHour();
+        $productionCalculator = app(ProductionCalculator::class);
+        $baseline = $productionCalculator->getPlatinumProductionRaw($this->goodDominion);
+
+        $this->createPerk(['key' => 'unprotected_boat_platinum_production', 'value' => '0.5']);
+
+        $this->assertEqualsWithDelta($baseline, $productionCalculator->getPlatinumProductionRaw($this->goodDominion), 0.0001);
+    }
+
+    public function testUnprotectedBoatPlatinumPerkStillAppliesToGuardApplicants(): void
+    {
+        $this->goodDominion->building_dock = 0;
+        $this->goodDominion->resource_boats = 100;
+        $this->goodDominion->royal_guard_active_at = now()->addHours(5);
+        $productionCalculator = app(ProductionCalculator::class);
+        $baseline = $productionCalculator->getPlatinumProductionRaw($this->goodDominion);
+
+        $this->createPerk(['key' => 'unprotected_boat_platinum_production', 'value' => '0.5']);
+
+        $this->assertEqualsWithDelta($baseline + 50, $productionCalculator->getPlatinumProductionRaw($this->goodDominion), 0.0001);
+    }
+
+    public function testUnprotectedBoatsIncludeBoatsReturningFromInvasion(): void
+    {
+        $this->goodDominion->building_dock = 0;
+        $this->goodDominion->resource_boats = 100;
+        app(QueueService::class)->queueResources('invasion', $this->goodDominion, ['resource_boats' => 40], 6);
+        $this->goodDominion->load('queues');
+        $productionCalculator = app(ProductionCalculator::class);
+        $baseline = $productionCalculator->getPlatinumProductionRaw($this->goodDominion);
+
+        $this->createPerk(['key' => 'unprotected_boat_platinum_production', 'value' => '0.5']);
+
+        $this->assertEqualsWithDelta(140, $productionCalculator->getUnprotectedBoats($this->goodDominion), 0.0001);
+        $this->assertEqualsWithDelta($baseline + 70, $productionCalculator->getPlatinumProductionRaw($this->goodDominion), 0.0001);
+    }
+
+    public function testUnprotectedBoatsSubtractBoatsProtectedByDocks(): void
+    {
+        $this->goodDominion->building_dock = 20;
+        $this->goodDominion->resource_boats = 100;
+        $productionCalculator = app(ProductionCalculator::class);
+        $boatsProtected = app(MilitaryCalculator::class)->getBoatsProtected($this->goodDominion);
+
+        $this->assertGreaterThan(0, $boatsProtected);
+        $this->assertEqualsWithDelta(100 - $boatsProtected, $productionCalculator->getUnprotectedBoats($this->goodDominion), 0.0001);
+    }
+
+    public function testUnprotectedBoatPlatinumPerkAddsNothingWhenAllBoatsAreProtected(): void
+    {
+        $this->goodDominion->building_dock = 100;
+        $this->goodDominion->resource_boats = 50;
+        $productionCalculator = app(ProductionCalculator::class);
+        $baseline = $productionCalculator->getPlatinumProductionRaw($this->goodDominion);
+
+        $this->createPerk(['key' => 'unprotected_boat_platinum_production', 'value' => '0.5']);
+
+        $this->assertEquals(0, $productionCalculator->getUnprotectedBoats($this->goodDominion));
+        $this->assertEqualsWithDelta($baseline, $productionCalculator->getPlatinumProductionRaw($this->goodDominion), 0.0001);
+    }
+
     public function testFarmFoodPerkIncreasesRawFoodPerFarm(): void
     {
         $this->goodDominion->building_farm = 10;
@@ -294,6 +387,16 @@ class RoundPerkTest extends AbstractTestCase
         $this->createPerk(['key' => 'farm_food_production_raw', 'value' => '20']);
 
         $this->assertEqualsWithDelta($baseline + 200, $productionCalculator->getFoodProductionRaw($this->goodDominion), 0.0001);
+    }
+
+    public function testFlagPerkValueIsNotShownAsANumber(): void
+    {
+        $perk = $this->createPerk(['key' => 'sabotage_boats_black_op', 'value' => '1']);
+        $roundPerkHelper = app(RoundPerkHelper::class);
+
+        $this->assertContains('sabotage_boats_black_op', $roundPerkHelper->getFlagPerkKeys());
+        $this->assertStringNotContainsString('+1', $roundPerkHelper->getPerkValueHtml($perk));
+        $this->assertStringNotContainsString('+1', $roundPerkHelper->getPerkValueHtml($perk, false));
     }
 
     public function testServiceReportsStatusForEachPerk(): void

@@ -196,8 +196,9 @@
                 if (exact) return exact.key;
 
                 var ignoredWords = new Set([
-                    'bonus', 'build', 'cast', 'construct', 'construction', 'daily', 'db', 'draft', 'exploration',
-                    'explore', 'recruit', 'release', 'rezone', 'rezoning', 'set', 'spell', 'to', 'train', 'training', 'zone'
+                    'all', 'bank', 'bonus', 'build', 'cast', 'construct', 'construction', 'convert', 'daily', 'db', 'draft',
+                    'exchange', 'exploration', 'explore', 'for', 'improve', 'in', 'into', 'invest', 'recruit', 'release',
+                    'rezone', 'rezoning', 'sell', 'set', 'spell', 'to', 'trade', 'train', 'training', 'zone'
                 ]);
                 var inputTokens = normalizedWords(text).filter(function (token) {
                     return token.length >= 2 && !ignoredWords.has(token) && !/^\d+$/.test(token);
@@ -215,7 +216,9 @@
                 var text = value.trim().toLowerCase();
                 if (!text) return null;
                 var action = null;
-                if (/\b(rezone|rezoning|zone)\b/.test(text)) action = 'rezone';
+                if (/\b(invest|improve)\b/.test(text)) action = 'invest';
+                else if (/\b(exchange|bank|trade|sell|convert)\b/.test(text)) action = 'bank';
+                else if (/\b(rezone|rezoning|zone)\b/.test(text)) action = 'rezone';
                 else if (/\b(construct|construction|build)\b/.test(text)) action = 'construct';
                 else if (/\b(train|training|recruit)\b/.test(text)) action = 'train';
                 else if (/\b(explore|exploration)\b/.test(text)) action = 'explore';
@@ -225,9 +228,19 @@
                 else if (/\b(db|bonus|daily|plat|platinum)\b/.test(text)) action = 'daily_bonus';
                 if (!action) return null;
 
-                var amountMatch = text.match(/\b(\d{1,5})\b/);
-                var parsed = {action: action, key: null, key2: null, amount: amountMatch ? Number(amountMatch[1]) : null};
-                if (action === 'rezone') {
+                var amountMatch = isResourceAction(action)
+                    ? text.match(/\b(\d{1,3}(?:,\d{3})+|\d{1,9})\b/)
+                    : text.match(/\b(\d{1,5})\b/);
+                var parsed = {action: action, key: null, key2: null, amount: amountMatch ? Number(amountMatch[1].replace(/,/g, '')) : null};
+                if (action === 'bank') {
+                    var sides = text.split(/\s+(?:for|to|into)\s+/, 2);
+                    parsed.key = findMention(quickFillOptions.bankSources, sides[0]);
+                    parsed.key2 = findMention(quickFillOptions.bankTargets, sides[1] || '');
+                } else if (action === 'invest') {
+                    var parts = text.split(/\s+(?:in|into)\s+/, 2);
+                    parsed.key = findMention(quickFillOptions.investResources, parts[0]);
+                    parsed.key2 = findMention(quickFillOptions.improvements, parts[1] || '');
+                } else if (action === 'rezone') {
                     var zones = text.split(/\s+to\s+/, 2);
                     parsed.key = findMention(quickFillOptions.landTypes, zones[0]);
                     parsed.key2 = findMention(quickFillOptions.landTypes, zones[1] || '');
@@ -239,12 +252,22 @@
                 return parsed;
             }
 
+            function isResourceAction(action) {
+                return action === 'bank' || action === 'invest';
+            }
+
             function missingQuickFillFields(parsed) {
                 var missing = [];
-                if (['train', 'construct', 'explore', 'spell', 'daily_bonus', 'rezone'].includes(parsed.action) && !parsed.key) missing.push('selection');
+                if (['train', 'construct', 'explore', 'spell', 'daily_bonus', 'rezone', 'bank', 'invest'].includes(parsed.action) && !parsed.key) missing.push('selection');
                 if (parsed.action === 'rezone' && !parsed.key2) missing.push('target land type');
-                if (!['spell', 'daily_bonus'].includes(parsed.action) && parsed.amount === null) missing.push('amount');
+                if (parsed.action === 'bank' && !parsed.key2) missing.push('target resource');
+                if (parsed.action === 'invest' && !parsed.key2) missing.push('improvement');
+                if (!['spell', 'daily_bonus', 'bank', 'invest'].includes(parsed.action) && parsed.amount === null) missing.push('amount');
                 return missing;
+            }
+
+            function resourceAmountLabel(amount) {
+                return amount ? amount.toLocaleString() : 'all';
             }
 
             function optionLabel(options, key) {
@@ -260,13 +283,16 @@
                 if (parsed.action === 'spell') return 'Cast ' + optionLabel(quickFillOptions.spells, parsed.key);
                 if (parsed.action === 'release') return 'Release ' + parsed.amount + ' draftees';
                 if (parsed.action === 'draft_rate') return 'Set draft rate ' + parsed.amount + '%';
+                if (parsed.action === 'bank') return 'Exchange ' + resourceAmountLabel(parsed.amount) + ' ' + optionLabel(quickFillOptions.bankSources, parsed.key) + ' for ' + optionLabel(quickFillOptions.bankTargets, parsed.key2);
+                if (parsed.action === 'invest') return 'Invest ' + resourceAmountLabel(parsed.amount) + ' ' + optionLabel(quickFillOptions.investResources, parsed.key) + ' in ' + optionLabel(quickFillOptions.improvements, parsed.key2);
                 return 'Daily bonus ' + optionLabel(quickFillOptions.bonuses, parsed.key);
             }
 
             function targetWords(value) {
                 var ignored = new Set([
-                    'bonus', 'build', 'cast', 'construct', 'construction', 'daily', 'db', 'draft', 'exploration',
-                    'explore', 'recruit', 'release', 'rezone', 'rezoning', 'set', 'spell', 'to', 'train', 'training', 'zone'
+                    'all', 'bank', 'bonus', 'build', 'cast', 'construct', 'construction', 'convert', 'daily', 'db', 'draft',
+                    'exchange', 'exploration', 'explore', 'for', 'improve', 'in', 'into', 'invest', 'recruit', 'release',
+                    'rezone', 'rezoning', 'sell', 'set', 'spell', 'to', 'trade', 'train', 'training', 'zone'
                 ]);
                 return normalizedWords(value).filter(function (word) { return !ignored.has(word); });
             }
@@ -302,6 +328,27 @@
                     phrases = ['release ' + parsed.amount];
                 } else if (parsed.action === 'draft_rate' && parsed.amount !== null) {
                     phrases = ['draft ' + parsed.amount];
+                } else if (parsed.action === 'bank') {
+                    var bankAmount = parsed.amount === null ? 'all ' : parsed.amount + ' ';
+                    var bankSources = parsed.key
+                        ? quickFillOptions.bankSources.filter(function (option) { return option.key === parsed.key; })
+                        : quickFillOptions.bankSources;
+                    bankSources.forEach(function (sourceOption) {
+                        quickFillOptions.bankTargets.forEach(function (targetOption) {
+                            if (sourceOption.key === targetOption.key) return;
+                            phrases.push('exchange ' + bankAmount + sourceOption.label.toLowerCase() + ' for ' + targetOption.label.toLowerCase());
+                        });
+                    });
+                } else if (parsed.action === 'invest') {
+                    var investAmount = parsed.amount === null ? 'all ' : parsed.amount + ' ';
+                    var investResources = parsed.key
+                        ? quickFillOptions.investResources.filter(function (option) { return option.key === parsed.key; })
+                        : quickFillOptions.investResources;
+                    investResources.forEach(function (resourceOption) {
+                        quickFillOptions.improvements.forEach(function (improvementOption) {
+                            phrases.push('invest ' + investAmount + resourceOption.label.toLowerCase() + ' in ' + improvementOption.label.toLowerCase());
+                        });
+                    });
                 }
                 return phrases.filter(function (phrase) { return matchesTarget(phrase, value); }).map(function (phrase) {
                     return {phrase: phrase, source: source};
@@ -311,7 +358,7 @@
             function quickFillValidity(phrase) {
                 var parsed = parseQuickFill(phrase);
                 var valid = parsed && missingQuickFillFields(parsed).length === 0;
-                if (valid && parsed.action === 'rezone' && parsed.key === parsed.key2) valid = false;
+                if (valid && ['rezone', 'bank'].includes(parsed.action) && parsed.key === parsed.key2) valid = false;
                 return {valid: Boolean(valid), parsed: parsed};
             }
 
@@ -421,7 +468,7 @@
                     actionSelect.val(parsed.action);
                     toggleDropdowns(parsed.action);
                     if (parsed.key) container.find('.action-options.' + parsed.action + ' select[name=key]').val(parsed.key);
-                    if (parsed.key2) container.find('.action-options.rezone select[name=key2]').val(parsed.key2);
+                    if (parsed.key2) container.find('.action-options.' + parsed.action + ' select[name=key2]').val(parsed.key2);
                     if (parsed.amount !== null) container.find('input[name=amount]').val(parsed.amount);
                     var missing = missingQuickFillFields(parsed);
                     status.textContent = missing.length

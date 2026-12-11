@@ -5,6 +5,8 @@
         'construct' => 'Construct Buildings',
         'explore' => 'Explore Land',
         'rezone' => 'Rezone Land',
+        'invest' => 'Invest Castle',
+        'bank' => 'Exchange Resources',
         'spell' => 'Cast Spell',
         'release' => 'Release Draftees',
         'draft_rate' => 'Set Draft Rate',

@@ -43,7 +43,7 @@ units:
       platinum: 725
       ore: 525
     power:
-      offense: 7
+      offense: 6.5
       defense: 3
     perks:
-      offense_staggered_land_range: 85;0.5
+      offense_staggered_land_range: 75;1

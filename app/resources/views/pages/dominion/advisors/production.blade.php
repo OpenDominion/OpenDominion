@@ -139,6 +139,31 @@
                                             @endif
                                         </td>
                                     </tr>
+                                    @php $shipCalculator = app(\OpenDominion\Calculators\Dominion\ShipCalculator::class); @endphp
+                                    @if ($shipCalculator->showTreasureShips($target))
+                                        <tr>
+                                            <td>Treasure ships readied:</td>
+                                            <td>
+                                                @if ($shipProduction = $shipCalculator->getTreasureShipsReadiedPerHour($target))
+                                                    <span class="text-green">+{{ number_format($shipProduction, 3) }}</span>
+                                                @else
+                                                    0
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endif
+                                    @if ($shipCalculator->showWarships($target))
+                                        <tr>
+                                            <td>Warships readied:</td>
+                                            <td>
+                                                @if ($warshipProduction = $shipCalculator->getWarshipsReadiedPerHour($target))
+                                                    <span class="text-green">+{{ number_format($warshipProduction, 3) }}</span>
+                                                @else
+                                                    0
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endif
                                 </tbody>
                             </table>
                         </div>
@@ -502,6 +527,32 @@
                                     <td>--</td>
                                     <td>--</td>
                                 </tr>
+                                @if ($target->stat_total_ship_production > 0)
+                                    <tr>
+                                        <td>Treasure ships</td>
+                                        <td>{{ number_format($target->stat_total_ship_production) }}</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                    </tr>
+                                @endif
+                                @if ($target->stat_total_warship_production > 0)
+                                    <tr>
+                                        <td>Warships</td>
+                                        <td>{{ number_format($target->stat_total_warship_production) }}</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                        <td>--</td>
+                                    </tr>
+                                @endif
                             </tbody>
                         </table>
                     </div>

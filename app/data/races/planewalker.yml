@@ -10,8 +10,7 @@ converter_difficulty: 3
 overall_difficulty: 3
 home_land_type: cavern
 perks:
-  home_housing: -5
-  barracks_housing: -10
+  housing_disabled: 1
 units:
   - name: Elemental
     cost:

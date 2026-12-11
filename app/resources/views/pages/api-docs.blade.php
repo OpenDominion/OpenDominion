@@ -425,6 +425,14 @@
                             <code>ops.barracks_spy</code> and incoming land in <code>ops.land_spy</code>.
                         </li>
                         <li>
+                            <code>resources.ships</code> counts treasure ships at home and <code>resources.warships</code>
+                            warships at home. Ships sent on a treasure hunt or to war never return, so they are never listed as returning.
+                            <code>hourly.production.ships</code> and <code>hourly.production.warships</code> are ships readied per hour,
+                            which stop at 1 ship per factory or shipyard (counting ships at home only); factories beyond
+                            {{ \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_FACTORY_PERCENTAGE }}% and shipyards beyond
+                            {{ \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_SHIPYARD_PERCENTAGE }}% of total land ready no ships.
+                        </li>
+                        <li>
                             <code>military</code> counts units at home only. Units returning from invasion or in
                             training are listed under <code>barracks_spy</code> in <code>ops</code> instead.
                         </li>
@@ -459,7 +467,7 @@
             },
             "resources": {
                 "platinum": 523000, "food": 180000, "lumber": 41000, "mana": 92000,
-                "ore": 60000, "gems": 15000, "tech": 3400, "boats": 112.5
+                "ore": 60000, "gems": 15000, "tech": 3400, "boats": 112.5, "ships": 12.25, "warships": 4.5
             },
             "returning": {
                 "platinum": {"9": 42000},
@@ -483,12 +491,12 @@
                 "home": 250, "alchemy": 120, "farm": 90, "smithy": 60, "masonry": 100,
                 "ore_mine": 80, "gryphon_nest": 150, "tower": 110, "wizard_guild": 40, "temple": 60,
                 "diamond_mine": 200, "school": 70, "lumberyard": 60, "factory": 30,
-                "guard_tower": 150, "shrine": 20, "barracks": 250, "dock": 200
+                "guard_tower": 150, "shrine": 20, "barracks": 250, "dock": 200, "shipyard": 0
             },
             "hourly": {
                 "production": {
                     "platinum": 18500, "food": 6200, "lumber": 900, "mana": 3100,
-                    "ore": 1500, "gems": 2400, "tech": 140, "boats": 1.25
+                    "ore": 1500, "gems": 2400, "tech": 140, "boats": 1.25, "ships": 0.5, "warships": 0.25
                 },
                 "consumption": {"food": 5400},
                 "decay": {"food": 180, "lumber": 410, "mana": 1840},

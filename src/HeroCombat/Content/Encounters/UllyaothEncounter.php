@@ -37,7 +37,7 @@ class UllyaothEncounter extends AbstractEncounter
         ];
     }
 
-    public function playerGrants(CombatantState $player, array $heroClasses): array
+    public function playerGrants(CombatantState $player, array $heroSkills, ?string $heroClass): array
     {
         return ['titan_spear'];
     }

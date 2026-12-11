@@ -9,6 +9,7 @@ use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Round;
 use OpenDominion\Services\Dominion\AutomationService;
 use OpenDominion\Tests\AbstractBrowserKitTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class AutomationServiceTest extends AbstractBrowserKitTestCase
 {
@@ -338,6 +339,71 @@ class AutomationServiceTest extends AbstractBrowserKitTestCase
         ]);
     }
 
+    public function testItSchedulesResourceExchangesAndInvestments(): void
+    {
+        $currentTick = $this->round->getTick();
+        $exchange = $this->automationAction('bank', 'resource_ore', 250000, 'resource_platinum');
+        $investment = $this->automationAction('invest', 'gems', null, 'keep');
+
+        $this->automationService->setConfig($this->dominion, ['tick' => $currentTick + 1, 'value' => $exchange]);
+        $this->automationService->setConfig($this->dominion, ['tick' => $currentTick + 1, 'value' => $investment]);
+
+        $this->dominion->refresh();
+        $this->assertSame([$currentTick + 1 => [$exchange, $investment]], $this->dominion->ai_config);
+        $this->assertTrue($this->dominion->ai_enabled);
+    }
+
+    public static function invalidResourceActionProvider(): array
+    {
+        return [
+            'bank selling food' => ['bank', 'resource_food', 'resource_platinum', 100],
+            'bank buying gems' => ['bank', 'resource_platinum', 'resource_gems', 100],
+            'bank same resource' => ['bank', 'resource_ore', 'resource_ore', 100],
+            'bank unknown source' => ['bank', 'resource_boats', 'resource_platinum', 100],
+            'bank missing target' => ['bank', 'resource_ore', null, 100],
+            'bank negative amount' => ['bank', 'resource_ore', 'resource_platinum', -5],
+            'invest food' => ['invest', 'food', 'keep', 100],
+            'invest prefixed resource' => ['invest', 'resource_gems', 'keep', 100],
+            'invest unknown improvement' => ['invest', 'gems', 'moat', 100],
+            'invest negative amount' => ['invest', 'gems', 'keep', -5],
+        ];
+    }
+
+    #[DataProvider('invalidResourceActionProvider')]
+    public function testItRejectsInvalidResourceActions(string $action, ?string $key, ?string $key2, ?int $amount): void
+    {
+        $currentTick = $this->round->getTick();
+
+        try {
+            $this->automationService->setConfig($this->dominion, [
+                'tick' => $currentTick + 1,
+                'value' => $this->automationAction($action, $key, $amount, $key2),
+            ]);
+            $this->fail('Expected the invalid resource action to be rejected.');
+        } catch (GameException $exception) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->dominion->refresh();
+        $this->assertEmpty($this->dominion->ai_config ?? []);
+    }
+
+    public function testResourceActionsUseADailyAutomationSlot(): void
+    {
+        $currentTick = $this->round->getTick();
+        $this->dominion->daily_actions = 1;
+        $this->setConfig([
+            $currentTick + 1 => [$this->automationAction('invest', 'gems', null, 'keep')],
+        ]);
+
+        $this->expectException(GameException::class);
+
+        $this->automationService->setConfig($this->dominion, [
+            'tick' => $currentTick + 2,
+            'value' => $this->automationAction('bank', 'resource_ore', null, 'resource_platinum'),
+        ]);
+    }
+
     protected function setConfig(array $config): void
     {
         $this->dominion->ai_config = $config;
@@ -345,12 +411,12 @@ class AutomationServiceTest extends AbstractBrowserKitTestCase
         $this->dominion->save();
     }
 
-    protected function automationAction(string $action, ?string $key = null, ?int $amount = null): array
+    protected function automationAction(string $action, ?string $key = null, ?int $amount = null, ?string $key2 = null): array
     {
         return [
             'action' => $action,
             'key' => $key,
-            'key2' => null,
+            'key2' => $key2,
             'amount' => $amount,
         ];
     }

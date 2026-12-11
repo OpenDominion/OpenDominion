@@ -20,9 +20,6 @@ use OpenDominion\Services\NotificationService;
  */
 class HeroBattleOutcomeService
 {
-    /** Flat experience (no multipliers) for a hero's first finished PvP battle each day. */
-    public const DAILY_PVP_EXPERIENCE = 25;
-
     public function __construct(
         protected HeroCalculator $heroCalculator,
         protected RaidCalculator $raidCalculator,
@@ -38,7 +35,7 @@ class HeroBattleOutcomeService
 
         if ($heroBattle->pvp) {
             $this->updateRatings($heroBattle);
-            $this->grantDailyExperience($heroBattle);
+            $this->grantDailyBattleExperience($heroBattle);
             $this->notify($heroBattle);
         }
 
@@ -108,37 +105,34 @@ class HeroBattleOutcomeService
     }
 
     /**
-     * Once per round day, a hero that finishes a PvP battle without running out of time bank
-     * earns a flat amount of experience, win or lose. Round days roll over at the round's
-     * start time, not at midnight. Off unless `heroes.daily_pvp_experience` is set.
+     * Once per round day, a Champion that finishes a PvP battle (queue or tournament) without
+     * running out of time bank earns its class's flat daily experience, win or lose. Round days
+     * roll over at the round's start time, not at midnight. Other classes earn nothing here.
      */
-    protected function grantDailyExperience(HeroBattle $heroBattle): void
+    protected function grantDailyBattleExperience(HeroBattle $heroBattle): void
     {
-        if (!config('heroes.daily_pvp_experience')) {
-            return;
-        }
-
         $round = $heroBattle->round;
         $today = $round->daysInRound();
 
         foreach ($heroBattle->combatants->whereNotNull('hero_id') as $combatant) {
             $hero = $combatant->hero;
-            if ($combatant->time_bank <= 0) {
+            $experience = $this->heroCalculator->getDailyBattleExperience($hero);
+            if ($experience <= 0 || $combatant->time_bank <= 0) {
                 continue;
             }
             if ($hero->last_pvp_reward_at !== null && $round->daysInRound($hero->last_pvp_reward_at) === $today) {
                 continue;
             }
 
-            $hero->experience += self::DAILY_PVP_EXPERIENCE;
+            $hero->experience += $experience;
             $hero->last_pvp_reward_at = now();
             $hero->save();
 
             HeroBattleTurn::record($heroBattle, $heroBattle->current_turn, [
                 (new BattleEvent(EventType::Reward, [
                     'target' => $combatant->id,
-                    'experience' => self::DAILY_PVP_EXPERIENCE,
-                    'reason' => 'daily_pvp',
+                    'experience' => $experience,
+                    'reason' => 'daily_battle',
                 ]))->toArray(),
             ]);
         }

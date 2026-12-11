@@ -14,6 +14,7 @@ use OpenDominion\Models\AbstractModel;
  * @property int $morale
  * @property float $spy_strength
  * @property float $wizard_strength
+ * @property float $relic_search_meter
  * @property int $resource_platinum
  * @property int $resource_food
  * @property int $resource_lumber
@@ -22,6 +23,8 @@ use OpenDominion\Models\AbstractModel;
  * @property int $resource_gems
  * @property int $resource_tech
  * @property float $resource_boats
+ * @property float $resource_ships
+ * @property float $resource_warships
  * @property int $military_draftees
  * @property int $military_unit1
  * @property int $military_unit2
@@ -57,6 +60,7 @@ use OpenDominion\Models\AbstractModel;
  * @property int $building_shrine
  * @property int $building_barracks
  * @property int $building_dock
+ * @property int $building_shipyard
  * @property-read \OpenDominion\Models\Dominion $dominion
  */
 class Tick extends AbstractModel
@@ -69,6 +73,7 @@ class Tick extends AbstractModel
         'morale' => 'integer',
         'spy_strength' => 'float',
         'wizard_strength' => 'float',
+        'relic_search_meter' => 'float',
         'resource_platinum' => 'integer',
         'resource_food' => 'integer',
         'resource_lumber' => 'integer',
@@ -77,6 +82,8 @@ class Tick extends AbstractModel
         'resource_gems' => 'integer',
         'resource_tech' => 'integer',
         'resource_boats' => 'float',
+        'resource_ships' => 'float',
+        'resource_warships' => 'float',
         'military_draftees' => 'integer',
         'military_unit1' => 'integer',
         'military_unit2' => 'integer',
@@ -112,6 +119,7 @@ class Tick extends AbstractModel
         'building_shrine' => 'integer',
         'building_barracks' => 'integer',
         'building_dock' => 'integer',
+        'building_shipyard' => 'integer',
         'starvation_casualties' => 'array',
         'expiring_spells' => 'array',
         'updated_at' => 'datetime',

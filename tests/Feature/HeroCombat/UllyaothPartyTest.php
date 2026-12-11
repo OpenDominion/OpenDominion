@@ -48,12 +48,10 @@ class UllyaothPartyTest extends AbstractBrowserKitTestCase
     protected function dominionWithHero(string $heroName): Dominion
     {
         $dominion = $this->createDominionWithLegacyStats($this->createUser(), $this->round, Race::where('name', 'Human')->firstOrFail(), $this->realm);
-        Hero::create([
+        Hero::factory()->create([
             'dominion_id' => $dominion->id,
             'name' => $heroName,
-            'class' => 'blacksmith',
             'experience' => 2000,
-            'class_data' => [],
         ]);
 
         return $dominion->refresh();

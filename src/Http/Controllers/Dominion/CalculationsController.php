@@ -3,12 +3,15 @@
 namespace OpenDominion\Http\Controllers\Dominion;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use OpenDominion\Calculators\Dominion\ImprovementCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\OpsCalculator;
 use OpenDominion\Calculators\Dominion\PopulationCalculator;
 use OpenDominion\Calculators\Dominion\ProductionCalculator;
+use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Calculators\Dominion\SpellCalculator;
 use OpenDominion\Exceptions\GameException;
 use OpenDominion\Helpers\BuildingHelper;
@@ -199,6 +202,8 @@ class CalculationsController extends AbstractDominionController
             'landCalculator' => app(LandCalculator::class),
             'targetDominion' => $targetDominion,
             'targetInfoOps' => $targetInfoOps,
+            'buildingPrefills' => $this->getBuildingPrefills($targetInfoOps),
+            'shipCalculator' => app(ShipCalculator::class),
             'race' => $race,
             'races' => $races,
             'wonders' => $wonders,
@@ -206,5 +211,62 @@ class CalculationsController extends AbstractDominionController
             'spellHelper' => app(SpellHelper::class),
             'unitHelper' => app(UnitHelper::class),
         ]);
+    }
+
+    /**
+     * Guard Tower, Gryphon Nest and warship percentages for the military calculators, as the target is now
+     * ('current') and once its buildings under construction and incoming land arrive ('incoming').
+     *
+     * @return array<string, array{current: ?float, incoming: ?float}>
+     */
+    protected function getBuildingPrefills(Collection $targetInfoOps): array
+    {
+        $prefills = [
+            'guard_tower' => ['current' => null, 'incoming' => null],
+            'gryphon_nest' => ['current' => null, 'incoming' => null],
+            'warships' => ['current' => null, 'incoming' => null],
+        ];
+
+        if ($targetInfoOps->has('clear_sight')) {
+            $clearSight = $targetInfoOps['clear_sight']->data;
+            $land = Arr::get($clearSight, 'land', 0);
+            if ($land > 0) {
+                $prefills['warships']['current'] = round(floor(Arr::get($clearSight, 'resource_warships', 0)) / $land * 100, 6);
+            }
+        }
+
+        if (!$targetInfoOps->has('survey_dominion')) {
+            return $prefills;
+        }
+
+        $survey = $targetInfoOps['survey_dominion']->data;
+        $totalLand = Arr::get($survey, 'total_land', 0);
+        if ($totalLand <= 0) {
+            return $prefills;
+        }
+
+        $incomingLand = 0;
+        if ($targetInfoOps->has('land_spy')) {
+            foreach (Arr::get($targetInfoOps['land_spy']->data, 'incoming', []) as $amountsByHour) {
+                $incomingLand += array_sum($amountsByHour);
+            }
+        }
+        $totalLandWithIncoming = $totalLand + $incomingLand;
+
+        foreach (['guard_tower', 'gryphon_nest'] as $buildingType) {
+            $buildings = Arr::get($survey, "constructed.{$buildingType}", 0);
+            $buildingsWithIncoming = $buildings + array_sum(Arr::get($survey, "constructing.{$buildingType}", []));
+            $prefills[$buildingType]['current'] = round($buildings / $totalLand * 100, 6);
+            $prefills[$buildingType]['incoming'] = round($buildingsWithIncoming / $totalLandWithIncoming * 100, 6);
+        }
+
+        $shipyardsWithIncoming = Arr::get($survey, 'constructed.shipyard', 0)
+            + array_sum(Arr::get($survey, 'constructing.shipyard', []));
+        $prefills['warships']['incoming'] = round(
+            app(ShipCalculator::class)->getMaxWarshipsPercentage($shipyardsWithIncoming, $totalLandWithIncoming),
+            6
+        );
+
+        return $prefills;
     }
 }

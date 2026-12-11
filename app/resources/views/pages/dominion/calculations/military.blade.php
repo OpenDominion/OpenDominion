@@ -347,20 +347,23 @@
                                     </span>
                                 </div>
                             </div>
-                            <div class="col-3 text-end">
-                                Guard Tower %
-                            </div>
-                            <div class="col-3 text-start">
-                                <input type="number"
-                                        step="any"
-                                        name="calc[guard_tower_percent]"
-                                        class="form-control text-center"
-                                        placeholder="0"
-                                        min="0"
-                                        max="20"
-                                        value="{{ ($targetDominion !== null && $targetInfoOps->has('survey_dominion')) ? round(array_get($targetInfoOps['survey_dominion']->data, "constructed.guard_tower") / array_get($targetInfoOps['survey_dominion']->data, "total_land") * 100, 6) : null }}" />
-                            </div>
+                            @include('partials.dominion.calculations.building-percent-input', [
+                                'field' => ['label' => 'Guard Tower %', 'name' => 'guard_tower_percent', 'max' => 20, 'useIncoming' => false] + $buildingPrefills['guard_tower'],
+                            ])
                         </div>
+
+                        @if ($targetDominion !== null)
+                            <div class="mb-3 row">
+                                <div class="col-12 text-end">
+                                    <div class="checkbox" style="margin: 0px;">
+                                        <label>
+                                            <input type="checkbox" class="use-incoming-buildings" id="defense-use-incoming" style="margin-top: 8px;" />
+                                            Include incoming
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
 
                         @if (isset($wonders['temple_of_the_damned']))
                             <div class="mb-3 row">
@@ -873,6 +876,17 @@
                             </div>
                         </div>
 
+                        @php
+                            $offenseBuildingFields = array_values(array_filter([
+                                !$buildingHelper->isBuildingDisabledInRound('gryphon_nest', $selectedDominion)
+                                    ? ['label' => 'Gryphon Nest %', 'name' => 'gryphon_nest_percent', 'max' => 20, 'useIncoming' => true] + $buildingPrefills['gryphon_nest']
+                                    : null,
+                                $shipCalculator->isWarshipsEnabled($selectedDominion)
+                                    ? ['label' => 'Warships %', 'name' => 'warships_percent', 'max' => null, 'useIncoming' => true] + $buildingPrefills['warships']
+                                    : null,
+                            ]));
+                        @endphp
+
                         <div class="mb-3 row">
                             <div class="col-3 text-end">
                                 War
@@ -884,20 +898,30 @@
                                     <option value="8">+8% Mutual</option>
                                 </select>
                             </div>
-                            <div class="col-3 text-end">
-                                Gryphon Nest %
-                            </div>
-                            <div class="col-3 text-start">
-                                <input type="number"
-                                        step="any"
-                                        name="calc[gryphon_nest_percent]"
-                                        class="form-control text-center"
-                                        placeholder="0"
-                                        min="0"
-                                        max="20"
-                                        value="{{ ($targetDominion !== null && $targetInfoOps->has('survey_dominion')) ? round(array_get($targetInfoOps['survey_dominion']->data, "constructed.gryphon_nest") / array_get($targetInfoOps['survey_dominion']->data, "total_land") * 100, 6) : null }}" />
-                            </div>
+                            @isset($offenseBuildingFields[0])
+                                @include('partials.dominion.calculations.building-percent-input', ['field' => $offenseBuildingFields[0]])
+                            @endisset
                         </div>
+
+                        @foreach (array_slice($offenseBuildingFields, 1) as $field)
+                            <div class="mb-3 row">
+                                <div class="col-6"></div>
+                                @include('partials.dominion.calculations.building-percent-input', ['field' => $field])
+                            </div>
+                        @endforeach
+
+                        @if (!empty($offenseBuildingFields) && $targetDominion !== null)
+                            <div class="mb-3 row">
+                                <div class="col-12 text-end">
+                                    <div class="checkbox" style="margin: 0px;">
+                                        <label>
+                                            <input type="checkbox" class="use-incoming-buildings" id="offense-use-incoming" style="margin-top: 8px;" checked />
+                                            Include incoming
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
 
                         <div class="row">
                             <div class="col-9 text-end">
@@ -1093,6 +1117,15 @@
             var OPTotalElement = $('#op');
             var OPMultiplierElement = $('#op-multiplier');
             var OPRawElement = $('#op-raw');
+
+            $('.use-incoming-buildings').change(function () {
+                var useIncoming = $(this).is(':checked');
+                $(this).closest('form').find('input[data-incoming]').each(function () {
+                    var incoming = $(this).attr('data-incoming');
+                    var value = (useIncoming && incoming !== '') ? incoming : $(this).attr('data-current');
+                    $(this).val(value);
+                });
+            });
 
             $('#calculate-offense-button').click(function (e) {
                 updateUnitOffenseStats();

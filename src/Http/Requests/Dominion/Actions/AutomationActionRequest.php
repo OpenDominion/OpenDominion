@@ -11,12 +11,16 @@ class AutomationActionRequest extends AbstractDominionRequest
      */
     public function rules(): array
     {
+        $amountRule = in_array($this->input('action'), ['bank', 'invest'], true)
+            ? 'nullable|integer|min:0|max:999999999'
+            : 'required_unless:action,spell,action,daily_bonus|nullable|integer|max:99999';
+
         return [
             'tick' => 'required|integer',
-            'action' => 'required|in:construct,daily_bonus,draft_rate,explore,release,rezone,spell,train',
+            'action' => 'required|in:bank,construct,daily_bonus,draft_rate,explore,invest,release,rezone,spell,train',
             'key' => 'required_unless:action,draft_rate,action,release',
-            'key2' => 'required_if:action,rezone',
-            'amount' => 'required_unless:action,spell,action,daily_bonus|nullable|integer|max:99999',
+            'key2' => 'required_if:action,rezone,bank,invest',
+            'amount' => $amountRule,
         ];
     }
 

@@ -192,6 +192,15 @@ amplify_magic:
     self_spell_cost: 100
     self_spell_duration: 50
     invalid_protection: 1
+low_tide:
+  name: Low Tide
+  category: self
+  school: transmutation
+  cost_mana: 2.5
+  cost_strength: 5
+  duration: 12
+  perks:
+    auto_rezone_water_to_home: 80
 crusade:
   name: Crusade
   category: self
@@ -250,7 +259,7 @@ alchemist_flame:
     - firewalker
   perks:
     platinum_production_raw: 12
-    alchemy_improvement_forges_raw: 25
+    alchemy_improvement_forges_raw: 15
 erosion:
   name: Erosion
   category: self
@@ -599,7 +608,7 @@ rejuvenation:
   school: abjuration
   cost_mana: 0
   cost_strength: 0
-  duration: 48
+  duration: 20
   perks:
     enemy_spell_damage: -75
     population_growth: 200
@@ -692,6 +701,7 @@ feast_of_blood:
 martyrdom:
   name: Martyrdom
   category: effect
+  active: false
   school: null
   cost_mana: 0
   cost_strength: 0
@@ -742,3 +752,15 @@ emperors_ire:
   duration: 20
   perks:
     platinum_production: -25
+blustery_gale:
+  name: Blustery Gale
+  category: self
+  school: evocation
+  cost_mana: 5
+  cost_strength: 5
+  duration: 12
+  races:
+    - pirate
+  perks:
+    faster_return: 3
+    casualties_offense: 10

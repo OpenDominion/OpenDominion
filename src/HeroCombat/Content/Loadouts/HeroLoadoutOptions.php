@@ -5,8 +5,8 @@ namespace OpenDominion\HeroCombat\Content\Loadouts;
 use OpenDominion\HeroCombat\Engine\Stats\Stat;
 
 /**
- * Every technique, ability and piece of gear a hero can equip. A class's signature is an
- * ability or a technique gated by that class's level; everything else is gated by combat level.
+ * Every technique, ability and piece of gear a hero can equip. A skill's signature is an
+ * ability or a technique gated by that skill's level; everything else is gated by combat level.
  */
 class HeroLoadoutOptions
 {
@@ -27,21 +27,21 @@ class HeroLoadoutOptions
             new LoadoutOption('shadow_dance', LoadoutSlot::Technique, self::TECHNIQUE_I_LEVEL, 'ra-player-dodge'),
             new LoadoutOption('backstab', LoadoutSlot::Technique, self::TECHNIQUE_I_LEVEL, 'ra-dripping-knife'),
             new LoadoutOption('feint', LoadoutSlot::Technique, self::TECHNIQUE_I_LEVEL, 'ra-spinning-sword'),
-            new LoadoutOption('mending', LoadoutSlot::Technique, HeroClassLoadouts::UNLOCK_CLASS_LEVEL, 'ra-apothecary'),
-            new LoadoutOption('channeling', LoadoutSlot::Technique, HeroClassLoadouts::UNLOCK_CLASS_LEVEL, 'ra-pointy-hat'),
-            new LoadoutOption('hardiness', LoadoutSlot::Technique, HeroClassLoadouts::UNLOCK_CLASS_LEVEL, 'ra-sprout'),
+            new LoadoutOption('mending', LoadoutSlot::Technique, HeroSkillLoadouts::SIGNATURE_RANK, 'ra-apothecary'),
+            new LoadoutOption('channeling', LoadoutSlot::Technique, HeroSkillLoadouts::SIGNATURE_RANK, 'ra-pointy-hat'),
+            new LoadoutOption('hardiness', LoadoutSlot::Technique, HeroSkillLoadouts::SIGNATURE_RANK, 'ra-sprout'),
 
             new LoadoutOption('shield_bash', LoadoutSlot::Technique, self::TECHNIQUE_II_LEVEL, 'ra-round-shield'),
             new LoadoutOption('riposte', LoadoutSlot::Technique, self::TECHNIQUE_II_LEVEL, 'ra-crossed-swords'),
             new LoadoutOption('spellbrand', LoadoutSlot::Technique, self::TECHNIQUE_II_LEVEL, 'ra-focused-lightning'),
             new LoadoutOption('second_wind', LoadoutSlot::Technique, self::TECHNIQUE_II_LEVEL, 'ra-feather-wing'),
 
-            new LoadoutOption('volatile_mixture', LoadoutSlot::Ability, HeroClassLoadouts::UNLOCK_CLASS_LEVEL, 'ra-gold-bar'),
-            new LoadoutOption('fortify', LoadoutSlot::Ability, HeroClassLoadouts::UNLOCK_CLASS_LEVEL, 'ra-quill-ink'),
-            new LoadoutOption('forge', LoadoutSlot::Ability, HeroClassLoadouts::UNLOCK_CLASS_LEVEL, 'ra-anvil'),
-            new LoadoutOption('caltrops', LoadoutSlot::Ability, HeroClassLoadouts::UNLOCK_CLASS_LEVEL, 'ra-hammer'),
-            new LoadoutOption('shadow_strike', LoadoutSlot::Ability, HeroClassLoadouts::UNLOCK_CLASS_LEVEL, 'ra-hood'),
-            new LoadoutOption('combat_analysis', LoadoutSlot::Ability, HeroClassLoadouts::UNLOCK_CLASS_LEVEL, 'ra-graduate-cap'),
+            new LoadoutOption('volatile_mixture', LoadoutSlot::Ability, HeroSkillLoadouts::SIGNATURE_RANK, 'ra-gold-bar'),
+            new LoadoutOption('fortify', LoadoutSlot::Ability, HeroSkillLoadouts::SIGNATURE_RANK, 'ra-quill-ink'),
+            new LoadoutOption('forge', LoadoutSlot::Ability, HeroSkillLoadouts::SIGNATURE_RANK, 'ra-anvil'),
+            new LoadoutOption('caltrops', LoadoutSlot::Ability, HeroSkillLoadouts::SIGNATURE_RANK, 'ra-hammer'),
+            new LoadoutOption('shadow_strike', LoadoutSlot::Ability, HeroSkillLoadouts::SIGNATURE_RANK, 'ra-hood'),
+            new LoadoutOption('combat_analysis', LoadoutSlot::Ability, HeroSkillLoadouts::SIGNATURE_RANK, 'ra-graduate-cap'),
             new LoadoutOption('blade_flurry', LoadoutSlot::Ability, self::UNIVERSAL_ABILITY_LEVEL, 'ra-daggers'),
             new LoadoutOption('whirlwind', LoadoutSlot::Ability, self::UNIVERSAL_ABILITY_LEVEL, 'ra-dervish-swords'),
 

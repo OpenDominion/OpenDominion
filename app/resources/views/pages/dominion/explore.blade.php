@@ -104,5 +104,11 @@
             </div>
         </div>
 
+        @if ($shipCalculator->showTreasureShips($selectedDominion))
+            <div class="col-sm-12 col-md-6">
+                @include('partials.dominion.ships.expedition')
+            </div>
+        @endif
+
     </div>
 @endsection

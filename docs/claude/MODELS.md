@@ -109,11 +109,22 @@ Round-wide perks configured by admins (no perk-type table; `key` is a plain stri
 - **Key methods**: `isStale()` (older than current hour), `isInvalid()` (older than 12h)
 - **Dispatches**: InfoOpCreatingEvent (marks previous ops as non-latest)
 
+### Relic (`relics`)
+- An item a dominion found, bought or stole (see Relics in GAME_SYSTEMS.md). Rows stay after a market sale or salvage as history (`sold_at`, `sold_price`); `held()` scopes to `sold_at` null
+- `category` (equipment, artifact, jewelry, artwork, text, plus `treasure_map`, which is never rolled from `CATEGORIES`), `rarity`, `name`, `item_key` (equipment only: key into the data file for stats), `source` (info_op, search, plunder, stolen, purchased, legacy, treasure_map, expedition), `acquired_at` (appreciation clock), `is_bound`, `is_listed`, `previous_owner_dominion_id`, `map_state` (JSON, treasure maps only: status unstarted/active/won/lost, days, sites with roles, digs, reward relic ids)
+- Treasure maps: `isTreasureMap()`, `mapStatus()`, `isMapFinished()`. A started map is bound (not listable or stealable); a finished one has `sold_at` set
+- Derived, not stored: equipped (`loadoutKey()` = `relic_{id}` is in `hero.loadout.gear`), salvaged (`wasSalvaged()`: sold while bound), stealable (`stealable()`: held and unbound)
+- **Relations**: `owner` (Dominion via `dominion_id`), `previousOwner`, `round`; `Dominion::relics()`. Has `RelicFactory` (`ownedBy()`, `equipment()`, `treasureMap()`, `bound()`, `listed()`, `sold()`)
+
+### RelicTracking (`relic_tracking`)
+- One row per dominion: `progress` toward the next info-op relic find; `treasure_hunt` (JSON: ships, value, maps and relics by rarity) holds a treasure hunt's haul while it's at sea
+
 ## Hero & Combat Models
 
 ### Hero (`heroes`)
 - **Relations**: dominion, battles (btm HeroBattle), upgrades (btm HeroUpgrade), combatants, queue
-- **Casts**: class_data (array), loadout (array: equipped combat option keys by slot, see HERO_COMBAT.md), last_class_change_at, last_pvp_reward_at (daily PvP experience)
+- **Columns**: `class` (playstyle: vanguard, shadow, champion, scion; definitions in `HeroHelper::getClasses()`), `skills` (skill key => rank), `class_changed_at` (the one class change after round start). The old focus-class columns (`skill`, `skill_data`, `last_skill_change_at`) were converted and dropped (`2026_12_03_141703`). `renown` is all Renown earned from levels, shrine bonus included (added in `Hero::save()`), less the class change's 25% loss
+- **Casts**: skills (array), class_changed_at, loadout (array: equipped combat option keys by slot, see HERO_COMBAT.md), last_pvp_reward_at (Champion daily battle experience)
 - **Key methods**: `combatActionRequired()`, `getPerkValue()`, `getPerkMultiplier()`
 
 ### HeroBattle (`hero_battles`)

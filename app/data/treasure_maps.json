@@ -1,0 +1,88 @@
+{
+    "names": [
+        "Tattered Treasure Map",
+        "Smuggler's Chart",
+        "Waterlogged Map",
+        "Bloodstained Map",
+        "Dead Captain's Chart",
+        "Map Sewn into a Coat",
+        "Bottled Treasure Map",
+        "Charred Treasure Map"
+    ],
+    "tags": {
+        "water": [
+            "A soggy page of the old captain's journal: \"Keep yer boots wet, lads.\"",
+            "A gull drops a fish at yer feet. Somethin' tells ye the gold lies near water."
+        ],
+        "beach": [
+            "Ye find a bottle with a note: \"Where the sand runs soft and white.\"",
+            "An old crab-catcher swears he saw the crew dig on the shore."
+        ],
+        "cave": [
+            "Scratched on a rock: \"Below the world, where the sun don't reach.\"",
+            "Yer lantern-man recalls the captain bought three dozen candles. Odd, for a buried chest."
+        ],
+        "dark": [
+            "A parrot squawks: \"No light! No light! RAAWK!\"",
+            "The map's margin reads: \"Best found by them as can't see their own hand.\""
+        ],
+        "high": [
+            "A torn scrap: \"...so far up ye can see the next island on a clear day.\"",
+            "The cabin boy says the captain came back from the dig sore-legged from climbin'."
+        ],
+        "jungle": [
+            "Ye find a machete, notched and dull. Someone hacked a path through thick green.",
+            "A monkey hurls a vine at ye. The note tied to it says: \"Mind the creepers.\""
+        ],
+        "rocks": [
+            "A broken pickaxe, chipped against stone. Whoever buried it dug through rock.",
+            "Scrawled in charcoal: \"Hard ground, harder men.\""
+        ],
+        "ruins": [
+            "A carved stone tile, ancient. The treasure rests among old walls.",
+            "A drunk deckhand mumbles about \"them old stones what nobody built\"."
+        ],
+        "wreck": [
+            "A splintered figurehead points the way: the gold sleeps with a dead ship.",
+            "Ye find a captain's log: \"Hid it where she ran aground.\""
+        ],
+        "bones": [
+            "A skeleton's finger, tied to a string: \"Count the dead and ye'll be close.\"",
+            "Yer quartermaster shivers: \"The crew that buried it... they never came back.\""
+        ],
+        "swamp": [
+            "Yer boots come up black with muck from the last dig marks. Bog country.",
+            "Mosquito bites in the captain's journal margins. He wrote of \"the stinkin' mire\"."
+        ],
+        "palms": [
+            "A coconut carved with an X rolls to yer feet.",
+            "The map's back has a doodle: three palms leanin' together."
+        ]
+    },
+    "locations": [
+        {"key": "skull_rock", "name": "Skull Rock", "description": "A great grinning stone, picked clean by gulls.", "tags": ["rocks", "bones", "high"]},
+        {"key": "sunken_galleon", "name": "Sunken Galleon", "description": "A ship's ribs poke out o' the shallows at low tide.", "tags": ["wreck", "water", "beach"]},
+        {"key": "smugglers_cave", "name": "Smuggler's Cave", "description": "A sea-cave that floods at high tide. Smells o' rum.", "tags": ["cave", "dark", "water", "rocks"]},
+        {"key": "lookout_cliff", "name": "Lookout Cliff", "description": "A windy crag over the whole bay.", "tags": ["high", "rocks"]},
+        {"key": "blue_lagoon", "name": "Blue Lagoon", "description": "Calm, clear water ringed by leanin' trees.", "tags": ["water", "palms", "beach"]},
+        {"key": "overgrown_temple", "name": "Overgrown Temple", "description": "Old stone steps swallowed by vines.", "tags": ["ruins", "jungle", "dark"]},
+        {"key": "hanging_tree", "name": "The Hanging Tree", "description": "A gnarled tree. Ropes still sway from it.", "tags": ["jungle", "bones"]},
+        {"key": "mangrove_bog", "name": "Mangrove Bog", "description": "Roots like fingers, and water black as tar.", "tags": ["swamp", "water", "jungle", "dark"]},
+        {"key": "old_fort", "name": "Old Fort", "description": "A crumblin' fort atop the headland, its cannons long rusted.", "tags": ["ruins", "high", "rocks"]},
+        {"key": "waterfall_grotto", "name": "Waterfall Grotto", "description": "A hollow behind a roarin' curtain o' water.", "tags": ["cave", "water", "jungle"]},
+        {"key": "driftwood_cove", "name": "Driftwood Cove", "description": "Planks and barrels washed up from a hundred wrecks.", "tags": ["beach", "wreck", "palms"]},
+        {"key": "smoking_crater", "name": "Smoking Crater", "description": "The island's old volcano, still breathin' a little.", "tags": ["high", "rocks", "dark"]},
+        {"key": "bone_pit", "name": "Bone Pit", "description": "A sinkhole lined with the remains o' the unlucky.", "tags": ["bones", "cave", "dark"]},
+        {"key": "ruined_lighthouse", "name": "Ruined Lighthouse", "description": "A cracked tower over the shore. Its lamp went out long ago.", "tags": ["ruins", "high", "beach"]},
+        {"key": "coconut_grove", "name": "Coconut Grove", "description": "Tall palms shadin' the edge o' the jungle.", "tags": ["palms", "jungle", "beach"]},
+        {"key": "gator_shallows", "name": "Gator Shallows", "description": "Still brown water. Somethin' with teeth is watchin'.", "tags": ["swamp", "water", "bones"]},
+        {"key": "witchs_shack", "name": "Witch's Shack", "description": "A rottin' hut on stilts, hung with charms and feathers.", "tags": ["swamp", "jungle", "ruins"]},
+        {"key": "marsh_wreck", "name": "Marsh Wreck", "description": "A sloop that sailed up the river and sank into the mud.", "tags": ["swamp", "wreck", "dark"]}
+    ],
+    "traps": [
+        "Quicksand! Ye spend the day haulin' the bosun out, and learn nothin'.",
+        "A rival crew's ambush! Ye flee before ye can look for clues.",
+        "Snakes in the dig! The men won't go near it again.",
+        "A rockslide buries the spot. Whatever was here, it's gone now."
+    ]
+}

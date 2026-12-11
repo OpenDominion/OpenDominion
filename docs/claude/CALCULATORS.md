@@ -69,12 +69,13 @@ Raid scoring, objectives, rewards, leaderboards.
 - **Battle DP**: `getDefensivePowerWithTemples(attacker, target)` - target DP after attacker temples/wonders and `ignore_draftees` (used by invasions and attacker NPDs)
 - **Multiplier sources**: buildings, spells, techs, wonders, improvements, hero, morale, prestige
 - **Ratios**: `getSpyRatio()`, `getWizardRatio()`
-- **Boats**: `getBoatsNeeded()`, `getBoatCapacity()` (UNITS_PER_BOAT = 30, BOATS_PROTECTED_PER_DOCK = 2.25)
+- **Boats**: `getBoatsNeeded()`, `getBoatCapacity()` (UNITS_PER_BOAT = 30, BOATS_PROTECTED_PER_DOCK = 2.25); `getBoatsProtected()` = docks × (2.25 + 0.05/day) × (1 + harbor + racial `boat_protection`)
 - **Land loss**: `getLandLossRatio()` (LAND_LOSS_MULTIPLIER = 0.75)
 - **Deps**: GovernmentService, HeroCalc, ImprovementCalc, LandCalc, QueueService, SpellCalc
 
 ### PopulationCalculator
 - Population: `getPopulation()`, `getMaxPopulation()`, `getPopulationMilitary()`
+- Raw max population: homes 30, other buildings 15 (barracks 0), constructing 15, barren 5 (+ `barren_population`), plus racial `barren_water_population` per barren water acre
 - Birth: `getPopulationBirth()` (raw * multiplier)
 - Employment: `getEmploymentJobs()`, `getEmploymentPercentage()`
 - **Deps**: BuildingHelper, HeroCalc, ImprovementCalc, LandCalc, MilitaryCalc, PrestigeCalc, QueueService, SpellCalc
@@ -88,7 +89,7 @@ Per-resource production with raw + multiplier:
 - Ore: mines (60)
 - Gems: diamond mines (15)
 - Tech: schools (variable)
-- Boats: docks (1 per 20 docks)
+- Boats: docks (1 per 20 docks); multiplier = racial `boat_production` + tech + spell + harbor
 - Net change methods: `getFoodNetChange()`, `getLumberNetChange()`, `getManaNetChange()`
 
 ### SpellCalculator
@@ -113,6 +114,7 @@ Unit losses from combat and starvation.
 Prestige gains/losses from invasions.
 - `PRESTIGE_CAP` = 70, `PRESTIGE_RANGE_MULTIPLIER` = 200
 - `PRESTIGE_LOSS_PERCENTAGE` = 5.0
+- `getPrestigeGainMultiplier()`: morale, racial/tech/wonder `prestige_gains`, war bonus, and the hero's Privateer skill (`prestige_gains_vs_pirate`, 1% per rank) when the target is a Pirate
 
 ### ImprovementCalculator
 Castle improvement effectiveness.
@@ -121,9 +123,24 @@ Castle improvement effectiveness.
 
 ### HeroCalculator
 Hero XP and perk computation. (Battle stats and damage live in the hero combat engine: `HeroCombat/Engine/Stats/StatCalculator` and `Damage/DamageResolver`.)
-- `getExperienceGain()` from invasions, exploration, spying, magic
-- `getHeroPerkMultiplier()`, `getPassiveBonus()`
-- `INACTIVE_CLASS_PENALTY` = 0.5, `CLASS_CHANGE_COOLDOWN_HOURS` = 96
+- `getRawExperienceGain()` = value × the hero class's `xp` coefficient for the source (`getExperienceCoefficient()`; 0 if the class doesn't list it). `getExperienceGain()` multiplies by `getExperienceMultiplier()` (racial, wonder and round perk `hero_experience`; shrines no longer count)
+- `getDailyOpsXpCap()`: the class's `ops_xp_cap` (30 Champion, 120 Shadow/Scion; Vanguard has none and earns no ops XP), else `DEFAULT_OPS_XP_CAP` (60) for a class with ops coefficients, else 0 (also 0 for a removed class)
+- `getCappedRawOpsExperience(dominion, value, source)`: raw spy/magic XP limited to what's left of the daily cap (raid ops tactics use it)
+- Class change: `getClassChangeBlocker()`/`canChangeClass()`/`getAvailableClassChanges()`, `hasChangedClass()`. `getClassChangePreview(hero, class)` returns the level (unchanged) and XP (dropped to the level's threshold after round start), kept/granted upgrades, optional upgrades (the class's non-directive level-0 upgrades, e.g. Revised Strategy), refunded ranks, `renown`/`lostRenown` (the pool after losing `CLASS_CHANGE_RENOWN_LOSS` = 25%), available Renown and max rank afterwards, and loadout options lost; the class change page shows it and `HeroActionService::changeClass()` applies it
+- `getClassOpsXpCap(class)`: a class definition's daily ops XP cap (`getDailyOpsXpCap()` uses it for the hero's class)
+- `getDailyBattleExperience(hero)` / `getTournamentWinExperience(hero)`: the class's flat `daily_battle_xp` / `tournament_win_xp` (Champion only; 0 otherwise)
+- Upgrades: `getUpgradeSlots()`/`canUnlockUpgrade()` key on `heroes.class`; inactive upgrades (the old doctrines, Martyrdom) and level-0 upgrades (class change only) can't be picked. `getTechRefund(dominion, upgrade)`: research points a `tech_refund` upgrade returns
+- `getHeroPerkMultiplier()`, `getPassiveBonus()` (skill coefficient × rank; every ranked skill gives its full bonus), `getPassiveBonusMultiplier()` (shrines)
+- Skills and Renown: `getSkillRank()`, `getReachedSkills()` (rank ≥ 1), `getMaxSkillRank()` (min(level, `MAX_SKILL_RANK` = 10)), `getSpentRenown()` (`RENOWN_PER_RANK` = 1000 × Σ ranks), `getAvailableRenown()` (`heroes.renown` − spent), `getLevelUpRenown()` (`RENOWN_PER_LEVEL` = 1,000 per level × (1 + shrine bonus), up to 3,000 at 5% shrines; added to `heroes.renown` on level-up), `canRankUpSkill()`/`getRankUpBlocker()`, `getAffordableRankUpCount()` (min(whole skill points, open ranks under the level cap across enabled skills); feeds the sidebar badge)
+- `getShrineRatio()` → `getShrineMultiplierBonus()` (40% per 1% shrines, max 200%) feeds both the hero bonus multiplier and level-up Renown
+- `getCombatLevel()` = hero level
+- `getAvailableLoadoutOptions()` merges `getRelicLoadoutOptions()` (held, unlisted equipment relics as gear keyed `relic_{id}`) into the gear slot
+
+### RelicCalculator
+- `getMarketPrice()` — min→max over `relics.appreciation_hours`; `getRealmPrice()` = rarity min; `getSalvageValue()` = min × `salvage_ratio`
+- `getSearchDrain()` (0 when off, under protection, inside round lock, or strength below drain), `getSearchProgress()` = intensity × rate × max(0, SPA − threshold), `getHoursUntilFind()`
+- `getRarityScore()` / `getRarityForScore()` / `getFinderRarity()` (every find, plunder included)
+- `isInventoryFull()`, `isRoundLocked()`, `isOnHighAlert()` (a relic stolen from the dominion within `relics.steal.high_alert_hours`)
 
 ### RangeCalculator
 Attack range for invasions.
@@ -137,6 +154,14 @@ Attack range for invasions.
 
 ### EspionageCalculator
 - `canPerform()` - spy/wizard strength >= 30
+- Dominion-aware op classification: `isConvertedToBlackOperation()`, `isWarOperation()`, `isBlackOperation()`, `getWarOperations()`, `getBlackOperations()`. A war op becomes a black op for a dominion with a `{op_key}_black_op` round perk or hero perk (only `sabotage_boats_black_op` is registered). `EspionageActionService` and the espionage page use these instead of `EspionageHelper` so a converted op is allowed outside war and only gives mastery at war or in the Chaos League
+
+### ShipCalculator
+Warships (Shipyards) and treasure ships (Factories); see GAME_SYSTEMS.md, Ships. Constructor deps: `BuildingHelper`, `ConstructionCalculator`, `LandCalculator`, `QueueService`, `RelicHelper`. `RelicCalculator` is resolved on use (`getRelicCalculator()`), because `MilitaryCalculator` depends on this class and `RelicCalculator` on `MilitaryCalculator`.
+- Constants: `PRODUCTION_PER_BUILDING` 0.025, `MAX_PER_BUILDING` 1, `MAX_SHIPYARD_PERCENTAGE` 20, `MAX_FACTORY_PERCENTAGE` 10, `CARGO`, `RETURN_HOURS` / `HUNT_HOURS` 12, `OFFENSE_PER_SHIP_PERCENT` 2, `MAX_OFFENSE` 0.40, `TREASURE_VALUE_BASE` 4.2 / `_DAY_OFFSET` 2 / `_COST_EXPONENT` 1.5, `MAP_VALUE_MULTIPLIER` 2, `TREASURE_RESOURCE_VALUES` (ore 1, lumber 1, gems 3)
+- Warships: `isWarshipsEnabled()`, `showWarships()`, `getEffectiveShipyards()`, `getMaxWarships()`, `getWarshipsAvailable()`, `getWarshipsAtWar()`, `getWarshipsReadiedPerHour()`, `getOffensivePowerMultiplier(d, warships)` / `getOffensivePowerMultiplierForWarshipsPercentage(pct)`, `getCargo()`, `getReturnHours()`
+- Treasure ships: `isTreasureHuntEnabled()`, `showTreasureShips()`, `getEffectiveFactories()`, `getMaxTreasureShips()`, `getTreasureShipsAvailable()`, `getTreasureShipsAtSea()`, `hasHuntAtSea()`, `getHuntHoursRemaining()`, `getTreasureShipsReadiedPerHour()`
+- Treasure value: `getTreasureFactoryValue()`, `getTreasureHaulValue(d, ships)`, `getRelicValue(rarity)` (median), `getMapValue(rarity)`, `spendTreasureValue(value, finderRarity, rollUpgrades)`, `getTreasureHaulEstimate()`, `splitTreasureResources(value)` (random)
 
 ## Action Calculators (`src/Calculators/Actions/`)
 

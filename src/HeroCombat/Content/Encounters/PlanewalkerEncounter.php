@@ -17,8 +17,8 @@ class PlanewalkerEncounter extends AbstractEncounter
     public const MAX_WOUND = 0.5;
     public const BASE_SUMMON_INTERVAL = 4;
 
-    /** @var array<string, string> hero class => ability granted for this fight */
-    public const CLASS_GRANTS = [
+    /** @var array<string, string> hero skill => ability granted for this fight */
+    public const SKILL_GRANTS = [
         'infiltrator' => 'shadow_strike',
         'sorcerer' => 'great_flood',
         'engineer' => 'demolish',
@@ -56,9 +56,9 @@ class PlanewalkerEncounter extends AbstractEncounter
         return [$entry];
     }
 
-    public function playerGrants(CombatantState $player, array $heroClasses): array
+    public function playerGrants(CombatantState $player, array $heroSkills, ?string $heroClass): array
     {
-        return array_values(array_intersect_key(self::CLASS_GRANTS, array_flip($heroClasses)));
+        return array_values(array_intersect_key(self::SKILL_GRANTS, array_flip($heroSkills)));
     }
 
     public function victoryMessage(): ?string

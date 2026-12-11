@@ -7,8 +7,10 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use OpenDominion\Calculators\Dominion\BuildingCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Helpers\AIHelper;
+use OpenDominion\Models\Race;
 use OpenDominion\Models\Realm;
 use OpenDominion\Models\Round;
+use OpenDominion\Services\Dominion\AIService;
 use OpenDominion\Services\Dominion\QueueService;
 use OpenDominion\Tests\AbstractBrowserKitTestCase;
 use RuntimeException;
@@ -70,6 +72,22 @@ class AISpawnCommandTest extends AbstractBrowserKitTestCase
         $this->assertLessThanOrEqual(350, $incomingUnit1);
     }
 
+    public function testAttackersSpawnWithScheduledAttack(): void
+    {
+        Artisan::call('game:ai:spawn', ['--race' => 'orc', '--count' => 1, '--type' => 'attacker', '--round' => $this->round->id]);
+
+        $nextAttackAt = $this->graveyard->dominions()->firstOrFail()->ai_config['next_attack_at'];
+        $this->assertGreaterThanOrEqual(now()->addHours(AIService::ATTACK_INTERVAL_MIN_HOURS)->subMinute()->timestamp, $nextAttackAt);
+        $this->assertLessThanOrEqual(now()->addHours(AIService::ATTACK_INTERVAL_MAX_HOURS)->addMinute()->timestamp, $nextAttackAt);
+    }
+
+    public function testExplorersSpawnWithoutScheduledAttack(): void
+    {
+        Artisan::call('game:ai:spawn', ['--race' => 'Human', '--count' => 1, '--round' => $this->round->id, '--land' => 500]);
+
+        $this->assertArrayNotHasKey('next_attack_at', $this->graveyard->dominions()->firstOrFail()->ai_config);
+    }
+
     public function testOrcAttackersSpawnWithoutSpecDefenseOrOreMines(): void
     {
         Artisan::call('game:ai:spawn', ['--race' => 'Orc', '--type' => 'attacker', '--round' => $this->round->id, '--land' => 500]);
@@ -108,6 +126,24 @@ class AISpawnCommandTest extends AbstractBrowserKitTestCase
         $incomingUnit4 = $queueService->getTrainingQueueTotalByResource($bot, 'military_unit4');
         $this->assertGreaterThanOrEqual(300, $incomingUnit4);
         $this->assertLessThanOrEqual(350, $incomingUnit4);
+    }
+
+    public function testSpawnsPirateAttackersThoughPlayersCannotPickPirates(): void
+    {
+        $this->assertFalse((bool) Race::where('name', 'Pirate')->firstOrFail()->playable);
+
+        Artisan::call('game:ai:spawn', ['--race' => 'pirate', '--type' => 'attacker', '--round' => $this->round->id, '--land' => 500]);
+
+        $bot = $this->graveyard->dominions()->firstOrFail();
+        $this->assertEquals('Pirate', $bot->race->name);
+        $this->assertEquals(AIHelper::STRATEGY_ATTACKER, $bot->ai_config['strategy']);
+        $this->assertEquals(150, $bot->building_dock);
+        $this->assertEquals(0, $bot->building_farm);
+        $this->assertEquals(0, $bot->building_home);
+        $this->assertEquals(0, $bot->military_unit2);
+        $this->assertGreaterThan(0, $bot->military_unit3);
+        $this->assertGreaterThan(0, $bot->resource_boats);
+        $this->assertEquals(500, $this->app->make(LandCalculator::class)->getTotalLand($bot));
     }
 
     public function testAttackerStartingDocksKeepTotalLand(): void
@@ -193,7 +229,7 @@ class AISpawnCommandTest extends AbstractBrowserKitTestCase
     public function testRejectsUnknownRace(): void
     {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('No playable race found');
+        $this->expectExceptionMessage('No race found');
 
         Artisan::call('game:ai:spawn', ['--race' => 'Dragon', '--round' => $this->round->id]);
     }

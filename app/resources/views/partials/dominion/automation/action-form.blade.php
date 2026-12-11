@@ -2,6 +2,7 @@
     $isLocked = $selectedDominion->isLocked();
     $selectedAction = $item['action'] ?? 'train';
     $quickFillId = "{$formId}-quick-fill";
+    $isResourceAction = in_array($selectedAction, ['bank', 'invest']);
 @endphp
 <div class="action-form-container" id="{{ $formId }}">
     <div class="automation-quick-fill mb-3" data-quick-fill-root>
@@ -36,6 +37,8 @@
             <option value="construct" {{ $selectedAction == 'construct' ? 'selected' : null }}>Construct Buildings</option>
             <option value="explore" {{ $selectedAction == 'explore' ? 'selected' : null }}>Explore Land</option>
             <option value="rezone" {{ $selectedAction == 'rezone' ? 'selected' : null }}>Rezone Land</option>
+            <option value="invest" {{ $selectedAction == 'invest' ? 'selected' : null }}>Invest Castle</option>
+            <option value="bank" {{ $selectedAction == 'bank' ? 'selected' : null }}>Exchange Resources</option>
             <option value="spell" {{ $selectedAction == 'spell' ? 'selected' : null }}>Cast Spell</option>
             <option value="release" {{ $selectedAction == 'release' ? 'selected' : null }}>Release Draftees</option>
             <option value="draft_rate" {{ $selectedAction == 'draft_rate' ? 'selected' : null }}>Set Draft Rate</option>
@@ -86,11 +89,58 @@
             @endforeach
         </select>
     </div>
-    <div class="mb-2 action-options train construct explore rezone release draft_rate" style="{{ in_array($selectedAction, ['spell', 'daily_bonus']) ? 'display: none;' : '' }}">
+    <div class="mb-2 action-options bank" style="{{ $selectedAction != 'bank' ? 'display: none;' : '' }}">
+        Sell:
+        <select class="form-select" name="key" {{ ($selectedAction != 'bank' || $isLocked) ? 'disabled' : null }}>
+            <option></option>
+            @foreach ($bankSources as $resource)
+                <option value="{{ $resource['key'] }}" {{ ($item && $selectedAction == 'bank' && ($item['key'] ?? '') == $resource['key']) ? 'selected' : null }}>
+                    {{ $resource['label'] }}
+                </option>
+            @endforeach
+        </select>
+    </div>
+    <div class="mb-2 action-options bank" style="{{ $selectedAction != 'bank' ? 'display: none;' : '' }}">
+        Buy:
+        <select class="form-select" name="key2" {{ ($selectedAction != 'bank' || $isLocked) ? 'disabled' : null }}>
+            <option></option>
+            @foreach ($bankTargets as $resource)
+                <option value="{{ $resource['key'] }}" {{ ($item && $selectedAction == 'bank' && ($item['key2'] ?? '') == $resource['key']) ? 'selected' : null }}>
+                    {{ $resource['label'] }}
+                </option>
+            @endforeach
+        </select>
+    </div>
+    <div class="mb-2 action-options invest" style="{{ $selectedAction != 'invest' ? 'display: none;' : '' }}">
+        Resource:
+        <select class="form-select" name="key" {{ ($selectedAction != 'invest' || $isLocked) ? 'disabled' : null }}>
+            <option></option>
+            @foreach ($investResources as $resource)
+                <option value="{{ $resource['key'] }}" {{ ($item && $selectedAction == 'invest' && ($item['key'] ?? '') == $resource['key']) ? 'selected' : null }}>
+                    {{ $resource['label'] }}
+                </option>
+            @endforeach
+        </select>
+    </div>
+    <div class="mb-2 action-options invest" style="{{ $selectedAction != 'invest' ? 'display: none;' : '' }}">
+        Improvement:
+        <select class="form-select" name="key2" {{ ($selectedAction != 'invest' || $isLocked) ? 'disabled' : null }}>
+            <option></option>
+            @foreach ($improvements as $improvement)
+                <option value="{{ $improvement['key'] }}" {{ ($item && $selectedAction == 'invest' && ($item['key2'] ?? '') == $improvement['key']) ? 'selected' : null }}>
+                    {{ $improvement['label'] }}
+                </option>
+            @endforeach
+        </select>
+    </div>
+    <div class="mb-2 action-options train construct explore rezone release draft_rate bank invest" style="{{ in_array($selectedAction, ['spell', 'daily_bonus']) ? 'display: none;' : '' }}">
         Amount:
         <input type="number" name="amount" class="form-control" placeholder="Amount" min="0"
                value="{{ $item['amount'] ?? '' }}"
                {{ (in_array($selectedAction, ['spell', 'daily_bonus']) || $isLocked) ? 'disabled' : null }} />
+    </div>
+    <div class="mb-2 action-options bank invest" style="{{ !$isResourceAction ? 'display: none;' : '' }}">
+        <div class="form-text">Leave the amount blank to use everything you hold when the action runs.</div>
     </div>
     <div class="mb-2 action-options spell" style="{{ $selectedAction != 'spell' ? 'display: none;' : '' }}">
         Spell:

@@ -126,6 +126,20 @@ php artisan ide-helper:generate        # Generate IDE helpers (auto-runs on comp
 - Comprehensive **type hints** and **docblocks**
 - Prefer **explicit over implicit** - clarity over brevity
 
+### StyleCI
+
+StyleCI checks every push against `.styleci.yml` (PSR-2 preset plus extra rules). No local fixer is installed, so write code that already passes. These are the rules that fail most often:
+
+- **Imports in alphabetical order**: when you add a `use` statement, put it in sorted position (`HeroLoadoutOptions` before `HeroSkillLoadouts`, `MilitaryCalculator` before `PopulationCalculator`). Never append it to the end of the block.
+- **No blank lines between imports or between trait `use` lines** in a class, even when a trait has a docblock.
+- **One blank line between methods**: never zero, and never two or more blank lines anywhere.
+- **No blank line right after a docblock**, and no empty docblocks.
+- **Single quotes** for strings that need no interpolation or escapes.
+- **Spaces around `.`** when concatenating (`'a' . $b`).
+- **Short array syntax** (`[]`, never `array()`); short scalar casts (`(int)`, `(bool)`, never `(integer)`/`(boolean)`); lowercase casts.
+- **No trailing whitespace**, and blank lines must be truly empty.
+- `psr2_braces` is disabled, so closures may keep their newlines; all other PSR-2 brace and indentation rules still apply.
+
 ## Development Workflow
 
 1. **Feature branches** from `develop` branch

@@ -50,11 +50,14 @@
                             @else
                                 <p>You have collected <b>{{ $bountiesCollected }}</b> bounties today.</p>
                             @endif
-                            @if (!$selectedDominion->hero || !$selectedDominion->hero->getPerkMultiplier('xp_from_ops_penalty'))
-                                @if ($selectedDominion->daily_xp >= \OpenDominion\Calculators\Dominion\HeroCalculator::DAILY_OPS_XP_CAP)
-                                    <p>You have reached the cap of <b class="text-green">{{ \OpenDominion\Calculators\Dominion\HeroCalculator::DAILY_OPS_XP_CAP }}</b> XP collected from ops today.</p>
+                            @php
+                                $dailyOpsXpCap = app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getDailyOpsXpCap($selectedDominion->hero);
+                            @endphp
+                            @if ($dailyOpsXpCap > 0)
+                                @if ($selectedDominion->daily_xp >= $dailyOpsXpCap)
+                                    <p>You have reached the cap of <b class="text-green">{{ $dailyOpsXpCap }}</b> XP collected from ops today.</p>
                                 @else
-                                    <p>You have collected <b>{{ sprintf("%.1f", $selectedDominion->daily_xp) }}</b> / {{ \OpenDominion\Calculators\Dominion\HeroCalculator::DAILY_OPS_XP_CAP }} raw XP allowed from ops per day.</p>
+                                    <p>You have collected <b>{{ sprintf("%.1f", $selectedDominion->daily_xp) }}</b> / {{ $dailyOpsXpCap }} raw XP allowed from ops per day.</p>
                                 @endif
                             @endif
                         </div>

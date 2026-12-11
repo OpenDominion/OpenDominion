@@ -21,6 +21,15 @@
                         and may not invade during that time.
                     </div>
                 </div>
+            @elseif (!$invasionService->canInvade($selectedDominion))
+                <div class="card card-primary" id="invade-blocked">
+                    <div class="card-header">
+                        <span class="card-title"><i class="ra ra-crossed-swords"></i> Invade</span>
+                    </div>
+                    <div class="card-body">
+                        Scions cannot invade. Your hero's Disarmament forbids it.
+                    </div>
+                </div>
             @elseif ($selectedDominion->morale < 80)
                 <div class="card card-primary">
                     <div class="card-header">
@@ -150,6 +159,34 @@
                                             </td>
                                         </tr>
                                     @endforeach
+                                    @if ($shipCalculator->showWarships($selectedDominion))
+                                        <tr>
+                                            <td>
+                                                <i class="ra ra-anchor"></i>
+                                                <span data-bs-toggle="tooltip" data-bs-placement="top" title="Warships add {{ \OpenDominion\Calculators\Dominion\ShipCalculator::OFFENSE_PER_SHIP_PERCENT }}% offensive power per 1% of your land (max {{ \OpenDominion\Calculators\Dominion\ShipCalculator::MAX_OFFENSE * 100 }}%). Warships must be readied again upon return.">
+                                                    Warship
+                                                </span>
+                                            </td>
+                                            <td class="text-center">--</td>
+                                            <td class="text-center">
+                                                {{ number_format($shipCalculator->getWarshipsAvailable($selectedDominion)) }}
+                                            </td>
+                                            <td class="text-center">
+                                                <input type="number"
+                                                       name="warships"
+                                                       id="warships"
+                                                       class="form-control text-center"
+                                                       placeholder="0"
+                                                       min="0"
+                                                       max="{{ $shipCalculator->getWarshipsAvailable($selectedDominion) }}"
+                                                       value="{{ old('warships', $shipCalculator->getWarshipsAvailable($selectedDominion)) }}"
+                                                       {{ $selectedDominion->isLocked() ? 'disabled' : null }}>
+                                            </td>
+                                            <td class="text-center">
+                                                +<span id="warships-offense">0</span>% / <span class="text-muted">--</span>
+                                            </td>
+                                        </tr>
+                                    @endif
                                     @foreach ($offenseVsBuildingTypes as $buildingType)
                                         <tr>
                                             <td colspan="3" class="text-end">
@@ -302,7 +339,7 @@
                                             <tr>
                                                 <td colspan="2">
                                                     <div class="form-check">
-                                                        <input type="checkbox" id="cancel_leave_range" name="cancel_leave_range" class="form-check-input" />
+                                                        <input type="checkbox" id="cancel_leave_range" name="cancel_leave_range" class="form-check-input" checked />
                                                         <label for="cancel_leave_range" class="form-check-label" style="font-weight: normal;">
                                                             Cancel my attack if the target leaves my 75% range
                                                         </label>
@@ -391,6 +428,10 @@
                 updateUnitStats();
             });
 
+            $('input[name=\'warships\']').change(function (e) {
+                updateUnitStats();
+            });
+
             $('input[name^=\'unit\']').change(function (e) {
                 updateUnitStats();
             });
@@ -451,6 +492,8 @@
                             landGain.text(response.land_gain);
                             landLoss.text(response.land_loss);
                             prestigeGain.text(response.prestige_gain);
+                            // Update warships offense
+                            $('#warships-offense').text(response.warships_offense.toLocaleString(undefined, {maximumFractionDigits: 2}));
                             calculate();
                         }
                     }

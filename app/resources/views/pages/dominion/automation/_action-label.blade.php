@@ -26,6 +26,16 @@
 @elseif ($item['action'] == 'draft_rate')
     Set Draft Rate
     {{ $item['amount'] }}%
+@elseif ($item['action'] == 'bank')
+    Exchange
+    {{ !empty($item['amount']) ? number_format($item['amount']) : 'all' }}
+    {{ ucwords(str_replace('resource_', '', $item['key'])) }} for
+    {{ ucwords(str_replace('resource_', '', $item['key2'])) }}
+@elseif ($item['action'] == 'invest')
+    Invest
+    {{ !empty($item['amount']) ? number_format($item['amount']) : 'all' }}
+    {{ ucwords($item['key']) }} in
+    {{ ucwords($item['key2']) }}
 @elseif ($item['action'] == 'daily_bonus')
     Daily Bonus
     {{ ucwords($item['key']) }}

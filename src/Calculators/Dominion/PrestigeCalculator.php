@@ -2,6 +2,7 @@
 
 namespace OpenDominion\Calculators\Dominion;
 
+use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Models\Dominion;
@@ -42,6 +43,9 @@ class PrestigeCalculator
     /** @var GovernmentService */
     protected $governmentService;
 
+    /** @var HeroCalculator */
+    protected $heroCalculator;
+
     /** @var LandCalculator */
     protected $landCalculator;
 
@@ -54,12 +58,14 @@ class PrestigeCalculator
     public function __construct(
         GovernmentService $governmentService,
         LandCalculator $landCalculator,
-        MilitaryCalculator $militaryCalculator
+        MilitaryCalculator $militaryCalculator,
+        HeroCalculator $heroCalculator
     )
     {
         $this->governmentService = $governmentService;
         $this->landCalculator = $landCalculator;
         $this->militaryCalculator = $militaryCalculator;
+        $this->heroCalculator = $heroCalculator;
     }
 
     /**
@@ -121,6 +127,11 @@ class PrestigeCalculator
 
         // Wonders
         $multiplier += $dominion->getWonderPerkMultiplier('prestige_gains');
+
+        // Hero Skills
+        if ($target->race->key === 'pirate') {
+            $multiplier += $this->heroCalculator->getHeroPerkMultiplier($dominion, 'prestige_gains_vs_pirate');
+        }
 
         // War Bonus
         if ($this->governmentService->isMutualWarEscalated($dominion->realm, $target->realm)) {

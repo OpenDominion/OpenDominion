@@ -4,6 +4,66 @@ All notable changes relevant to players in this project will be documented in th
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). This project uses its own versioning system.
 
 ## [Unreleased]
+### Added
+- Added new race: Pirate (seasonal, bots only)
+- New Spell: Low Tide (seaonsal), re-zones 80% of the water captured from invasion into your home land type
+- New Building: Shipyard (seasonal, water)
+  - Readies 0.025 warships per hour, up to 1 per Shipyard (40 hours to cap), even while under construction
+  - Warships sent with an invasion increase offensive power by 2% per 1% warships per acre sent (max 40%) and plunder ore, lumber, and gems
+- New Mechanic: Treasure Hunts (seasonal)
+  - Factories ready 0.025 treasure ships per hour, up to 1 per Factory (40 hours to cap)
+  - Treasure Hunts send your ships out for 12 hours and return with relics, treasure maps, ore, lumber and gems
+  - Total value of treasure is inversely proportional to your construction cost and day in round
+- New Hero Upgrade: Letters of Marque (seasonal)
+  - Allows sabotage boats outside of war
+- New Hero Skill: Privateer (seasonal)
+  - Increases prestige gains against Pirates by 1% per rank
+- Military calculator can now include incoming buildings and warships
+- National bank and castle improvements added to automations
+- Search page now shows an indicator for any attacks in the last 12 hours
+
+### Changed
+- Valuables (replaced by Relics)
+  - Relics are owned the moment you find or purchase them realmmates (no need for investigation)
+  - Increasing chance to find relics via info ops is no longer target-specific
+  - Search allows you to spend 1% or 2% spy strength each hour to search for relics, faster with a higher spy ratio (replaces both investigate and the disabled Locate Valuables operation)
+  - Rarity now dependent on your own size and spy ratio (was the target's)
+  - Market value increases from the rarity's minimum to its maximum over 48 hours (was the reverse)
+  - Relics can be equipment that can be equipped to your hero, but equipping binds them preventing theft and reducing sale price
+  - New Spy Operation: Steal Relic, takes a random unbound relic from the target, costs 10% strength instead of 5%, a dominion can only have 1 relic stolen from them every 3 hours
+  - Relic inventory capped at 8
+  - Relics can be Treasure Maps (seasonal), unlocking a mini-game where you attempt to locate treasure on a small island
+- Heroes
+  - Hero classes renamed 'Skills'
+  - Each increase to a Skill bonus will be called a 'Rank' and skills rank up via skill points
+  - Hero experience and levels work similary otherwise, unlocking upgrades at various levels and increasing your HP in combat
+  - Each level up grants you one skill point that can be used to rank up any skill you choose
+  - All skills are active at all times, providing their full bonus
+  - Shrines no longer increase XP gains, they increase the number of skill points you gain when leveling up (in addition to modifying your skills' bonuses)
+  - Skill ranks cap at 10 and cannot exceed your hero level
+  - Hero class is now analogous to the Level 1 upgrades
+    - Vanguard (Lead from the Front) higher XP from land gains
+    - Shadow (Lead from the Shadows) higher XP from ops
+    - Champion (new) can gain additional XP from hero battles
+  - You can change your class ONCE per round, which will give you a full reset of upgrades and skill points to reallocate as you choose, but at a penalty
+  - Scion remains an advanced class that you can only change to by meeting the conquered acres requirements and it will continue to grant you the Disarmament upgrade
+  - Raid espionage and magic tactics now earn hero experience like operations, within the same daily cap
+  - Info operations against bots now award XP, within the same daily cap
+  - Shrines now use each race's home land type
+- Attacking bots now invade other bots at a minimum of every 1-3 days, even if they normally wouldn't have enough offense
+- When bots attack each other, they lose half as much land but generated land is increased to make up the difference, actual land gain shown as a tooltip over the land lost value in the town crier
+- "Cancel my attack if the target leaves my 75% range" is now checked by default
+- Search page updated with additional filters and allows marking/unmarking dominions for observation (like the bounty board does)
+- Burning/Lightning Storm: duration now increases by 1 for every 2 days between days 4 and 44, starting at 20 and rising to 40 (was 20 to 30, rising every 4 days)
+- Rejuvenation: duration will be calculated the same as Burning/Lightning Storm, starting at 20 and rising to 40 (from 48)
+- Firewalker: Alchemist Flame now adds 15 points to Forges per Alchemy every hour (from 25)
+- Gnome Juggernaut: base offensive power changed to 6.5, +1 vs 75% (from 7, +0.5 vs 85%)
+- Goblin: gem investment bonus increased to 15% (from 10%)
+- Halfling: boat capacity bonus removed (was +5)
+- Lycanthrope Garou: -15p (1135p from 1150p)
+- Merfolk: added -10% castle investment penalty
+- Nomad: construction platinum cost penalty removed (was +10%)
+- Sylvan Centaur: -25p (925p from 950p)
 
 ## [1.52.4] - 2026-11-23
 ### Added

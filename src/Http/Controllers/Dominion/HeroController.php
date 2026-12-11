@@ -9,8 +9,10 @@ use OpenDominion\Helpers\HeroHelper;
 use OpenDominion\HeroCombat\Presentation\BattlePresenter;
 use OpenDominion\HeroCombat\Registry\CombatRegistry;
 use OpenDominion\Http\Requests\Dominion\Actions\HeroBattleOrdersActionRequest;
+use OpenDominion\Http\Requests\Dominion\Actions\HeroClassActionRequest;
 use OpenDominion\Http\Requests\Dominion\Actions\HeroCreateActionRequest;
 use OpenDominion\Http\Requests\Dominion\Actions\HeroLoadoutActionRequest;
+use OpenDominion\Http\Requests\Dominion\Actions\HeroSkillActionRequest;
 use OpenDominion\Http\Requests\Dominion\Actions\HeroUpgradeActionRequest;
 use OpenDominion\Models\Hero;
 use OpenDominion\Models\HeroBattle;
@@ -31,13 +33,11 @@ class HeroController extends AbstractDominionController
         $heroHelper = app(HeroHelper::class);
 
         $hero = $this->getSelectedDominion()->hero;
-        $heroClassData = collect($hero !== null ? $hero->class_data : [])->keyBy('key');
 
         return view('pages.dominion.heroes', compact(
             'heroCalculator',
             'heroHelper',
             'hero',
-            'heroClassData',
         ));
     }
 
@@ -104,53 +104,66 @@ class HeroController extends AbstractDominionController
         return redirect()->route('dominion.heroes');
     }
 
-    public function getChangeClass(Request $request, string $class)
+    public function getClass(Request $request)
     {
         $heroCalculator = app(HeroCalculator::class);
         $heroHelper = app(HeroHelper::class);
 
         $hero = $this->getSelectedDominion()->hero;
-
         if ($hero === null) {
-            $request->session()->flash('alert-warning', 'You do not have a hero to change class.');
-            return redirect()->back();
-        }
-
-        // Validate the target class exists
-        $heroClasses = $heroHelper->getClasses()->keyBy('key');
-        $targetClass = $heroClasses[$class] ?? null;
-        if ($targetClass === null) {
-            $request->session()->flash('alert-danger', 'Invalid hero class selected.');
             return redirect()->route('dominion.heroes');
         }
 
-        // Check cooldown
-        if (!$heroCalculator->canChangeClass($hero)) {
-            $hoursRemaining = $heroCalculator->hoursUntilClassChange($hero);
-            $request->session()->flash('alert-warning', "You cannot change your hero class for another {$hoursRemaining} hours.");
-            return redirect()->route('dominion.heroes');
-        }
+        $availableClasses = $heroCalculator->getAvailableClassChanges($hero);
+        $previews = $availableClasses->map(fn (array $class) => $heroCalculator->getClassChangePreview($hero, $class['key']));
+        $selectedClass = $availableClasses->has($request->query('class'))
+            ? $request->query('class')
+            : $availableClasses->keys()->first();
 
-        return view('pages.dominion.change-class', compact(
+        return view('pages.dominion.hero-class', compact(
             'heroCalculator',
             'heroHelper',
             'hero',
-            'targetClass'
+            'availableClasses',
+            'previews',
+            'selectedClass',
         ));
     }
 
-    public function postChangeClass(Request $request, string $class)
+    public function postClass(HeroClassActionRequest $request)
     {
         $dominion = $this->getSelectedDominion();
         $heroActionService = app(HeroActionService::class);
 
         try {
+            $class = (string) $request->get('class');
             $result = $heroActionService->changeClass(
                 $dominion,
-                $class
+                $class,
+                array_values((array) $request->input("upgrades.{$class}", []))
             );
         } catch (GameException $e) {
-            return redirect()->route('dominion.heroes')
+            return redirect()->back()
+                ->withInput($request->all())
+                ->withErrors([$e->getMessage()]);
+        }
+
+        $request->session()->flash('alert-success', $result['message']);
+        return redirect()->route('dominion.heroes');
+    }
+
+    public function postSkills(HeroSkillActionRequest $request)
+    {
+        $dominion = $this->getSelectedDominion();
+        $heroActionService = app(HeroActionService::class);
+
+        try {
+            $result = $heroActionService->rankUpSkill(
+                $dominion,
+                $request->get('skill')
+            );
+        } catch (GameException $e) {
+            return redirect()->back()
                 ->withInput($request->all())
                 ->withErrors([$e->getMessage()]);
         }

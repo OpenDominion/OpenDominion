@@ -9,6 +9,7 @@ use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Calculators\Dominion\ImprovementCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
+use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Calculators\Dominion\SpellCalculator;
 use OpenDominion\Helpers\SpellHelper;
 use OpenDominion\Models\Dominion;
@@ -45,6 +46,9 @@ class MilitaryCalculatorTest extends AbstractBrowserKitTestCase
     /** @var Mock|SpellCalculator */
     protected $spellCalculator;
 
+    /** @var Mock|ShipCalculator */
+    protected $shipCalculator;
+
     /** @var Mock|SpellHelper */
     protected $spellHelper;
 
@@ -67,8 +71,11 @@ class MilitaryCalculatorTest extends AbstractBrowserKitTestCase
             $this->landCalculator = m::mock(LandCalculator::class),
             $this->queueService = m::mock(QueueService::class),
             $this->spellCalculator = m::mock(SpellCalculator::class),
-            $this->spellHelper = m::mock(SpellHelper::class)
+            $this->spellHelper = m::mock(SpellHelper::class),
+            $this->shipCalculator = m::mock(ShipCalculator::class)
         ])->makePartial();
+        $this->shipCalculator->shouldReceive('getOffensivePowerMultiplier')->andReturn(0.0)->byDefault();
+        $this->shipCalculator->shouldReceive('getOffensivePowerMultiplierForWarshipsPercentage')->andReturn(0.0)->byDefault();
     }
 
     public function testConstructor()

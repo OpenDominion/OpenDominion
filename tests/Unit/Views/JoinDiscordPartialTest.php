@@ -57,13 +57,15 @@ class JoinDiscordPartialTest extends AbstractBrowserKitTestCase
         );
     }
 
-    public function testDisclaimerPointsAtTheDiscordFixAndTheCouncilAlternative(): void
+    public function testDisclaimerPointsAtTheCouncilAlternative(): void
     {
         $html = $this->renderPartial();
 
-        $this->assertStringContainsString('docs.discord.com/developers/change-log#august-12-2026', $html);
-        $this->assertStringContainsString('temporary', $html);
-        $this->assertStringContainsString(e(route('dominion.council')), $html);
+        $this->assertLessThan(
+            strpos($html, e(route('dominion.council'))),
+            strpos($html, 'id="joinDiscordModal"'),
+            'The Council link must appear inside the modal.'
+        );
     }
 
     public function testDisclaimerIsHiddenWhenTheRoundHasNoGuild(): void

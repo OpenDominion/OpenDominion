@@ -3,6 +3,7 @@
 namespace OpenDominion\Tests\Traits;
 
 use Carbon\Carbon;
+use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Factories\DominionFactory;
 use OpenDominion\Factories\RealmFactory;
 use OpenDominion\Models\Dominion;
@@ -240,5 +241,14 @@ trait CreatesData
     {
         $dominion = $this->createDominionWithLegacyStats($user, $round, $race, $realm);
         return $this->selectDominion($dominion);
+    }
+
+    /**
+     * Experience needed to reach a hero level, read from the live XP table so tests
+     * survive rebalancing.
+     */
+    protected function xpForLevel(int $level): int
+    {
+        return app(HeroCalculator::class)->getExperienceLevels()->firstWhere('level', $level)['xp'];
     }
 }

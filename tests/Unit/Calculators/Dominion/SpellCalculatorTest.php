@@ -12,9 +12,11 @@ use OpenDominion\Helpers\SpellHelper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\DominionSpell;
 use OpenDominion\Models\Hero;
+use OpenDominion\Models\Round;
 use OpenDominion\Models\Spell;
 use OpenDominion\Tests\AbstractBrowserKitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 #[CoversClass(SpellCalculator::class)]
 class SpellCalculatorTest extends AbstractBrowserKitTestCase
@@ -291,5 +293,31 @@ class SpellCalculatorTest extends AbstractBrowserKitTestCase
 
         $result = $this->sut->resolveSpellPerk($this->dominion, 'test_perk');
         $this->assertEquals(-26.0, $result); // -20 * (1 + 30/100) = -20 * 1.3 = -26
+    }
+
+    #[DataProvider('statusEffectDurationExtensionProvider')]
+    public function testGetStatusEffectDurationExtension(int $day, int $expected): void
+    {
+        $round = m::mock(Round::class);
+        $round->shouldReceive('daysInRound')->andReturn($day);
+
+        $this->assertSame($expected, $this->sut->getStatusEffectDurationExtension($round));
+    }
+
+    /**
+     * @return array<string, array{int, int}>
+     */
+    public static function statusEffectDurationExtensionProvider(): array
+    {
+        return [
+            'day 1' => [1, 0],
+            'day 5' => [5, 0],
+            'day 6' => [6, 1],
+            'day 7' => [7, 1],
+            'day 24' => [24, 10],
+            'day 43' => [43, 19],
+            'day 44' => [44, 20],
+            'day 50' => [50, 20],
+        ];
     }
 }

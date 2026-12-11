@@ -36,7 +36,7 @@ src/HeroCombat/
     Ai/WeightedStrategy presets (balanced, aggressive, defensive, pirate, …)
     Enemies/            EnemyTemplate classes
     Encounters/         Encounter classes (rosters, grants, scaling, victory rules)
-    Loadouts/HeroClassLoadouts  basic abilities, class → signature, grants that replace a basic
+    Loadouts/HeroSkillLoadouts  basic abilities, class → signature, grants that replace a basic
   Registry/CombatRegistry  explicit key → definition maps
   Persistence/      BattleRepository (models ⇄ state, row lock), CombatantFactory, EloquentCombatantSpawner,
                     StateSnapshot, BattleReplayer
@@ -176,7 +176,7 @@ damage that ignores defense, evasion and counters (boss moves).
 
 ## Combat loadouts
 
-Techniques, class abilities and gear are not hero upgrades. They're `LoadoutOption`s: small data records in `Content/Loadouts/HeroLoadoutOptions.php`, registered in `CombatRegistry` by `HeroCombatServiceProvider::buildRegistry()`. No database is involved, so the simulator and `BuildFactory` use the same data as the game. Hero upgrades (`heroes.yml`) only cover dominion bonuses: doctrine at level 1, dominion upgrades on levels 2, 4 and 6, and Scion and Scholar directives. None of them grant combat stats.
+Techniques, class abilities and gear are not hero upgrades. They're `LoadoutOption`s: small data records in `Content/Loadouts/HeroLoadoutOptions.php`, registered in `CombatRegistry` by `HeroCombatServiceProvider::buildRegistry()`. No database is involved, so the simulator and `BuildFactory` use the same data as the game. Hero upgrades (`heroes.yml`) only cover dominion bonuses: dominion upgrades on levels 2, 4 and 6, and Scion and Scholar directives (the level 1 doctrines are inactive). None of them grant combat stats.
 
 A hero gains access automatically and picks a loadout on the heroes page at any time:
 
@@ -190,14 +190,14 @@ Which slots can be equipped at all is config: `heroes.loadout_slots` in `app/con
 
 Rules live in `HeroCalculator`:
 
-- `getAvailableLoadoutOptions()` is the only place that decides access (including the config above); new gear sources belong here. Hero-level requirements use `getCombatLevel()`, the highest level in any class, so changing class never removes access. Class signatures use `getClassLevel()`.
+- `getAvailableLoadoutOptions()` is the only place that decides access (including the config above); new gear sources belong here. Hero-level requirements use `getCombatLevel()`, the hero's level. Skill signatures need that skill at `HeroSkillLoadouts::SIGNATURE_RANK` (`getSkillRank()`); class signatures (`HeroSkillLoadouts::CLASS_SIGNATURES`) need the hero's `class`, an enabled class, and the level.
 - `getLoadout()` resolves the stored keys in `heroes.loadout` (JSON: `{"technique": "backstab", "ability": null, "gear": ["greatsword"]}`) to options by slot, dropping anything the hero can't use, anything beyond the slot's capacity at the hero's combat level (`getLoadoutSlotCapacity()`, from `LoadoutSlot::capacityAt()`: the second gear slot opens at `HeroLoadoutOptions::SECOND_GEAR_LEVEL`, 7), and gear that would take evasion below 0 (`gearKeepsEvasion()`; the first piece is kept, so Greatsword and Plate Armor can't be worn together). Spawning, stats, the page and the badge all read through it.
-- `getEmptyLoadoutSlotCount()` feeds the sidebar badge (added to the unlockable upgrade count in `ComposerServiceProvider`).
-- `getNewLoadoutSlots()` compares available options and slot capacities before and after an experience change, and fills `unlocks` on the `hero_level` notification. It compares options rather than levels because a high-level hero can reach class level 5 in a new class; capacity covers the second gear slot.
+- `getEmptyLoadoutSlotCount()` feeds the sidebar badge (added to the unlockable upgrade count in `ComposerServiceProvider`, plus `getAffordableRankUpCount()`, one per skill rank the hero can buy now).
+- `getNewLoadoutSlots()` compares available options and slot capacities before and after an experience change, and fills `unlocks` on the `hero_level` notification. It compares options rather than levels; capacity covers the second gear slot. Skill ranks bought with Renown don't send a notification, so a signature unlocked by a rank-up isn't listed.
 
 `HeroActionService::updateLoadout()` replaces the whole loadout (POST `heroes.loadout`), rejecting anything in a disabled slot ("coming soon"), unavailable keys, options in the wrong slot, more gear than the hero's level allows, duplicate gear, and gear that takes evasion below 0.
 
-`CombatantFactory::addHero()` reads `getLoadout()`: ability keys join the action bar through `HeroClassLoadouts::withGrants()` (no signature replaces a basic action now, so every hero has six), effect keys are applied as innate effects (so a loadout ability's key must never also be an effect key: `SignatureAbilitiesTest` checks this), and gear reaches the stats through `HeroCalculator::getHeroCombatStats()`. A borrowed hero uses its owner's loadout because the owner's `Hero` is passed in. Battles in progress are unaffected by loadout changes, since abilities and effects are stored on the combatant; `BattleReplayer` never reads the hero.
+`CombatantFactory::addHero()` reads `getLoadout()`: ability keys join the action bar through `HeroSkillLoadouts::withGrants()` (no signature replaces a basic action now, so every hero has six), effect keys are applied as innate effects (so a loadout ability's key must never also be an effect key: `SignatureAbilitiesTest` checks this), and gear reaches the stats through `HeroCalculator::getHeroCombatStats()`. A borrowed hero uses its owner's loadout because the owner's `Hero` is passed in. Battles in progress are unaffected by loadout changes, since abilities and effects are stored on the combatant; `BattleReplayer` never reads the hero.
 
 A hero's loadout isn't shown in info ops (`InfoMapper` only maps upgrades).
 
@@ -224,7 +224,7 @@ Focus never stacks for heroes (`Focused::maxStacks()` is 1). Channeling, the Sor
 
 `marked`: attacks (not counters) on the holder deal +10 damage for 2 turns. Like Backstab and Battle Fury it is bonus damage before defense (`DamageRequest::addBonus()` in `beforeDamageCalculated`), so Defend and evasion reduce it too. Bonuses added through `addBonus()` are named in the turn summary's breakdown, e.g. "(40 +10 Marked)".
 
-**Class Abilities**: `HeroClassLoadouts::SIGNATURES` maps each class to its signature, which is an ability or a technique (Healer's Mending, Sorcerer's Channeling and Farmer's Hardiness are techniques; a hero who equips one gives up a general technique). A hero can equip a signature once `getClassLevel()` reaches `HeroClassLoadouts::UNLOCK_CLASS_LEVEL` (5) in that class, active or not (inactive levels come from `class_data` experience). Each signature uses its class's icon; the loadout form shows the requirement (`HeroHelper::getLoadoutOptionRequirement()`). Abilities that aren't in `SIGNATURES` are open to every class at combat level `HeroLoadoutOptions::UNIVERSAL_ABILITY_LEVEL` (5): Blade Flurry (2 hits, each at 85% of the attack value before defense; one evasion roll; a Counter answers both hits) and Whirlwind (every enemy, 70% of normal damage after defense; each hit rolls evasion, can be Guarded and can be Countered). Both are not twice in a row. Blade Flurry is also used by the pirate enemies.
+**Signatures**: `HeroSkillLoadouts::SIGNATURES` maps each skill to its signature, which is an ability or a technique (Healer's Mending, Sorcerer's Channeling and Farmer's Hardiness are techniques; a hero who equips one gives up a general technique). A hero can equip a skill signature once that skill reaches rank `HeroSkillLoadouts::SIGNATURE_RANK` (5). `HeroSkillLoadouts::CLASS_SIGNATURES` maps classes to theirs (Scholar: Combat Analysis), equippable at hero level 5 by a hero of that class. Each signature uses its skill's or class's icon; the loadout form shows the requirement (`HeroHelper::getLoadoutOptionRequirement()`). Abilities that aren't in `SIGNATURES` are open to every class at combat level `HeroLoadoutOptions::UNIVERSAL_ABILITY_LEVEL` (5): Blade Flurry (2 hits, each at 85% of the attack value before defense; one evasion roll; a Counter answers both hits) and Whirlwind (every enemy, 70% of normal damage after defense; each hit rolls evasion, can be Guarded and can be Countered). Both are not twice in a row. Blade Flurry is also used by the pirate enemies.
 
 | Class | Signature | Kind |
 |---|---|---|
@@ -238,7 +238,7 @@ Focus never stacks for heroes (`Focused::maxStacks()` is 1). Channeling, the Sor
 | Healer | `mending` | passive |
 | Sorcerer | `channeling` | passive |
 
-The old Fortify (a 20-point shield that replaced Defend) lives on as `stone_shield`, used only by the Planewalker's void golems and Thessadrash's Maw. The old Hardiness (survive the first lethal hit on 1 health) lives on as `cling_to_life` for the same two enemies. Tactical Awareness was removed when Caltrops took Engineer's slot; its `outmaneuvered` effect stays registered, unused, so battles in progress that carry it still load. Last Stand, Mana Shield and Sunder were removed outright: `BattleRepository` drops saved effect rows whose key is no longer registered, so battles in progress still load. The Scion has no signature until a replacement is designed.
+The old Fortify (a 20-point shield that replaced Defend) lives on as `stone_shield`, used only by the Planewalker's void golems and Thessadrash's Maw. The old Hardiness (survive the first lethal hit on 1 health) lives on as `cling_to_life` for the same two enemies. Tactical Awareness was removed when Caltrops took Engineer's slot; its `outmaneuvered` effect stays registered, unused, so battles in progress that carry it still load. Last Stand, Mana Shield and Sunder were removed outright: `BattleRepository` drops saved effect rows whose key is no longer registered, so battles in progress still load. The Scion has no signature until a replacement is designed. Privateer has no signature.
 
 **Gear** is plain data: each option's `stats` are summed by `HeroCalculator::getHeroCombatStats()`.
 
@@ -261,7 +261,7 @@ The heroes page header has a Dominion Bonuses column (upgrade tiles, `partials/d
 
 ## Daily PvP experience
 
-Off unless `heroes.daily_pvp_experience` is set (`app/config/heroes.php`). `HeroBattleOutcomeService::grantDailyExperience()`: when a PvP battle (including tournaments) finishes, each hero whose combatant still has time bank left gains, once per round day (`Round::daysInRound()` of `last_pvp_reward_at` differs from today's, so days roll over at the round's start time), a flat `DAILY_PVP_EXPERIENCE` (25, no experience multipliers), win or lose. Tracked in `heroes.last_pvp_reward_at`; a status line is added to the battle log.
+Champions only. `HeroBattleOutcomeService::grantDailyBattleExperience()`: when a PvP battle (including tournaments) finishes, each hero whose class has a `daily_battle_xp` (`HeroCalculator::getDailyBattleExperience()`; only Champion, 150) and whose combatant still has time bank left gains, once per round day (`Round::daysInRound()` of `last_pvp_reward_at` differs from today's, so days roll over at the round's start time), that flat amount (no experience multipliers), win or lose. `HeroTournamentService::checkTournamentEnded()` gives a Champion winner `tournament_win_xp` (1,000). Tracked in `heroes.last_pvp_reward_at`; a status line is added to the battle log.
 
 ## Analysis: Tactician and the simulator (offline only)
 
@@ -287,7 +287,7 @@ A standalone Rust crate with no dependencies, for rule questions the PHP Tactici
 An `EnemyTemplate` gives stats, active abilities (`AbstractEnemy` adds the five basics), innate
 effects with data, and an AI key. An `Encounter` gives a roster (template, display name, stat and
 effect overrides) built from an `EncounterContext` (raid `priorWins`, the leader's stats, and `party`: every player hero's name and combat stats, leader first),
-optional `playerGrants()` (class-conditional abilities), optional `playerEffects()` (class-conditional effects such as `clear_minded`, applied by `HeroBattleService` when the battle is created), a `VictoryCondition`, an `onTurnEnd`
+optional `playerGrants()` (abilities conditional on the hero's ranked skills or class), optional `playerEffects()` (skill- or class-conditional effects such as `clear_minded`, applied by `HeroBattleService` when the battle is created; both receive `array $heroSkills, ?string $heroClass`), a `VictoryCondition`, an `onTurnEnd`
 script hook, and an optional victory line. Keys must match the `encounter` attribute raids use on
 their `RaidObjectiveTactic` rows.
 
@@ -309,7 +309,7 @@ All 18 original encounters are ported, plus `grand_magister`, `voodoo_mage_waaug
 | `heart_of_ice` | `snow_witch_curse` telegraph, `frostbite`, Freezing → Frozen |
 | `admiral_varos` | `admirals_orders` telegraph, capped summons |
 | `rex_lunae` | `hungering_moon_curse` telegraph → `hungering_moon` (`moonstruck` max-health loss, turns then converts); Cleanse granted |
-| `voodoo_mage_waaugh` | `dragons_miasma` (3-turn cycle): gathers at end of turn 1, exhales at end of turn 2 as a free action. Heroes holding `focused` resist; others get `confused` (2 turns, 50% per action to be replaced, weighted toward Defend, never the chosen ability or Focus). While anyone is confused he is forced to cast `bone_splinter` (20 flat + 5 per `stolen_vigor` stack, each hit adds a stack) at them; otherwise `waaugh` AI (Hexfire 5 flat + 5 per stack, Attack). Scholars/sorcerers get `clear_minded` (25% instead). Effects applied in a TurnEnd hook are ticked in the same pass, so durations there are +1 |
+| `voodoo_mage_waaugh` | `dragons_miasma` (3-turn cycle): gathers at end of turn 1, exhales at end of turn 2 as a free action. Heroes holding `focused` resist; others get `confused` (2 turns, 50% per action to be replaced, weighted toward Defend, never the chosen ability or Focus). While anyone is confused he is forced to cast `bone_splinter` (20 flat + 5 per `stolen_vigor` stack, each hit adds a stack) at them; otherwise `waaugh` AI (Hexfire 5 flat + 5 per stack, Attack). The Scholar class and the Sorcerer skill (`CLEAR_MINDED_CLASSES`/`CLEAR_MINDED_SKILLS`) get `clear_minded` (25% instead). Effects applied in a TurnEnd hook are ticked in the same pass, so durations there are +1 |
 | `grand_magister` | `grand_magister` AI weights short spells (cooldown 3, 2-turn effects unless noted): `magic_ward` (halves damage taken, 4 turns), `backlash` (attackers take 50% back, 3 turns), `silence` → `silenced` (blocks Focus/Recover, 3 turns), `arcane_conduit` (forced ×2 attack next turn). No telegraph, no grants. Solo |
 | `ullyaoth` | Party of exactly 2 (`minPartySize()` = `maxPartySize()` = 2), roster Ullyaoth (300 HP) + `bloodbound_orc` (80 HP, `undying`, `bloodbound_orc` AI). `blood_rain` holds both telegraphs: at a turn's end it may tell a Devour (70%, devours ≥ 3 turns apart, target alternates heroes) for the next turn; while the champion stands it may tell Corpseblood Feast (35%) for the next turn, never a Devour turn. `devour` (forced): 80 flat to the marked hero, 40 to a hero Guarding them (via `covered`), and `heart_exposed` at declare. `titan_spear` (granted to every hero, `onePerTeam`): `canUse` only on a Devour turn, targets only the `blood_rain` holder, and against an exposed heart ignores defense, can't be Countered, +60 (100 at base attack, so three Spears kill). `corpseblood_feast` (forced) applies `feasting`, which at turn end (after that turn's defeats) eats a still-standing champion: heals 30, `empowered` attack +8, champion to 0 (Undying brings it back). When Ullyaoth falls, Blood Rain's `onDeath` collapses the orc for good, so the fight ends with it (a draw if the last hero fell the same turn). Otherwise the `ullyaoth` AI: `hemorrhage` (attack + a `bleeding` stack: 5 per stack at every turn end, 3 turns, max 3, can't be redirected; not twice in a row), attack, focus |
 
@@ -325,7 +325,7 @@ not ported.
 
 **Add a buff or debuff**: extend `AbstractEffect`. Set `kind()`, `stacking()`, `defaultDuration()` and `tags()`, and return modifiers or override hooks. Register it in `EFFECTS` and apply it with `$context->applyEffect($target, 'key', $turns, $stacks, $data)`.
 
-**Add a passive**: extend `AbstractPassive` (or `AbstractStatPassive` for flat stat bonuses, optionally gated to low health). Give it to an enemy through `EnemyTemplate::effects()`, or to heroes as a technique or class signature (a `LoadoutOption` in `HeroLoadoutOptions`, plus `HeroClassLoadouts::SIGNATURES` for a class).
+**Add a passive**: extend `AbstractPassive` (or `AbstractStatPassive` for flat stat bonuses, optionally gated to low health). Give it to an enemy through `EnemyTemplate::effects()`, or to heroes as a technique or class signature (a `LoadoutOption` in `HeroLoadoutOptions`, plus `HeroSkillLoadouts::SIGNATURES` for a class).
 
 **Add a telegraphed boss move set**: extend `Effects/Boss/AbstractTelegraph`, list `moves()` and `tells()` (tells must not name the counter-play), and add the move abilities extending `Abilities/Boss/AbstractBossMove`. Put the telegraph in the boss template's `effects()`.
 
