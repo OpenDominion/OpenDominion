@@ -49,6 +49,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
 - Attacking bots now invade other bots at a minimum of every 1-3 days, even if they normally wouldn't have enough offense
 - When bots attack each other, they lose half as much land but generated land is increased to make up the difference, actual land gain shown as a tooltip over the land lost value in the town crier
 - "Cancel my attack if the target leaves my 75% range" is now checked by default
+- Search page updated with additional filters and allows marking/unmarking dominions for observation (like the bounty board does)
 - Firewalker: Alchemist Flame now adds 15 points to Forges per Alchemy every hour (from 25)
 - Gnome Juggernaut: base offensive power changed to 6.5, +1 vs 75% (from 7, +0.5 vs 85%)
 - Goblin: gem investment bonus increased to 15% (from 10%)

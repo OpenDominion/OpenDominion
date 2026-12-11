@@ -299,6 +299,46 @@ class RoundPerkTest extends AbstractTestCase
         $this->assertEqualsWithDelta($baseline + 50, $productionCalculator->getPlatinumProductionRaw($this->goodDominion), 0.0001);
     }
 
+    public function testUnprotectedBoatPlatinumPerkAddsNothingInRoyalGuard(): void
+    {
+        $this->goodDominion->building_dock = 0;
+        $this->goodDominion->resource_boats = 100;
+        $this->goodDominion->royal_guard_active_at = now()->subHour();
+        $productionCalculator = app(ProductionCalculator::class);
+        $baseline = $productionCalculator->getPlatinumProductionRaw($this->goodDominion);
+
+        $this->createPerk(['key' => 'unprotected_boat_platinum_production', 'value' => '0.5']);
+
+        $this->assertEqualsWithDelta($baseline, $productionCalculator->getPlatinumProductionRaw($this->goodDominion), 0.0001);
+    }
+
+    public function testUnprotectedBoatPlatinumPerkAddsNothingInEliteGuard(): void
+    {
+        $this->goodDominion->building_dock = 0;
+        $this->goodDominion->resource_boats = 100;
+        $this->goodDominion->royal_guard_active_at = now()->subDay();
+        $this->goodDominion->elite_guard_active_at = now()->subHour();
+        $productionCalculator = app(ProductionCalculator::class);
+        $baseline = $productionCalculator->getPlatinumProductionRaw($this->goodDominion);
+
+        $this->createPerk(['key' => 'unprotected_boat_platinum_production', 'value' => '0.5']);
+
+        $this->assertEqualsWithDelta($baseline, $productionCalculator->getPlatinumProductionRaw($this->goodDominion), 0.0001);
+    }
+
+    public function testUnprotectedBoatPlatinumPerkStillAppliesToGuardApplicants(): void
+    {
+        $this->goodDominion->building_dock = 0;
+        $this->goodDominion->resource_boats = 100;
+        $this->goodDominion->royal_guard_active_at = now()->addHours(5);
+        $productionCalculator = app(ProductionCalculator::class);
+        $baseline = $productionCalculator->getPlatinumProductionRaw($this->goodDominion);
+
+        $this->createPerk(['key' => 'unprotected_boat_platinum_production', 'value' => '0.5']);
+
+        $this->assertEqualsWithDelta($baseline + 50, $productionCalculator->getPlatinumProductionRaw($this->goodDominion), 0.0001);
+    }
+
     public function testUnprotectedBoatsIncludeBoatsReturningFromInvasion(): void
     {
         $this->goodDominion->building_dock = 0;

@@ -90,7 +90,7 @@ class ProductionCalculator
      * Platinum is produced by:
      * - Employed Peasants (2.7 per)
      * - Building: Alchemy (45 per, or 60 with Alchemist Flame racial spell active)
-     * - Round Perk: Unprotected boats (per boat not protected by docks, including boats returning home)
+     * - Round Perk: Unprotected boats (per boat not protected by docks, including boats returning home; not while in Royal or Elite Guard)
      *
      * @param Dominion $dominion
      * @return float
@@ -113,7 +113,9 @@ class ProductionCalculator
 
         // Round Perk: Unprotected Boats
         $platinumPerUnprotectedBoat = $dominion->getRoundPerkValue('unprotected_boat_platinum_production');
-        if ($platinumPerUnprotectedBoat != 0) {
+        $isInRoyalOrEliteGuard = $this->guardMembershipService->isRoyalGuardMember($dominion)
+            || $this->guardMembershipService->isEliteGuardMember($dominion);
+        if ($platinumPerUnprotectedBoat != 0 && !$isInRoyalOrEliteGuard) {
             $platinum += ($this->getUnprotectedBoats($dominion) * $platinumPerUnprotectedBoat);
         }
 
