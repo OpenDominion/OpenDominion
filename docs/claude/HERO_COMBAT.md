@@ -238,7 +238,7 @@ Focus never stacks for heroes (`Focused::maxStacks()` is 1). Channeling, the Sor
 | Healer | `mending` | passive |
 | Sorcerer | `channeling` | passive |
 
-The old Fortify (a 20-point shield that replaced Defend) lives on as `stone_shield`, used only by the Planewalker's void golems and Thessadrash's Maw. The old Hardiness (survive the first lethal hit on 1 health) lives on as `cling_to_life` for the same two enemies. Tactical Awareness was removed when Caltrops took Engineer's slot; its `outmaneuvered` effect stays registered, unused, so battles in progress that carry it still load. Last Stand, Mana Shield and Sunder were removed outright: `BattleRepository` drops saved effect rows whose key is no longer registered, so battles in progress still load. The Scion has no signature until a replacement is designed.
+The old Fortify (a 20-point shield that replaced Defend) lives on as `stone_shield`, used only by the Planewalker's void golems and Thessadrash's Maw. The old Hardiness (survive the first lethal hit on 1 health) lives on as `cling_to_life` for the same two enemies. Tactical Awareness was removed when Caltrops took Engineer's slot; its `outmaneuvered` effect stays registered, unused, so battles in progress that carry it still load. Last Stand, Mana Shield and Sunder were removed outright: `BattleRepository` drops saved effect rows whose key is no longer registered, so battles in progress still load. The Scion has no signature until a replacement is designed. Privateer has no signature.
 
 **Gear** is plain data: each option's `stats` are summed by `HeroCalculator::getHeroCombatStats()`.
 

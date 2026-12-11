@@ -87,6 +87,14 @@ class HeroHelper
                 'enabled' => true,
             ],
             [
+                'name' => 'Privateer',
+                'key' => 'privateer',
+                'perk_type' => 'prestige_gains_vs_pirate',
+                'coefficient' => 1,
+                'icon' => 'ra-fast-ship',
+                'enabled' => true,
+            ],
+            [
                 'name' => 'Sorcerer',
                 'key' => 'sorcerer',
                 'perk_type' => 'wizard_power',
@@ -315,6 +323,7 @@ class HeroHelper
             'max_population' => '%+.2f%% maximum population',
             'military_cost' => '%+.2f%% military training cost',
             'platinum_production' => '%+.2f%% platinum production',
+            'prestige_gains_vs_pirate' => '%+.2f%% prestige gains against Pirates',
             'tech_production' => '%+.2f%% research point production',
             'ops_power' => '%+.2f%% spy and wizard power',
             'spy_power' => '%+.2f%% spy power',

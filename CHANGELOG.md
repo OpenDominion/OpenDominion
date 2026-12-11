@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
   - Total value of treasure is inversely proportional to your construction cost and day in round
 - New Hero Upgrade: Letters of Marque (seasonal)
   - Allows sabotage boats outside of war
+- New Hero Skill: Privateer (seasonal)
+  - Increases prestige gains against Pirates by 1% per rank
 - Military calculator can now include incoming buildings and warships
 - National bank and castle improvements added to automations
 - Search page now shows an indicator for any attacks in the last 12 hours

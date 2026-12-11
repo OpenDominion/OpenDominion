@@ -114,6 +114,7 @@ Unit losses from combat and starvation.
 Prestige gains/losses from invasions.
 - `PRESTIGE_CAP` = 70, `PRESTIGE_RANGE_MULTIPLIER` = 200
 - `PRESTIGE_LOSS_PERCENTAGE` = 5.0
+- `getPrestigeGainMultiplier()`: morale, racial/tech/wonder `prestige_gains`, war bonus, and the hero's Privateer skill (`prestige_gains_vs_pirate`, 1% per rank) when the target is a Pirate
 
 ### ImprovementCalculator
 Castle improvement effectiveness.

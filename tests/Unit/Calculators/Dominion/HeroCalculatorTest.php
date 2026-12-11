@@ -4,6 +4,7 @@ namespace OpenDominion\Tests\Unit\Calculators\Dominion;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
+use OpenDominion\Calculators\Dominion\PrestigeCalculator;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Hero;
 use OpenDominion\Models\HeroHeroUpgrade;
@@ -73,6 +74,21 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         $this->dominion->load('hero');
 
         $this->assertEqualsWithDelta(0.012, $this->heroCalculator->getHeroPerkMultiplier($this->dominion, 'platinum_production'), 0.0001);
+    }
+
+    public function testPrivateerRaisesPrestigeGainsOnlyAgainstPirates()
+    {
+        $this->heroWithSkills(3, ['privateer' => 3]);
+        $this->dominion->load('hero');
+        $pirateTarget = $this->createDominion($this->createUser(), $this->round, Race::where('key', 'pirate')->firstOrFail());
+        $humanTarget = $this->createDominion($this->createUser(), $this->round, Race::where('name', 'Human')->firstOrFail());
+        $prestigeCalculator = $this->app->make(PrestigeCalculator::class);
+
+        $againstPirate = $prestigeCalculator->getPrestigeGainMultiplier($this->dominion, $pirateTarget);
+        $againstHuman = $prestigeCalculator->getPrestigeGainMultiplier($this->dominion, $humanTarget);
+
+        $this->assertEqualsWithDelta(0.03, $this->heroCalculator->getHeroPerkMultiplier($this->dominion, 'prestige_gains_vs_pirate'), 0.0001);
+        $this->assertEqualsWithDelta(0.03, $againstPirate - $againstHuman, 0.0001);
     }
 
     public function testAvailableRenownIsWhatWasEarnedLessRanksBought()
