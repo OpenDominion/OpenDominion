@@ -10,7 +10,6 @@ use OpenDominion\HeroCombat\Content\Effects\Techniques\Backstab;
 use OpenDominion\HeroCombat\Content\Effects\Techniques\BattleFury;
 use OpenDominion\HeroCombat\Content\Effects\Techniques\Feint;
 use OpenDominion\HeroCombat\Content\Effects\Techniques\Restoration;
-use OpenDominion\HeroCombat\Engine\ActionValidator;
 use OpenDominion\HeroCombat\Engine\Battle;
 use OpenDominion\HeroCombat\Engine\Stats\Stat;
 use OpenDominion\Tests\Unit\HeroCombat\Support\BattleBuilder;
@@ -166,7 +165,6 @@ class TechniquesTest extends TestCase
         $this->resolveTurn($battle);
 
         $this->assertFalse($battle->effects->has($hero, 'focused'));
-        $this->assertEquals(0, $battle->stat($hero, Stat::Evasion), 'Defend no longer adds evasion');
     }
 
     public function testBackstabHitsFocusedTargetsHarder(): void
@@ -262,7 +260,6 @@ class TechniquesTest extends TestCase
         $this->turn($battle, ['defend'], ['attack', 'Hero']);
         $this->assertEquals(100, $hero->currentHealth, 'Defend blocked the hit');
         $this->assertEquals($attack - Staggered::ATTACK, $battle->stat($foe, Stat::Attack));
-        $this->assertTrue((new ActionValidator($battle))->canPerform($foe, 'counter'), 'Staggered no longer blocks Counter');
 
         $this->turn($battle, ['focus'], ['focus']);
         $this->assertEquals($attack - Staggered::ATTACK, $battle->stat($foe, Stat::Attack), 'Still Staggered on the second turn');

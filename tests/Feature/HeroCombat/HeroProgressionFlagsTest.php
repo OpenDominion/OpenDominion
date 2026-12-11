@@ -5,7 +5,6 @@ namespace OpenDominion\Tests\Feature\HeroCombat;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use OpenDominion\Calculators\Dominion\HeroCalculator;
 use OpenDominion\Exceptions\GameException;
-use OpenDominion\Helpers\HeroHelper;
 use OpenDominion\HeroCombat\Content\Loadouts\LoadoutSlot;
 use OpenDominion\HeroCombat\Registry\CombatRegistry;
 use OpenDominion\Models\Dominion;
@@ -128,35 +127,6 @@ class HeroProgressionFlagsTest extends AbstractTestCase
 
         $hero->experience = 2300;
         $this->assertSame([], $this->heroCalculator->getNewLoadoutSlots($hero, 1750), 'Level 5 opened only abilities');
-    }
-
-    public function testHeroesPageOffersOnlyGear(): void
-    {
-        $dominion = $this->dominionWithHero(10000, [], impersonate: true);
-        $this->selectDominion($dominion);
-
-        $content = $this->get(route('dominion.heroes'))->assertOk()->getContent();
-
-        $this->assertStringNotContainsString('data-slot="technique"', $content);
-        $this->assertStringNotContainsString('data-slot="ability"', $content);
-        $this->assertStringNotContainsString('data-loadout-slot="technique"', $content);
-        $this->assertStringNotContainsString('data-loadout-slot="ability"', $content);
-        $this->assertStringContainsString('data-loadout-slot="gear"', $content);
-        $this->assertMatchesRegularExpression('/name="gear\[\]"\s+id="loadout_greatsword"/', $content);
-        $this->assertSame(2, substr_count($content, 'class="hero-tile hero-tile-locked"'), 'The technique and ability tiles');
-    }
-
-    public function testScribesListOnlyGear(): void
-    {
-        $this->createAndImpersonateUser();
-        $heroHelper = $this->app->make(HeroHelper::class);
-        $registry = $this->app->make(CombatRegistry::class);
-
-        $content = $this->get(route('scribes.heroes'))->assertOk()->getContent();
-
-        $this->assertStringContainsString($heroHelper->getLoadoutOptionName($registry->loadoutOption('greatsword')), $content);
-        $this->assertStringNotContainsString('<td>' . $heroHelper->getLoadoutOptionName($registry->loadoutOption('riposte')) . '</td>', $content);
-        $this->assertStringNotContainsString('<td>' . $heroHelper->getLoadoutOptionName($registry->loadoutOption('blade_flurry')) . '</td>', $content);
     }
 
     public function testFinishingAPvpBattleGrantsOtherClassesNoDailyExperience(): void

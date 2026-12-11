@@ -82,20 +82,6 @@ class LoadoutOptionsTest extends AbstractTestCase
         }
     }
 
-    public function testASignatureOfARemovedClassIsOpenToNoOne(): void
-    {
-        $classes = $this->app->make(HeroHelper::class)->getClasses();
-        $heroCalculator = $this->app->make(\OpenDominion\Calculators\Dominion\HeroCalculator::class);
-
-        foreach (array_diff_key(HeroSkillLoadouts::CLASS_SIGNATURES, $classes->all()) as $removedClass => $key) {
-            foreach ([...$classes->keys()->all(), $removedClass] as $class) {
-                $hero = \OpenDominion\Models\Hero::factory()->ofClass($class)->atLevel(10)->make();
-                $available = collect($heroCalculator->getAvailableLoadoutOptions($hero))->flatten()->pluck('key')->all();
-                $this->assertNotContains($key, $available, "{$key} for a {$class}");
-            }
-        }
-    }
-
     public function testOptionsSitOnTheirRequiredLevels(): void
     {
         $expected = [

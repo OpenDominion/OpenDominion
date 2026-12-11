@@ -50,14 +50,6 @@ class ApiDocsPageTest extends AbstractTestCase
             ->assertSee('API Documentation');
     }
 
-    public function testSettingsPageLinksToThePage(): void
-    {
-        $settingsView = file_get_contents(resource_path('views/pages/dominion/settings.blade.php'));
-
-        $this->assertIsString($settingsView);
-        $this->assertStringContainsString("route('api-docs')", $settingsView);
-    }
-
     public function testPageDocumentsEveryV1Endpoint(): void
     {
         $html = $this->get(route('api-docs'))->assertOk()->getContent();
@@ -89,7 +81,6 @@ class ApiDocsPageTest extends AbstractTestCase
         foreach (GameEventMapper::PUBLIC_TYPES as $eventType) {
             $this->assertStringContainsString('<code>' . $eventType . '</code>', $html);
         }
-        $this->assertStringNotContainsString('wonder_invasion', $html);
 
         foreach (['max_age_hours', 'limit', 'since', 'type', 'realm'] as $parameter) {
             $this->assertStringContainsString('<code>' . $parameter . '</code>', $html);

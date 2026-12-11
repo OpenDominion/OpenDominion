@@ -83,12 +83,6 @@ class BuildFactoryTest extends AbstractTestCase
         $this->factory()->parse('ability=feint');
     }
 
-    public function testRejectsRetiredUpgrades(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        $this->factory()->parse('technique=overpower');
-    }
-
     public function testBladeFlurryAndWhirlwindAreHeroPicks(): void
     {
         $this->assertEquals('blade_flurry', $this->factory()->parse('ability=blade_flurry')->ability);

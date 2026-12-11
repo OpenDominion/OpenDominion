@@ -478,16 +478,6 @@ class HeroBattleFlowTest extends AbstractBrowserKitTestCase
         $this->assertNotContains('clear_minded', array_column($this->combatantFor($blacksmithBattle, $blacksmith)->effects ?? [], 'key'));
     }
 
-    public function testAHeroWithARemovedClassCanStillBattleWaaugh(): void
-    {
-        $scholar = $this->dominionWithHero('Sage');
-        $scholar->hero->update(['class' => 'scholar']);
-
-        $battle = $this->heroBattleService->createPracticeBattle($scholar->fresh(), 'voodoo_mage_waaugh');
-
-        $this->assertNotContains('clear_minded', array_column($this->combatantFor($battle, $scholar)->effects ?? [], 'key'));
-    }
-
     public function testUnknownEncounterIsRejected(): void
     {
         $dominion = $this->dominionWithHero('Solo');

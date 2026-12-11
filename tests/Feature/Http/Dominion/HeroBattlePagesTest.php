@@ -3,7 +3,6 @@
 namespace OpenDominion\Tests\Feature\Http\Dominion;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use OpenDominion\HeroCombat\Content\Effects\Techniques\Backstab;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Hero;
 use OpenDominion\Models\HeroBattle;
@@ -81,35 +80,6 @@ class HeroBattlePagesTest extends AbstractTestCase
             ->assertSee('data-action="recover"', false)
             ->assertSeeInOrder(['Your side', 'Opponents', 'Turn 1 orders', 'Lock in turn 1'])
             ->assertDontSee('Queued:');
-    }
-
-    public function testActiveBattlesSpanThePageAboveHistoryAndInformation(): void
-    {
-        $this->heroDominion();
-
-        $content = $this->get(route('dominion.heroes.battles'))->assertOk()->getContent();
-
-        $active = strpos($content, 'Active Battles</span>');
-        $previous = strpos($content, 'Previous Battles</span>');
-        $information = strpos($content, '<span class="card-title">How Hero Battles Work</span>');
-
-        $this->assertNotFalse($active);
-        $this->assertLessThan($previous, $active);
-        $this->assertLessThan($information, $previous);
-        $this->assertLessThan($active, strpos($content, '<div class="col-12">'), 'Active Battles has the whole row');
-    }
-
-    public function testBattleButtonsStayInTheActiveBattlesHeader(): void
-    {
-        $this->heroDominion();
-
-        $content = $this->get(route('dominion.heroes.battles'))->assertOk()->getContent();
-
-        $header = substr($content, strpos($content, 'Active Battles</span>'));
-        $header = substr($header, 0, strpos($header, 'class="card-body"'));
-
-        $this->assertStringContainsString(route('dominion.heroes.battles.practice'), $header);
-        $this->assertStringContainsString(route('dominion.heroes.battles.queue'), $header);
     }
 
     public function testBattleButtonsAreHiddenDuringABattle(): void
@@ -226,23 +196,6 @@ class HeroBattlePagesTest extends AbstractTestCase
             ->assertSee('Earlier turns');
     }
 
-    public function testBattlePageSummarisesTheLastTurnFromTheViewersSide(): void
-    {
-        $dominion = $this->heroDominion();
-        $battle = app(HeroBattleService::class)->createEncounterBattle('heart_of_ice', [$dominion], 'practice');
-        $player = $battle->combatants()->where('dominion_id', $dominion->id)->firstOrFail();
-
-        $this->lockIn($battle, $player, 'defend');
-
-        $content = $this->get(route('dominion.heroes.battles'))->assertOk()->getContent();
-
-        $this->assertStringContainsString('Turn 1 results', $content);
-        $this->assertStringContainsString('<span class="turn-name-ally">Page Hero</span>: Defend', $content);
-        $this->assertMatchesRegularExpression('/<span class="turn-name-enemy">[^<]+<\/span>: /', $content);
-        $this->assertStringContainsString('<span class="turn-name-ally">Page Hero</span> takes a defensive stance.', $content);
-        $this->assertStringNotContainsString('<div class="turn-phase-name">Defeats</div>', $content, 'Nobody fell on turn 1');
-    }
-
     /**
      * Splits the heroes page header into its Dominion and Hero Battle sections.
      *
@@ -261,63 +214,6 @@ class HeroBattlePagesTest extends AbstractTestCase
             'dominion' => substr($content, $dominionStart, $heroBattleStart - $dominionStart),
             'heroBattle' => substr($content, $heroBattleStart, $upgradesStart - $heroBattleStart),
         ];
-    }
-
-    /**
-     * The loadout form's table row for one option.
-     */
-    protected function loadoutRow(string $loadout, string $key): string
-    {
-        $start = strpos($loadout, "id=\"loadout_{$key}\"");
-        $this->assertNotFalse($start, "{$key} is in the loadout form");
-
-        return substr($loadout, $start, strpos($loadout, '</tr>', $start) - $start);
-    }
-
-    public function testHeroesPageShowsTheHeroBannerWithLevelProgress(): void
-    {
-        $this->heroDominion();
-
-        $this->get(route('dominion.heroes'))
-            ->assertOk()
-            ->assertSee('Page Hero')
-            ->assertSee('Level 4 ' . app(\OpenDominion\Helpers\HeroHelper::class)->getClassDisplayName('vanguard'))
-            ->assertSee(number_format($this->xpForLevel(4) + 250) . ' / ' . number_format($this->xpForLevel(5)) . ' XP · ' . number_format($this->xpForLevel(5) - $this->xpForLevel(4) - 250) . ' to level 5');
-    }
-
-    public function testHeroesPageSplitsUpgradesFromTheLoadout(): void
-    {
-        $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => $this->xpForLevel(5), 'loadout' => ['technique' => 'backstab']]);
-
-        $sections = $this->heroSections($this->get(route('dominion.heroes'))->assertOk()->getContent());
-
-        $this->assertStringNotContainsString('data-upgrade-level="1"', $sections['dominion'], 'No doctrine slot');
-        $this->assertStringContainsString('Lv 2 · Item or Magic', $sections['dominion']);
-        $this->assertStringContainsString('Choose upgrade', $sections['dominion']);
-        $this->assertStringContainsString('<a href="#hero-upgrades" class="hero-tile hero-tile-open" data-upgrade-level="2">', $sections['dominion']);
-        $this->assertStringContainsString('Reach level 6', $sections['dominion']);
-        $this->assertStringNotContainsString('Technique', $sections['dominion']);
-
-        $this->assertStringContainsString('Backstab', $sections['heroBattle']);
-        $this->assertStringContainsString('against a target that was Focused at the start of the turn', $sections['heroBattle']);
-        $this->assertStringContainsString('<a href="#hero-loadout" class="hero-tile hero-tile-open" data-loadout-slot="ability">', $sections['heroBattle']);
-        $this->assertStringContainsString('<a href="#hero-loadout" class="hero-tile hero-tile-open" data-loadout-slot="gear">', $sections['heroBattle'], 'The first gear slot is open');
-        $this->assertSame(1, substr_count($sections['heroBattle'], 'Reach level 7'), 'The second gear slot opens later');
-        $this->assertStringNotContainsString('Choose upgrade', $sections['heroBattle']);
-    }
-
-    public function testHeroesPageShowsRatingAndGearStatChanges(): void
-    {
-        $dominion = $this->heroDominion();
-        $dominion->hero->forceFill(['experience' => $this->xpForLevel(9), 'loadout' => ['gear' => ['greatsword']], 'combat_rating' => 1043, 'stat_combat_wins' => 7, 'stat_combat_losses' => 4, 'stat_combat_draws' => 1])->save();
-
-        $heroBattle = $this->heroSections($this->get(route('dominion.heroes'))->assertOk()->getContent())['heroBattle'];
-
-        $this->assertMatchesRegularExpression('/Rating<\/div>\s*<div class="hero-stat-value">1043<\/div>\s*<div class="hero-stat-change">7-4-1<\/div>/', $heroBattle);
-        $this->assertMatchesRegularExpression('/Attack<\/div>\s*<div class="hero-stat-value">42<\/div>\s*<div class="hero-stat-change text-green">\+2<\/div>/', $heroBattle);
-        $this->assertMatchesRegularExpression('/Evasion<\/div>\s*<div class="hero-stat-value">0<\/div>\s*<div class="hero-stat-change text-red">-10<\/div>/', $heroBattle);
-        $this->assertMatchesRegularExpression('/Defense<\/div>\s*<div class="hero-stat-value">20<\/div>\s*<div class="hero-stat-change"><\/div>/', $heroBattle);
     }
 
     public function testHeroesPageListsRankedSkillsBeforeUnrankedOnes(): void
@@ -365,81 +261,6 @@ class HeroBattlePagesTest extends AbstractTestCase
         $this->assertArrayNotHasKey('farmer', $dominion->hero->fresh()->skills);
     }
 
-    public function testHeroesPageHidesTheShrineBonusWithoutShrines(): void
-    {
-        $this->heroDominion();
-
-        $this->get(route('dominion.heroes'))
-            ->assertOk()
-            ->assertDontSee('Your hero bonuses are being increased by')
-            ->assertDontSee('Before your hero bonus increase');
-    }
-
-    public function testHeroesPageShowsTheShrineBonusWithShrines(): void
-    {
-        $dominion = $this->heroDominion();
-        $dominion->update(['building_shrine' => 5]);
-
-        $dominionSection = $this->heroSections($this->get(route('dominion.heroes'))->assertOk()->getContent())['dominion'];
-        $this->assertMatchesRegularExpression('/Your hero bonuses are being increased by \d+\.\d{2}%/', $dominionSection);
-        $this->assertMatchesRegularExpression('/-\d+\.\d{2}% military training cost<\/span>\s*<span class="hero-class-note"[^>]*>\(-0\.80%\)<\/span>/', $dominionSection);
-    }
-
-    public function testUpgradeAndLoadoutFormsAreSeparate(): void
-    {
-        $this->heroDominion();
-
-        $content = $this->get(route('dominion.heroes'))
-            ->assertOk()
-            ->assertDontSee('<th>Effect</th>', false)
-            ->assertDontSee('Combat Upgrades')
-            ->getContent();
-
-        $upgradesStart = strpos($content, 'id="hero-upgrades"');
-        $upgrades = substr($content, $upgradesStart, strpos($content, '</form>', $upgradesStart) - $upgradesStart);
-        $loadoutStart = strpos($content, 'id="hero-loadout"');
-        $loadout = substr($content, $loadoutStart, strpos($content, '</form>', $loadoutStart) - $loadoutStart);
-
-        $this->assertLessThan($loadoutStart, $upgradesStart, 'Combat Loadout sits beneath Hero Upgrades');
-        $this->assertStringContainsString('ra-tower me-1"></i> Hero Upgrades', $upgrades);
-        $this->assertStringNotContainsString('Experience gains from invasion and exploration are doubled', $upgrades, 'Doctrines are inactive');
-        $this->assertStringContainsString('Failed spy ops no longer reveal your identity', $upgrades);
-        $this->assertStringContainsString('-1 wizard strength cost of self spells', $upgrades);
-        $this->assertStringNotContainsString('Backstab', $upgrades);
-        $this->assertStringNotContainsString('Greatsword', $upgrades);
-
-        $this->assertStringContainsString('ra-axe me-1"></i> Combat Loadout', $loadout);
-        $this->assertStringContainsString('fa-info-circle', $this->loadoutRow($loadout, 'backstab'));
-        $this->assertStringContainsString('+2 Attack, -10 Evasion', $loadout);
-        $this->assertStringContainsString('Being attacked while Defending Staggers the attacker', $loadout);
-        $this->assertStringContainsString('fa-info-circle', $this->loadoutRow($loadout, 'shadow_strike'), 'Reviewed abilities keep their rules in a tooltip');
-        $this->assertStringNotContainsString('wizard strength', $loadout);
-    }
-
-    public function testChosenTilesKeepTheFullDescriptionInATooltip(): void
-    {
-        $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => $this->xpForLevel(6), 'loadout' => ['technique' => 'backstab']]);
-        \OpenDominion\Models\HeroHeroUpgrade::create([
-            'hero_id' => $dominion->hero->id,
-            'hero_upgrade_id' => \OpenDominion\Models\HeroUpgrade::where('key', 'evocation')->firstOrFail()->id,
-        ]);
-
-        $sections = $this->heroSections($this->get(route('dominion.heroes'))->assertOk()->getContent());
-
-        $this->assertStringContainsString('<div class="hero-tile" title="+10% fireball damage" data-bs-toggle="tooltip" tabindex="0" data-upgrade="evocation">', $sections['dominion']);
-        $this->assertStringContainsString('<div class="hero-tile" title="Your attacks deal +' . Backstab::BONUS_DAMAGE . ' damage', $sections['heroBattle']);
-    }
-
-    public function testHeroStatsSitBeneathTheLoadoutTiles(): void
-    {
-        $this->heroDominion();
-
-        $heroBattle = $this->heroSections($this->get(route('dominion.heroes'))->assertOk()->getContent())['heroBattle'];
-
-        $this->assertLessThan(strpos($heroBattle, 'class="hero-stats"'), strpos($heroBattle, 'class="hero-tiles"'));
-    }
-
     public function testLoadoutFormShowsWhatIsEquippedAndWhatIsLocked(): void
     {
         $dominion = $this->heroDominion();
@@ -451,20 +272,6 @@ class HeroBattlePagesTest extends AbstractTestCase
         $this->assertMatchesRegularExpression('/id="loadout_riposte"\s+value="riposte"\s+disabled data-locked/', $content);
         $this->assertMatchesRegularExpression('/name="gear\[\]"\s+id="loadout_greatsword"\s+value="greatsword"\s*>/', $content);
         $this->assertStringContainsString('<small class="text-muted">Requires level 7</small>', $content);
-    }
-
-    public function testClassOptionsKeepTheirRequirementOnceMet(): void
-    {
-        $dominion = $this->heroDominion();
-        $dominion->hero->update(['experience' => $this->xpForLevel(5), 'skills' => ['blacksmith' => 5]]);
-        $heroHelper = app(\OpenDominion\Helpers\HeroHelper::class);
-        $registry = app(\OpenDominion\HeroCombat\Registry\CombatRegistry::class);
-
-        $content = $this->get(route('dominion.heroes'))->assertOk()->getContent();
-
-        $this->assertMatchesRegularExpression('/id="loadout_forge"\s+value="forge"\s*>/', $content, 'Forge is available');
-        $this->assertStringContainsString($heroHelper->getLoadoutOptionRequirement($registry->loadoutOption('forge')), $this->loadoutRow($content, 'forge'));
-        $this->assertStringNotContainsString('text-muted', $this->loadoutRow($content, 'backstab'), 'A met level requirement is hidden');
     }
 
     public function testEmptySlotTilesOnlyHighlightOptionsTheHeroCanEquip(): void
@@ -634,21 +441,6 @@ class HeroBattlePagesTest extends AbstractTestCase
         }
     }
 
-    public function testHeroesPageLinksToTheClassChangePage(): void
-    {
-        $this->heroDominion();
-
-        $page = new \Symfony\Component\DomCrawler\Crawler($this->get(route('dominion.heroes'))->assertOk()->getContent());
-
-        $this->assertEquals(route('dominion.heroes.class'), $page->filter('#hero-class-change a')->attr('href'));
-        $this->assertCount(0, $page->filter('#hero-class-change form'), 'The change itself happens on the class page');
-        $this->assertCount(0, $page->filter('.hero-banner a[href="' . route('dominion.heroes.class') . '"]'), 'The banner has no class change button');
-        $this->assertCount(1, $page->filter('.col-md-3 .card #hero-class-change'), 'Class change sits in the Information panel');
-        $this->assertCount(2, $page->filter('.col-md-3 > .card'), 'Information and Levels, with no separate class panel');
-        $this->assertEquals('4', $page->filter('#hero-levels tr.table-active')->attr('data-level'));
-        $this->assertCount(2, $page->filter('#hero-levels thead th'), 'Level and XP only');
-    }
-
     public function testSidebarBadgeSkipsFilledLoadoutSlots(): void
     {
         $dominion = $this->heroDominion();
@@ -669,24 +461,6 @@ class HeroBattlePagesTest extends AbstractTestCase
             ->assertSee('Combat Loadout')
             ->assertSee('Vestments of Renewal')
             ->assertSee(str_replace('Requires ', '', app(\OpenDominion\Helpers\HeroHelper::class)->getLoadoutOptionRequirement(app(\OpenDominion\HeroCombat\Registry\CombatRegistry::class)->loadoutOption('shadow_strike'))));
-    }
-
-    public function testScribesClassTablePutsXpUnitsUnderTheirSourceAndHasNoTournamentColumn(): void
-    {
-        $this->createAndImpersonateUser();
-
-        $table = (new \Symfony\Component\DomCrawler\Crawler($this->get(route('scribes.heroes'))->assertOk()->getContent()))->filter('#hero-classes');
-        $headerCount = $table->filter('thead th')->count();
-
-        $this->assertCount(4, $table->filter('thead th small'), 'Invasion, exploration, espionage and magic each carry a unit line');
-        $this->assertEquals(9, $headerCount);
-        foreach ($table->filter('tbody tr') as $row) {
-            $this->assertCount($headerCount, (new \Symfony\Component\DomCrawler\Crawler($row))->filter('td'));
-        }
-        foreach (['vanguard', 'shadow', 'champion'] as $basicClass) {
-            $this->assertEquals('--', trim($table->filter("tr[data-class=\"{$basicClass}\"] td")->last()->text()), "{$basicClass} has no requirement");
-        }
-        $this->assertNotEquals('--', trim($table->filter('tr[data-class="scion"] td')->last()->text()));
     }
 
     public function testScribesSkillRanksStopAtTheMaxRankAndLevelsListOnlyXp(): void

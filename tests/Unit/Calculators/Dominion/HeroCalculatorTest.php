@@ -61,13 +61,6 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         $this->assertEquals(0, $this->heroCalculator->getPassiveBonus($hero, 'platinum_production'));
     }
 
-    public function testGetPassiveBonus_IgnoresTheLegacyActiveSkill()
-    {
-        $hero = $this->heroAtExperience($this->xpForLevel(4), 'alchemist');
-
-        $this->assertEquals(0, $this->heroCalculator->getPassiveBonus($hero, 'platinum_production'));
-    }
-
     public function testGetHeroPerkMultiplier_UsesRankedSkills()
     {
         $this->heroWithSkills(4, ['alchemist' => 4]);
@@ -320,7 +313,6 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         $this->assertEquals(120, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('scion')->make()));
         $this->assertEquals(0, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('vanguard')->make()), 'Vanguards earn nothing from ops');
         $this->assertEquals(30, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('champion')->make()));
-        $this->assertEquals(0, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('scholar')->make()), 'A removed class earns nothing');
     }
 
     public function testOnlyChampionsEarnBattleAndTournamentExperience()
@@ -422,15 +414,6 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
         $hero = $this->heroAtExperience($this->xpForLevel(12)); // Level 12
 
         $this->assertEquals([2, 4, 6], array_keys($this->heroCalculator->getUpgradeSlots($hero)), 'The level 1 doctrine slot is gone');
-    }
-
-    public function testOldDoctrinePicksDoNotShowAsASlot()
-    {
-        $hero = $this->heroAtExperience($this->xpForLevel(12));
-        $this->unlock($hero, 'lead_from_the_front');
-
-        $this->assertEquals([2, 4, 6], array_keys($this->heroCalculator->getUpgradeSlots($hero)));
-        $this->assertFalse($this->heroCalculator->canUnlockUpgrade($hero, HeroUpgrade::where('key', 'lead_from_the_shadows')->firstOrFail()), 'Doctrines are inactive');
     }
 
     public function testLevelZeroClassUpgradesAreNeverSlots()

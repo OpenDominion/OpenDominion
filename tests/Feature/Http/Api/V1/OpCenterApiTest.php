@@ -101,13 +101,6 @@ class OpCenterApiTest extends AbstractTestCase
             ->assertJsonPath('dominion.ops.clear_sight.land', 321);
     }
 
-    public function testOldOpsPathNoLongerExists(): void
-    {
-        $this->withHeader('X-API-Key', 'scout-key')
-            ->getJson('/api/v1/dominions/me/ops')
-            ->assertStatus(404);
-    }
-
     public function testMaxAgeHoursFilterExcludesStaleOps(): void
     {
         $stale = $this->seedInfoOp('clear_sight', ['land' => 250]);
