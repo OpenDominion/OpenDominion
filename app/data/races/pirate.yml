@@ -13,8 +13,6 @@ perks:
   barren_water_population: 25
   boat_protection: -50
   boat_production: 100
-  #shipyard_capacity: 1
-  invest_bonus: -15
 units:
   - name: Buccaneer
     cost:

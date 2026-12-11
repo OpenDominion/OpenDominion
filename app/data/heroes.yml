@@ -160,3 +160,10 @@ lead_from_the_shadows:
   perks:
     xp_from_ops_bonus: 100
   active: false
+letters_of_marque:
+  name: Letters of Marque
+  level: 4
+  type: doctrine
+  icon: ra-scroll-unfurled
+  perks:
+    sabotage_boats_black_op: 1
