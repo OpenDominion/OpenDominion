@@ -221,13 +221,13 @@ hero, investment, exploration, espionage, magic, invasion
 
   | Class | Invasion | Exploration | Spy | Magic | Daily ops cap |
   |---|---|---|---|---|---|
-  | Vanguard | 2.0 | 1.6 | 0.5 | 1.0 | 30 |
+  | Vanguard | 2.0 | 1.6 | – | – | – |
   | Shadow | 1.0 | 0.8 | 1.0 | 2.0 | 120 |
   | Champion | 1.0 | 0.8 | 0.5 | 1.0 | 30 |
   | Scion | – | 1.6 | 1.0 | 2.0 | 120 |
 
 - Raid espionage and magic tactics count as ops: strength spent × the spy/magic rate, within the same daily cap (`RaidActionService::grantOpsExperience()`, `HeroCalculator::getCappedRawOpsExperience()`). Raid invasion tactics and wonder damage give no XP. Bounties give every class a flat 10, outside the cap
-- Champion also gains a flat 100 for its first PvP battle each round day and 500 for winning a tournament (`daily_battle_xp`/`tournament_win_xp`, `HeroCalculator::getDailyBattleExperience()`/`getTournamentWinExperience()`)
+- Champion also gains a flat 70 for its first PvP battle each round day and 500 for winning a tournament (`daily_battle_xp`/`tournament_win_xp`, `HeroCalculator::getDailyBattleExperience()`/`getTournamentWinExperience()`)
 - Ops XP is capped per day by the class (`getDailyOpsXpCap()`, raw XP tracked in `dominions.daily_xp`)
 - Multiplied by racial perks, wonders and round perks (not shrines). Defenders no longer lose XP when invaded
 
@@ -246,7 +246,7 @@ Hero upgrades are permanent dominion bonuses on levels 2, 4 and 6, none of which
 Techniques, abilities and gear are separate from upgrades. Access is automatic: Technique I at level 3, Technique II at level 7, a skill's signature at rank 5 in that skill (an ability, or a technique for Healer, Sorcerer and Farmer), a class's signature at level 5 for a hero of that class, Blade Flurry and Whirlwind for every class at level 5, and Gear at level 3 (a second piece at level 7). A hero brings 1 technique, 1 ability and 2 different pieces of gear, chosen on the heroes page and changeable at any time. Only the slots in `heroes.loadout_slots` (`app/config/heroes.php`) can be equipped; for now that's gear, and techniques and abilities show as coming soon. The loadout applies to the next battle, including when a realmmate borrows the hero. See [HERO_COMBAT.md](HERO_COMBAT.md).
 
 ### Daily PvP Experience
-Champion's reward (the old `heroes.daily_pvp_experience` flag is gone): once per round day, a Champion finishing a PvP hero battle (queue or tournament) with time bank remaining gains its class's flat `daily_battle_xp` (100, no multipliers), win or lose. A Champion that wins a tournament gains a flat `tournament_win_xp` (500). Other classes earn neither.
+Champion's reward (the old `heroes.daily_pvp_experience` flag is gone): once per round day, a Champion finishing a PvP hero battle (queue or tournament) with time bank remaining gains its class's flat `daily_battle_xp` (70, no multipliers), win or lose. A Champion that wins a tournament gains a flat `tournament_win_xp` (500). Other classes earn neither.
 
 ## Relics
 Items a dominion owns the moment it finds them, then keeps, sells, lists to a realmmate or equips on its hero. Code always says Relics; display names, the data file and which sources are on come from `app/config/relics.php`, so a themed round can call them "Plunder". Names and equipment live in `app/data/relics.json`: generated pools for sale-only categories (artifact, jewelry, artwork, text) and a hand-written equipment list with fixed rarity and flat stat points.

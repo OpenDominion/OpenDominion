@@ -26,8 +26,8 @@
                                     <th>Exploration<br><small class="text-muted fw-normal">per acre</small></th>
                                     <th>Espionage<br><small class="text-muted fw-normal">per spy strength</small></th>
                                     <th>Magic<br><small class="text-muted fw-normal">per wizard strength</small></th>
-                                    <th>Daily PvP battle</th>
                                     <th>Daily ops cap</th>
+                                    <th>Daily PvP battle</th>
                                     <th>Requirement</th>
                                 </tr>
                             </thead>
@@ -38,8 +38,8 @@
                                     @foreach (['invasion', 'exploration', 'spy', 'magic'] as $source)
                                         <td>{{ isset($class['xp'][$source]) ? number_format($class['xp'][$source], 1) : '--' }}</td>
                                     @endforeach
-                                    <td>{{ isset($class['daily_battle_xp']) ? number_format($class['daily_battle_xp']) : '--' }}</td>
                                     <td>{{ $heroCalculator->getClassOpsXpCap($class) > 0 ? number_format($heroCalculator->getClassOpsXpCap($class)) : '--' }}</td>
+                                    <td>{{ isset($class['daily_battle_xp']) ? number_format($class['daily_battle_xp']) : '--' }}</td>
                                     <td>{{ $class['type'] === 'basic' ? '--' : $heroHelper->getRequirementDisplay($class) }}</td>
                                 </tr>
                             @endforeach

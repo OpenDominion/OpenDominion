@@ -123,7 +123,7 @@ Castle improvement effectiveness.
 ### HeroCalculator
 Hero XP and perk computation. (Battle stats and damage live in the hero combat engine: `HeroCombat/Engine/Stats/StatCalculator` and `Damage/DamageResolver`.)
 - `getRawExperienceGain()` = value × the hero class's `xp` coefficient for the source (`getExperienceCoefficient()`; 0 if the class doesn't list it). `getExperienceGain()` multiplies by `getExperienceMultiplier()` (racial, wonder and round perk `hero_experience`; shrines no longer count)
-- `getDailyOpsXpCap()`: the class's `ops_xp_cap` (30 Vanguard/Champion, 120 Shadow/Scion), else `DEFAULT_OPS_XP_CAP` (60) for a class with ops coefficients, else 0 (also 0 for a removed class)
+- `getDailyOpsXpCap()`: the class's `ops_xp_cap` (30 Champion, 120 Shadow/Scion; Vanguard has none and earns no ops XP), else `DEFAULT_OPS_XP_CAP` (60) for a class with ops coefficients, else 0 (also 0 for a removed class)
 - `getCappedRawOpsExperience(dominion, value, source)`: raw spy/magic XP limited to what's left of the daily cap (raid ops tactics use it)
 - Class change: `getClassChangeBlocker()`/`canChangeClass()`/`getAvailableClassChanges()`, `hasChangedClass()`. `getClassChangePreview(hero, class)` returns the level (unchanged) and XP (dropped to the level's threshold after round start), kept/granted upgrades, optional upgrades (the class's non-directive level-0 upgrades, e.g. Revised Strategy), refunded ranks, `renown`/`lostRenown` (the pool after losing `CLASS_CHANGE_RENOWN_LOSS` = 25%), available Renown and max rank afterwards, and loadout options lost; the class change page shows it and `HeroActionService::changeClass()` applies it
 - `getClassOpsXpCap(class)`: a class definition's daily ops XP cap (`getDailyOpsXpCap()` uses it for the hero's class)

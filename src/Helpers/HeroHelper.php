@@ -134,8 +134,7 @@ class HeroHelper
                 'icon' => 'ra-knight-banner',
                 'type' => 'basic',
                 'enabled' => true,
-                'xp' => ['invasion' => 2.0, 'exploration' => 1.6, 'spy' => 0.5, 'magic' => 1.0],
-                'ops_xp_cap' => 30,
+                'xp' => ['invasion' => 2.0, 'exploration' => 1.6],
             ],
             [
                 'key' => 'shadow',
@@ -154,7 +153,7 @@ class HeroHelper
                 'enabled' => true,
                 'xp' => ['invasion' => 1.0, 'exploration' => 0.8, 'spy' => 0.5, 'magic' => 1.0],
                 'ops_xp_cap' => 30,
-                'daily_battle_xp' => 100,
+                'daily_battle_xp' => 70,
                 'tournament_win_xp' => 500,
             ],
             [

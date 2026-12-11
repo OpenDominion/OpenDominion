@@ -13,7 +13,6 @@ abstract class AbstractBrowserKitTestCase extends TestCase
 {
     use CreatesApplication;
     use CreatesData;
-
     /**
      * Roll back everything each test writes, matching AbstractTestCase, so
      * subclasses can't leave rounds, users and dominions behind by forgetting

@@ -538,7 +538,33 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $this->assertGreaterThan(0, (float) $hero->refresh()->experience);
     }
 
-    public function testPerformOperation_VanguardGainsOpsXpAtTheLesserRateAndCap()
+    public function testPerformOperation_ChampionGainsOpsXpAtTheLesserRateAndCap()
+    {
+        global $mockRandomChance;
+        $mockRandomChance = true;
+
+        $this->dominion->military_spies = 5000;
+        $this->target->military_spies = 5000;
+
+        $hero = Hero::factory()->ownedBy($this->dominion)->ofClass('champion')->create();
+        $this->dominion->daily_xp = 0;
+
+        $result = $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
+
+        $this->assertTrue($result['success']);
+        // Default info op: xpValue=2, Champion spy coefficient=0.5, raw=1.0
+        $this->assertEqualsWithDelta(1.0, (float) $this->dominion->daily_xp, 0.0001);
+        $this->assertGreaterThan(0, (float) $hero->refresh()->experience);
+
+        $this->dominion->daily_xp = 30;
+        $experience = $hero->experience;
+        $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
+
+        $this->assertEquals(30, (float) $this->dominion->daily_xp, 'Champions cap at 30 a day');
+        $this->assertEquals($experience, (float) $hero->refresh()->experience);
+    }
+
+    public function testPerformOperation_VanguardGainsNoOpsXp()
     {
         global $mockRandomChance;
         $mockRandomChance = true;
@@ -552,16 +578,8 @@ class EspionageActionServiceTest extends AbstractBrowserKitTestCase
         $result = $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
 
         $this->assertTrue($result['success']);
-        // Default info op: xpValue=2, Vanguard spy coefficient=0.5, raw=1.0
-        $this->assertEqualsWithDelta(1.0, (float) $this->dominion->daily_xp, 0.0001);
-        $this->assertGreaterThan(0, (float) $hero->refresh()->experience);
-
-        $this->dominion->daily_xp = 30;
-        $experience = $hero->experience;
-        $this->espionageActionService->performOperation($this->dominion, 'barracks_spy', $this->target);
-
-        $this->assertEquals(30, (float) $this->dominion->daily_xp, 'Vanguards cap at 30 a day');
-        $this->assertEquals($experience, (float) $hero->refresh()->experience);
+        $this->assertEquals(0, (float) $this->dominion->daily_xp);
+        $this->assertEquals(0, (float) $hero->refresh()->experience);
     }
 
     public function testPerformOperation_DailyXp_CrossesCap_ClampsToCap()

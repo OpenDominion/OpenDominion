@@ -68,12 +68,14 @@ class HeroHelperTest extends AbstractBrowserKitTestCase
     {
         $classes = $this->heroHelper->getClasses();
 
-        foreach (['vanguard', 'shadow', 'champion'] as $key) {
+        foreach (['shadow', 'champion'] as $key) {
             $this->assertEquals(['invasion', 'exploration', 'spy', 'magic'], array_keys($classes[$key]['xp']), $key);
         }
+        $this->assertEquals(['invasion', 'exploration'], array_keys($classes['vanguard']['xp']), 'Vanguards earn nothing from ops');
+        $this->assertArrayNotHasKey('ops_xp_cap', $classes['vanguard']);
         $this->assertGreaterThan($classes['shadow']['xp']['invasion'], $classes['vanguard']['xp']['invasion']);
-        $this->assertGreaterThan($classes['vanguard']['xp']['magic'], $classes['shadow']['xp']['magic']);
-        $this->assertGreaterThan($classes['vanguard']['ops_xp_cap'], $classes['shadow']['ops_xp_cap']);
+        $this->assertGreaterThan($classes['champion']['xp']['magic'], $classes['shadow']['xp']['magic']);
+        $this->assertGreaterThan($classes['champion']['ops_xp_cap'], $classes['shadow']['ops_xp_cap']);
     }
 
     public function testScionTakesTheBestOfVanguardAndShadowExceptInvasion(): void

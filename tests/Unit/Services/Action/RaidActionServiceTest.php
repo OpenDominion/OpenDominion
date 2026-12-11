@@ -754,8 +754,10 @@ class RaidActionServiceTest extends AbstractBrowserKitTestCase
         return [
             'shadow espionage' => ['shadow', 'espionage', 20.0],
             'shadow magic' => ['shadow', 'magic', 40.0],
-            'vanguard espionage' => ['vanguard', 'espionage', 10.0],
-            'vanguard magic' => ['vanguard', 'magic', 20.0],
+            'champion espionage' => ['champion', 'espionage', 10.0],
+            'champion magic' => ['champion', 'magic', 20.0],
+            'vanguard espionage' => ['vanguard', 'espionage', 0.0],
+            'vanguard magic' => ['vanguard', 'magic', 0.0],
         ];
     }
 
@@ -774,14 +776,14 @@ class RaidActionServiceTest extends AbstractBrowserKitTestCase
 
     public function testOpsTactics_ShareTheDailyOpsCap()
     {
-        $hero = \OpenDominion\Models\Hero::factory()->ownedBy($this->dominion)->ofClass('vanguard')->create();
+        $hero = \OpenDominion\Models\Hero::factory()->ownedBy($this->dominion)->ofClass('champion')->create();
         $this->dominion->daily_xp = 25;
         $this->dominion->save();
         $this->dominion->load('hero');
 
         $this->raidActionService->performAction($this->dominion, $this->opsTactic('magic', 20), []);
 
-        $this->assertEquals(30, (float) $this->dominion->refresh()->daily_xp, 'Vanguards stop at 30');
+        $this->assertEquals(30, (float) $this->dominion->refresh()->daily_xp, 'Champions stop at 30');
         $this->assertEqualsWithDelta(5 * app(\OpenDominion\Calculators\Dominion\HeroCalculator::class)->getExperienceMultiplier($this->dominion), $hero->refresh()->experience, 0.0001);
     }
 

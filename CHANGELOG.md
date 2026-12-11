@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
   - Factories ready 0.025 treasure ships per hour, up to 1 per Factory (40 hours to cap)
   - Treasure Hunts send your ships out for 12 hours and return with relics, treasure maps, ore, lumber and gems
   - Total value of treasure is inversely proportional to your construction cost and day in round
+- New Hero Upgrade: Letters of Marque (seasonal)
+  - Allows sabotage boats outside of war
 - Military calculator can now include incoming buildings and warships
 - National bank and castle improvements added to automations
 - Search page now shows an indicator for any attacks in the last 12 hours

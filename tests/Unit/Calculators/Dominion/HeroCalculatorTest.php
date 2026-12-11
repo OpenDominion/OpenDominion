@@ -258,8 +258,8 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
 
         $this->assertEquals(10.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'invasion'));
         $this->assertEquals(8.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'exploration'));
-        $this->assertEquals(2.5, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'spy'), 'Vanguards earn ops experience at the lesser rate');
-        $this->assertEquals(5.0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'magic'));
+        $this->assertEquals(0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'spy'), 'Vanguards earn nothing from ops');
+        $this->assertEquals(0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'magic'));
         $this->assertEquals(0, $this->heroCalculator->getRawExperienceGain($this->dominion, 5, 'wonder'), 'No class earns from wonders');
     }
 
@@ -303,7 +303,7 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
     {
         $this->assertEquals(120, $this->heroCalculator->getDailyOpsXpCap($this->heroOfClass('shadow')));
         $this->assertEquals(120, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('scion')->make()));
-        $this->assertEquals(30, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('vanguard')->make()));
+        $this->assertEquals(0, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('vanguard')->make()), 'Vanguards earn nothing from ops');
         $this->assertEquals(30, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('champion')->make()));
         $this->assertEquals(0, $this->heroCalculator->getDailyOpsXpCap(Hero::factory()->ofClass('scholar')->make()), 'A removed class earns nothing');
     }
@@ -312,7 +312,7 @@ class HeroCalculatorTest extends AbstractBrowserKitTestCase
     {
         $champion = Hero::factory()->ofClass('champion')->make();
 
-        $this->assertEquals(100, $this->heroCalculator->getDailyBattleExperience($champion));
+        $this->assertEquals(70, $this->heroCalculator->getDailyBattleExperience($champion));
         $this->assertEquals(500, $this->heroCalculator->getTournamentWinExperience($champion));
         foreach (['vanguard', 'shadow', 'scion'] as $class) {
             $hero = Hero::factory()->ofClass($class)->make();

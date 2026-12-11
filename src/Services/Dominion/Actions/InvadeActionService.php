@@ -461,6 +461,7 @@ class InvadeActionService
             $target->save(['event' => HistoryService::EVENT_ACTION_INVADED]);
         });
     }
+
     /**
      * Handles prestige changes for both dominions.
      *

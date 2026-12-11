@@ -3,8 +3,8 @@
 namespace OpenDominion\Tests\Unit\HeroCombat;
 
 use OpenDominion\Helpers\HeroHelper;
-use OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts;
 use OpenDominion\HeroCombat\Content\Loadouts\HeroLoadoutOptions;
+use OpenDominion\HeroCombat\Content\Loadouts\HeroSkillLoadouts;
 use OpenDominion\HeroCombat\Content\Loadouts\LoadoutOption;
 use OpenDominion\HeroCombat\Content\Loadouts\LoadoutSlot;
 use OpenDominion\HeroCombat\Engine\Stats\Stat;
