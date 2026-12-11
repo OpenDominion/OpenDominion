@@ -248,20 +248,32 @@ class BuildingHelper
         return $helpStrings[$buildingType] ?: null;
     }
 
-    public function getDefaultBuildings(bool $quickStart = true): array
+    /**
+     * Suggested starting buildings for the protection building phase.
+     *
+     * Races that cannot build homes get the same amount as barren land instead.
+     *
+     * @return array<string, int> amounts keyed by building type, plus 'barren'
+     */
+    public function getDefaultBuildings(Dominion $dominion): array
     {
-        if ($quickStart) {
-            return [
-                'farm' => 30,
-                'lumberyard' => 20,
-                'smithy' => 45,
-                'tower' => 20,
-            ];
-        }
-
-        return [
+        $defaultBuildings = [
+            'home' => 80,
             'farm' => 30,
             'lumberyard' => 20,
         ];
+
+        if ($dominion->protection_type == 'quick') {
+            $defaultBuildings['smithy'] = 45;
+            $defaultBuildings['tower'] = 20;
+        }
+
+        $defaultBuildings['barren'] = 0;
+        if ($this->isBuildingDisabled('home', $dominion)) {
+            $defaultBuildings['barren'] = $defaultBuildings['home'];
+            unset($defaultBuildings['home']);
+        }
+
+        return $defaultBuildings;
     }
 }

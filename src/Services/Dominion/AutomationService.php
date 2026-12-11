@@ -207,7 +207,8 @@ class AutomationService
         $totalLand = $landCalculator->getTotalLand($dominion);
 
         $totalBuildings = array_sum($data);
-        if ($totalBuildings !== $totalLand) {
+        $hasNegativeAmount = collect($data)->contains(fn ($amount) => $amount < 0);
+        if ($hasNegativeAmount || $totalBuildings < 1 || $totalBuildings > $totalLand) {
             throw new GameException('Invalid building count.');
         }
 
@@ -237,6 +238,8 @@ class AutomationService
             $dominion->{$buildingType} = $amount;
             $dominion->{"land_{$landType}"} += $amount;
         }
+
+        $dominion->{"land_{$dominion->race->home_land_type}"} += $totalLand - $totalBuildings;
 
         $populationCalculator = app(PopulationCalculator::class);
         $dominion->peasants = $populationCalculator->getMaxPeasantPopulation($dominion);

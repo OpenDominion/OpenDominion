@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use OpenDominion\Calculators\Dominion\BuildingCalculator;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\MilitaryCalculator;
 use OpenDominion\Exceptions\GameException;
@@ -330,8 +331,8 @@ class MiscController extends AbstractDominionController
             $this->guardLockedDominion($dominion, true);
 
             if ($dominion->isBuildingPhase()) {
-                $landCalculator = app(LandCalculator::class);
-                if ($landCalculator->getTotalBarrenLand($dominion) > 0) {
+                $buildingCalculator = app(BuildingCalculator::class);
+                if ($buildingCalculator->getTotalBuildings($dominion) === 0) {
                     throw new GameException('You have not selected your starting buildings.');
                 }
 
