@@ -8,7 +8,7 @@
     $underProtection = app(\OpenDominion\Services\Dominion\ProtectionService::class)->isUnderProtection($selectedDominion);
     $estimate = $shipsAvailable > 0 ? $shipCalculator->getTreasureHaulEstimate($selectedDominion) : null;
     $cannotSail = $selectedDominion->isLocked()
-        || !$shipCalculator->isTreasureHuntEnabled()
+        || !$shipCalculator->isTreasureHuntEnabled($selectedDominion)
         || $selectedDominion->round->hasOffensiveActionsDisabled()
         || $roundLocked
         || $underProtection

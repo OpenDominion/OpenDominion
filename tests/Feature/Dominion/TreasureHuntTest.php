@@ -9,6 +9,7 @@ use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\Dominion\RelicCalculator;
 use OpenDominion\Calculators\Dominion\ShipCalculator;
 use OpenDominion\Exceptions\GameException;
+use OpenDominion\Helpers\BuildingHelper;
 use OpenDominion\Mappers\Dominion\InfoMapper;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Race;
@@ -19,6 +20,7 @@ use OpenDominion\Services\Dominion\Actions\ShipActionService;
 use OpenDominion\Services\Dominion\QueueService;
 use OpenDominion\Services\Dominion\RelicService;
 use OpenDominion\Services\Dominion\TickService;
+use OpenDominion\Services\RoundPerkService;
 use OpenDominion\Tests\AbstractTestCase;
 
 class TreasureHuntTest extends AbstractTestCase
@@ -33,12 +35,10 @@ class TreasureHuntTest extends AbstractTestCase
     {
         parent::setUp();
 
-        config([
-            'relics.sources.treasure_hunts' => true,
-            'relics.sources.treasure_maps' => true,
-        ]);
+        config(['relics.sources.treasure_maps' => true]);
 
         $this->round = $this->createRound('-5 days');
+        app(RoundPerkService::class)->create($this->round, ['key' => 'treasure_hunts', 'value' => '1']);
         $this->dominion = $this->createHuntingDominion($this->round);
         $this->shipCalculator = app(ShipCalculator::class);
 
@@ -85,7 +85,7 @@ class TreasureHuntTest extends AbstractTestCase
 
     public function testFactoriesReadyNothingWhenTreasureHuntsAreOff(): void
     {
-        config(['relics.sources.treasure_hunts' => false]);
+        $this->disableTreasureHunts();
         $this->setTreasureShips(factories: 40, ships: 0);
 
         $this->assertFalse($this->shipCalculator->showTreasureShips($this->dominion));
@@ -94,6 +94,76 @@ class TreasureHuntTest extends AbstractTestCase
         $this->tick();
 
         $this->assertEqualsWithDelta(0, $this->dominion->resource_ships, 0.0001);
+    }
+
+    public function testTreasureHuntsApplyBeforeTheRoundStarts(): void
+    {
+        $round = $this->createRound('+2 days');
+        app(RoundPerkService::class)->create($round, ['key' => 'treasure_hunts', 'value' => '1']);
+        $this->dominion = $this->createHuntingDominion($round);
+        $this->setTreasureShips(factories: 40, ships: 0);
+
+        $this->assertTrue($this->shipCalculator->isTreasureHuntEnabled($this->dominion));
+        $this->assertGreaterThan(0, $this->shipCalculator->getTreasureShipsReadiedPerHour($this->dominion));
+    }
+
+    public function testTreasureHuntsPerkForTheOtherAlignmentDoesNotApply(): void
+    {
+        $this->disableTreasureHunts();
+        $this->enableTreasureHunts(['alignment' => 'evil']);
+        $this->setTreasureShips(factories: 40, ships: 0);
+
+        $this->assertFalse($this->shipCalculator->isTreasureHuntEnabled($this->dominion));
+        $this->assertEquals(0, $this->shipCalculator->getTreasureShipsReadiedPerHour($this->dominion));
+    }
+
+    public function testFactoriesReadyNothingAfterTheTreasureHuntsPerkEnds(): void
+    {
+        $this->disableTreasureHunts();
+        $this->enableTreasureHunts(['until_day' => 2]);
+        $this->setTreasureShips(factories: 40, ships: 0);
+
+        $this->assertFalse($this->shipCalculator->isTreasureHuntEnabled($this->dominion));
+        $this->assertEquals(0, $this->shipCalculator->getTreasureShipsReadiedPerHour($this->dominion));
+    }
+
+    public function testTreasureShipsLeftOverAfterTreasureHuntsEndAreStillShown(): void
+    {
+        $this->setTreasureShips(factories: 40, ships: 5);
+        $this->disableTreasureHunts();
+
+        $this->assertTrue($this->shipCalculator->showTreasureShips($this->dominion));
+        $this->assertEquals(0, $this->shipCalculator->getTreasureShipsReadiedPerHour($this->dominion));
+    }
+
+    public function testTreasureShipsAtSeaAfterTreasureHuntsEndAreStillShown(): void
+    {
+        $this->setTreasureShips(factories: 20, ships: 10);
+        $this->sendHunt();
+        $this->disableTreasureHunts();
+
+        $this->assertTrue($this->shipCalculator->showTreasureShips($this->dominion));
+    }
+
+    public function testFactoryHelpTextAddsTreasureShipsOnlyWhileTreasureHuntsAreOn(): void
+    {
+        $buildingHelper = app(BuildingHelper::class);
+        $withoutDominion = $buildingHelper->getBuildingHelpString('factory');
+        $withPerk = $buildingHelper->getBuildingHelpString('factory', $this->dominion);
+
+        $this->disableTreasureHunts();
+
+        $this->assertNotSame($withoutDominion, $withPerk);
+        $this->assertStringStartsWith($withoutDominion, $withPerk);
+        $this->assertSame($withoutDominion, $buildingHelper->getBuildingHelpString('factory', $this->dominion));
+    }
+
+    public function testStatusPageRendersWithoutTreasureHunts(): void
+    {
+        $this->disableTreasureHunts();
+        $this->selectDominion($this->dominion);
+
+        $this->get(route('dominion.status'))->assertOk();
     }
 
     public function testTreasureShipsAtSeaDoNotCountTowardTheCap(): void
@@ -418,7 +488,7 @@ class TreasureHuntTest extends AbstractTestCase
     public function testHuntRefusesWhenTreasureHuntsAreOff(): void
     {
         $this->setTreasureShips(factories: 20, ships: 10);
-        config(['relics.sources.treasure_hunts' => false]);
+        $this->disableTreasureHunts();
 
         $this->expectException(GameException::class);
 
@@ -462,7 +532,7 @@ class TreasureHuntTest extends AbstractTestCase
 
     public function testExplorePageHidesTheHuntWhenTreasureHuntsAreOff(): void
     {
-        config(['relics.sources.treasure_hunts' => false]);
+        $this->disableTreasureHunts();
         $this->selectDominion($this->dominion);
 
         $this->get(route('dominion.explore'))->assertOk()->assertDontSee(route('dominion.explore.expedition'));
@@ -510,6 +580,26 @@ class TreasureHuntTest extends AbstractTestCase
         $this->dominion->load('queues');
 
         return $result;
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    protected function enableTreasureHunts(array $attributes = []): void
+    {
+        app(RoundPerkService::class)->create($this->round, ['key' => 'treasure_hunts', 'value' => '1'] + $attributes);
+        $this->round->unsetRelation('perks');
+        $this->dominion->round->unsetRelation('perks');
+    }
+
+    /**
+     * Removes the round's treasure_hunts perk, one model at a time so the cached round is cleared.
+     */
+    protected function disableTreasureHunts(): void
+    {
+        $this->round->perks()->where('key', 'treasure_hunts')->get()->each->delete();
+        $this->round->unsetRelation('perks');
+        $this->dominion->round->unsetRelation('perks');
     }
 
     protected function tick(): void

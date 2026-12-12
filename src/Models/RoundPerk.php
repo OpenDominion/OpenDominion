@@ -2,6 +2,8 @@
 
 namespace OpenDominion\Models;
 
+use Cache;
+
 /**
  * OpenDominion\Models\RoundPerk
  *
@@ -28,6 +30,20 @@ class RoundPerk extends AbstractModel
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
+
+    /**
+     * Round::findCached() includes perks, so any change to a perk clears its round's cache.
+     */
+    protected static function booted(): void
+    {
+        static::saved(static function (RoundPerk $perk): void {
+            Cache::forget("game:round:{$perk->round_id}");
+        });
+
+        static::deleted(static function (RoundPerk $perk): void {
+            Cache::forget("game:round:{$perk->round_id}");
+        });
+    }
 
     public function round()
     {

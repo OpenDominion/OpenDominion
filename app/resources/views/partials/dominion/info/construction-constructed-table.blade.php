@@ -36,7 +36,7 @@
             @endif
             <tr>
                 <td>
-                    <span data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $buildingHelper->getBuildingHelpString($buildingType) }}">
+                    <span data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $buildingHelper->getBuildingHelpString($buildingType, $selectedDominion) }}">
                         {{ $buildingHelper->getBuildingName($buildingType) }}
                     </span>
                 </td>

@@ -150,6 +150,53 @@ class RoundPerkTest extends AbstractTestCase
         $this->assertNull($this->goodDominion->getRoundPerkValueParts('defense'));
     }
 
+    public function testCachedRoundIncludesItsPerks(): void
+    {
+        $this->createPerk(['key' => 'offense', 'value' => '5']);
+
+        $round = Round::findCached($this->round->id);
+
+        $this->assertTrue($round->relationLoaded('perks'));
+        $this->assertSame(['offense'], $round->perks->pluck('key')->all());
+    }
+
+    public function testCreatingUpdatingAndDeletingAPerkRefreshesTheCachedRound(): void
+    {
+        $roundPerkService = app(RoundPerkService::class);
+        Round::findCached($this->round->id);
+
+        $perk = $roundPerkService->create($this->round, ['key' => 'offense', 'value' => '5']);
+        $this->assertSame(['5'], Round::findCached($this->round->id)->perks->pluck('value')->all());
+
+        $roundPerkService->update($perk, ['value' => '7']);
+        $this->assertSame(['7'], Round::findCached($this->round->id)->perks->pluck('value')->all());
+
+        $roundPerkService->delete($perk);
+        $this->assertTrue(Round::findCached($this->round->id)->perks->isEmpty());
+    }
+
+    public function testTogglePerksApplyBeforeTheRoundStarts(): void
+    {
+        $round = $this->createRound('+2 days');
+        $dominion = $this->createDominion($this->createUser(), $round, Race::where('key', 'human')->firstOrFail());
+        app(RoundPerkService::class)->create($round, ['key' => 'treasure_hunts', 'value' => '1']);
+        app(RoundPerkService::class)->create($round, ['key' => 'offense', 'value' => '5']);
+        $dominion->round->load('perks');
+
+        $this->assertCount(1, $dominion->getRoundTogglePerks('treasure_hunts'));
+        $this->assertSame(0.0, $dominion->getRoundPerkValue('offense'));
+    }
+
+    public function testTogglePerksRespectAlignmentAndDays(): void
+    {
+        $this->createPerk(['key' => 'treasure_hunts', 'value' => '1', 'alignment' => 'evil']);
+        $this->createPerk(['key' => 'enable_building', 'value' => 'shipyard', 'until_day' => 2]);
+
+        $this->assertTrue($this->goodDominion->getRoundTogglePerks('treasure_hunts')->isEmpty());
+        $this->assertCount(1, $this->evilDominion->getRoundTogglePerks('treasure_hunts'));
+        $this->assertTrue($this->goodDominion->getRoundTogglePerks('enable_building')->isEmpty());
+    }
+
     public function testPerksFromOtherRoundsAreIgnored(): void
     {
         $otherRound = $this->createRound('-5 days');

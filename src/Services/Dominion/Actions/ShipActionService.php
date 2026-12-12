@@ -40,7 +40,7 @@ class ShipActionService
         $this->guardLockedDominion($dominion);
         $this->guardActionsDuringTick($dominion);
 
-        if (!$this->shipCalculator->isTreasureHuntEnabled()) {
+        if (!$this->shipCalculator->isTreasureHuntEnabled($dominion)) {
             throw new GameException('Treasure hunts are not enabled.');
         }
 

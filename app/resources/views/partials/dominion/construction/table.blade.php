@@ -31,7 +31,7 @@
             @foreach ($buildingTypes as $buildingType)
                 <tr>
                     <td class="text-wrap">
-                        <span data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $buildingHelper->getBuildingHelpString($buildingType) }}">
+                        <span data-bs-toggle="tooltip" data-bs-placement="top" title="{{ $buildingHelper->getBuildingHelpString($buildingType, $selectedDominion) }}">
                             {{ $buildingHelper->getBuildingName($buildingType) }}
                         </span>
                     </td>

@@ -31,7 +31,7 @@ User ──has many──→ Dominion ──belongs to──→ Round
 ### Round (`rounds`)
 - **Relations**: dominions (through Realm), realms, packs, perks (RoundPerk), raids, tournaments, wonders, gameEvents, storylineEvents (GameEvent type `storyline`), wars (through Realm), league
 - **Scopes**: `active()`, `activeSoon()`, `readyForAssignment()`
-- **Key methods**: `graveyard()` (realm #0), `hasStarted()`, `hasEnded()`, `getTick()`, `daysInRound()`, `hasOffensiveActionsDisabled()`
+- **Key methods**: `findCached(id)` (cached forever with `perks` eager-loaded; cleared when the round or any of its perks is saved/deleted), `graveyard()` (realm #0), `hasStarted()`, `hasEnded()`, `getTick()`, `daysInRound()`, `hasOffensiveActionsDisabled()`
 
 ### Realm (`realms`)
 - **Relations**: dominions, round, monarch/general/spymaster/magister/mage/jester (all Dominion), packs, roundWonders, warsIncoming, warsOutgoing, councilThreads, history
@@ -46,7 +46,7 @@ User ──has many──→ Dominion ──belongs to──→ Round
 - **Key methods**:
   - State: `isLocked()`, `isAbandoned()`, `isActive()`, `isBuildingPhase()`
   - Court: `isMonarch()`, `isGeneral()`, `isSpymaster()`, `isMagister()`, `isMage()`, `isJester()`, `isCourtMember()`
-  - Perks: `getSpellPerkValue()`, `getTechPerkValue()`, `getWonderPerkValue()`, `getRoundPerkValue()`/`getRoundPerkMultiplier()`/`getRoundPerkValueParts()` (aggregate active perks)
+  - Perks: `getSpellPerkValue()`, `getTechPerkValue()`, `getWonderPerkValue()`, `getRoundPerkValue()`/`getRoundPerkMultiplier()`/`getRoundPerkValueParts()` (aggregate active perks), `getRoundTogglePerks(key)` (toggle perks: alignment + day window, also before the round starts)
   - `hasSurrealPerception()` checks the active spell and realm wonder for the same detection perk.
   - Abandonment: `requestAbandonment()`, `resetAbandonment()`, `cancelAbandonment()`
 - **History**: Custom `save()` records deltas via HistoryService
@@ -79,6 +79,7 @@ Hero upgrades use embedded `HeroUpgradePerk` (key/value) instead of the btm patt
 Round-wide perks configured by admins (no perk-type table; `key` is a plain string whitelisted by `RoundPerkHelper::getPerkTypes()`).
 - **Fields**: round_id, key, value (string; numeric, a single building key for enable_building/disable_building, or comma-delimited compound), alignment (nullable = everyone), from_day/until_day (nullable, inclusive), name (groups perks into a storyline event), description
 - **Key methods**: `isActiveOnDay()`, `matchesAlignment()`, `appliesTo(Dominion)` (false before the round starts), `getValueParts()`
+- **Events**: `saved`/`deleted` clear `game:round:{round_id}` so `Round::findCached()` picks up perk changes
 
 ## Game State Models
 

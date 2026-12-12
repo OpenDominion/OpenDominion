@@ -91,11 +91,12 @@ class ShipCalculator
     }
 
     /**
-     * Whether factories ready treasure ships for treasure hunts.
+     * Whether factories ready treasure ships for treasure hunts: a `treasure_hunts` round perk
+     * applies to the dominion. Like building toggles it also applies before the round starts.
      */
-    public function isTreasureHuntEnabled(): bool
+    public function isTreasureHuntEnabled(Dominion $dominion): bool
     {
-        return $this->relicHelper->isSourceEnabled('treasure_hunts');
+        return $dominion->getRoundTogglePerks('treasure_hunts')->isNotEmpty();
     }
 
     /**
@@ -115,7 +116,7 @@ class ShipCalculator
      */
     public function showTreasureShips(Dominion $dominion): bool
     {
-        return $this->isTreasureHuntEnabled()
+        return $this->isTreasureHuntEnabled($dominion)
             || $dominion->resource_ships > 0
             || $this->hasHuntAtSea($dominion);
     }
@@ -138,7 +139,7 @@ class ShipCalculator
      */
     public function getEffectiveFactories(Dominion $dominion): float
     {
-        if (!$this->isTreasureHuntEnabled()) {
+        if (!$this->isTreasureHuntEnabled($dominion)) {
             return 0;
         }
 

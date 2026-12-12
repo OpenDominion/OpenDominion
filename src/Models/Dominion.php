@@ -886,6 +886,32 @@ class Dominion extends AbstractModel
     }
 
     /**
+     * Round perks with the given key that switch a feature on or off for this
+     * dominion (building toggles, treasure hunts). Unlike other round perks
+     * these also apply before the round starts, so they govern protection
+     * played early; alignment and day limits still apply.
+     *
+     * @param string $key
+     * @return \Illuminate\Support\Collection<int, RoundPerk>
+     */
+    public function getRoundTogglePerks(string $key): \Illuminate\Support\Collection
+    {
+        if ($this->round === null) {
+            return collect();
+        }
+
+        $day = $this->round->daysInRound();
+
+        return $this->round->perks
+            ->filter(function (RoundPerk $perk) use ($key, $day) {
+                return $perk->key === $key
+                    && $perk->matchesAlignment($this)
+                    && $perk->isActiveOnDay($day);
+            })
+            ->values();
+    }
+
+    /**
      * Sum of all active round perks with the given key.
      *
      * @param string $key

@@ -163,23 +163,10 @@ class BuildingHelper
      */
     protected function getRoundBuildingToggles(Dominion $dominion, string $perkKey): array
     {
-        $round = $dominion->round;
-        if ($round === null) {
-            return [];
-        }
-
-        $day = $round->daysInRound();
-
-        return $round->perks
-            ->filter(function (RoundPerk $perk) use ($perkKey, $dominion, $day) {
-                return $perk->key === $perkKey
-                    && $perk->matchesAlignment($dominion)
-                    && $perk->isActiveOnDay($day);
-            })
+        return $dominion->getRoundTogglePerks($perkKey)
             ->map(function (RoundPerk $perk) {
                 return trim($perk->value);
             })
-            ->values()
             ->all();
     }
 
@@ -202,13 +189,14 @@ class BuildingHelper
     }
 
     /**
-     * Factory help text, with treasure ships while treasure hunts are on.
+     * Factory help text, with treasure ships while treasure hunts are on in the dominion's round.
+     * Without a dominion (e.g. the Scribes) only the base text is shown.
      */
-    protected function getFactoryHelpString(): string
+    protected function getFactoryHelpString(?Dominion $dominion): string
     {
         $helpString = 'Construction costs reduced by 5% per 1% owned, up to a maximum of 50% at 10% owned.<br><br>Rezoning costs reduced by 5% per 1% owned, up to a maximum of 50% at 10% owned.';
 
-        if (config('relics.sources.treasure_hunts')) {
+        if ($dominion !== null && $dominion->getRoundTogglePerks('treasure_hunts')->isNotEmpty()) {
             $helpString .= sprintf(
                 '<br><br>Readies %s treasure ships per hour, up to %s treasure ship per factory owned. Limited to %s%% of your total land.'
                 . '<br><br>Treasure ships are used to hunt for treasure (from the explore page), and must be readied again upon return.',
@@ -221,7 +209,7 @@ class BuildingHelper
         return $helpString;
     }
 
-    public function getBuildingHelpString(string $buildingType): ?string
+    public function getBuildingHelpString(string $buildingType, ?Dominion $dominion = null): ?string
     {
         $helpStrings = [
             'home' => 'Houses 30 people.<br><br>Does not employ peasants.',
@@ -238,7 +226,7 @@ class BuildingHelper
             'school' => 'Produces (1 - (Schools / Total Land)) research points per hour (minimum of 0.5). Limited to 50% of your total land.',
             'lumberyard' => 'Produces 50 lumber per hour.',
             'forest_haven' => 'Produces 25 lumber per hour.<br>Protects 6.25% of your vulnerable peasant population from Fireball per 1% owned, up to a maximum of 50% at 8% owned.',
-            'factory' => $this->getFactoryHelpString(),
+            'factory' => $this->getFactoryHelpString($dominion),
             'guard_tower' => 'Defensive power increased by 1.6% per 1% owned, up to a maximum of 32% at 20% owned.',
             'shrine' => 'Increases hero skill bonuses and skill points gained per hero level by 40% per 1% owned, up to a maximum of 200% at 5% owned.',
             'barracks' => 'Houses 36 trained or in training military units.<br><br>Does not employ peasants or increase in capacity due to population bonuses.',

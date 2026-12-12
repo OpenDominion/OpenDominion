@@ -65,10 +65,13 @@ class Round extends AbstractModel
         });
     }
 
+    /**
+     * The round with its perks, cached until the round or one of its perks is saved or deleted.
+     */
     public static function findCached(int $id): Round
     {
         return Cache::rememberForever("game:round:{$id}", static function () use ($id) {
-            return Round::findOrFail($id);
+            return Round::with('perks')->findOrFail($id);
         });
     }
 

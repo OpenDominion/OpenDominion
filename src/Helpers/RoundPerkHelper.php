@@ -54,6 +54,9 @@ class RoundPerkHelper
             // Building availability (value is a single building key)
             'enable_building' => ['label' => 'Building enabled', 'unit' => '', 'negativeBenefit' => false],
             'disable_building' => ['label' => 'Building disabled', 'unit' => '', 'negativeBenefit' => false],
+
+            // Seasonal features (flags that also apply before the round starts)
+            'treasure_hunts' => ['label' => 'Treasure hunts', 'unit' => '', 'negativeBenefit' => false],
         ];
     }
 
@@ -74,7 +77,7 @@ class RoundPerkHelper
      */
     public function getFlagPerkKeys(): array
     {
-        return ['sabotage_boats_black_op'];
+        return ['sabotage_boats_black_op', 'treasure_hunts'];
     }
 
     /**
