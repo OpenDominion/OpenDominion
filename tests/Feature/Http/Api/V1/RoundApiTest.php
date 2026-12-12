@@ -52,9 +52,44 @@ class RoundApiTest extends AbstractTestCase
         $entry = collect($this->getJson('/api/v1/rounds')->assertOk()->json())->firstWhere('id', $round->id);
 
         $this->assertSame(
-            ['id', 'number', 'name', 'description', 'league', 'start_date', 'end_date', 'has_started', 'has_ended'],
+            ['id', 'number', 'name', 'description', 'league', 'start_date', 'end_date', 'has_started', 'has_ended', 'perks'],
             array_keys($entry)
         );
+    }
+
+    public function testRoundsIndexListsEachRoundsPerksSortedByName(): void
+    {
+        $round = $this->createRound();
+        $otherRound = $this->createRound();
+        $round->perks()->create(['key' => 'offense', 'value' => '5', 'name' => 'War Drums', 'alignment' => 'evil', 'from_day' => 3, 'until_day' => 10]);
+        $round->perks()->create(['key' => 'enable_building', 'value' => 'shipyard', 'name' => 'Age of Sail']);
+        $otherRound->perks()->create(['key' => 'defense', 'value' => '10']);
+
+        $rounds = collect($this->getJson('/api/v1/rounds')->assertOk()->json())->keyBy('id');
+        $perks = $rounds->get($round->id)['perks'];
+
+        $this->assertSame(['enable_building', 'offense'], array_column($perks, 'key'));
+        $this->assertSame(
+            ['key', 'label', 'value', 'name', 'description', 'alignment', 'from_day', 'until_day'],
+            array_keys($perks[0])
+        );
+        $this->assertSame('shipyard', $perks[0]['value']);
+        $this->assertNull($perks[0]['alignment']);
+        $this->assertNull($perks[0]['from_day']);
+        $this->assertSame('5', $perks[1]['value']);
+        $this->assertSame('evil', $perks[1]['alignment']);
+        $this->assertSame(3, $perks[1]['from_day']);
+        $this->assertSame(10, $perks[1]['until_day']);
+        $this->assertSame(['defense'], array_column($rounds->get($otherRound->id)['perks'], 'key'));
+    }
+
+    public function testRoundsIndexListsAnEmptyPerksArrayForARoundWithoutPerks(): void
+    {
+        $round = $this->createRound();
+
+        $entry = collect($this->getJson('/api/v1/rounds')->assertOk()->json())->firstWhere('id', $round->id);
+
+        $this->assertSame([], $entry['perks']);
     }
 
     public function testRoundsIndexIsOrderedByStartDateDescending(): void

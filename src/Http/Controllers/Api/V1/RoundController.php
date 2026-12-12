@@ -10,6 +10,7 @@ use Illuminate\Support\Collection;
 use OpenDominion\Calculators\Dominion\LandCalculator;
 use OpenDominion\Calculators\NetworthCalculator;
 use OpenDominion\Calculators\WonderCalculator;
+use OpenDominion\Helpers\RoundPerkHelper;
 use OpenDominion\Http\Controllers\AbstractController;
 use OpenDominion\Mappers\GameEventMapper;
 use OpenDominion\Models\Dominion;
@@ -17,6 +18,7 @@ use OpenDominion\Models\GameEvent;
 use OpenDominion\Models\Realm;
 use OpenDominion\Models\RealmWar;
 use OpenDominion\Models\Round;
+use OpenDominion\Models\RoundPerk;
 use OpenDominion\Models\RoundWonder;
 use OpenDominion\Services\Dominion\GovernmentService;
 use OpenDominion\Services\Dominion\GuardMembershipService;
@@ -34,13 +36,14 @@ class RoundController extends AbstractController
         private GameEventMapper $gameEventMapper,
         private GuardMembershipService $guardMembershipService,
         private GovernmentService $governmentService,
+        private RoundPerkHelper $roundPerkHelper,
         private WonderCalculator $wonderCalculator
     ) {
     }
 
     public function index(): JsonResponse
     {
-        $rounds = Round::with('league')
+        $rounds = Round::with(['league', 'perks'])
             ->orderByDesc('start_date')
             ->get()
             ->map(fn (Round $round) => $this->roundPayload($round))
@@ -274,6 +277,31 @@ class RoundController extends AbstractController
             'end_date' => $round->end_date?->toIso8601ZuluString(),
             'has_started' => $round->hasStarted(),
             'has_ended' => $round->hasEnded(),
+            'perks' => $round->perks
+                ->sortBy(['name', 'id'])
+                ->map(fn (RoundPerk $perk) => $this->perkPayload($perk))
+                ->values(),
+        ];
+    }
+
+    /**
+     * A round perk as listed on the in-game status page. The value is the
+     * stored string: a number for most perks, a single building key for
+     * enable_building and disable_building.
+     *
+     * @return array{key: string, label: string, value: string, name: string|null, description: string|null, alignment: string|null, from_day: int|null, until_day: int|null}
+     */
+    private function perkPayload(RoundPerk $perk): array
+    {
+        return [
+            'key' => $perk->key,
+            'label' => $this->roundPerkHelper->getPerkLabel($perk),
+            'value' => (string) $perk->value,
+            'name' => $perk->name,
+            'description' => $perk->description,
+            'alignment' => $perk->alignment,
+            'from_day' => $perk->from_day,
+            'until_day' => $perk->until_day,
         ];
     }
 

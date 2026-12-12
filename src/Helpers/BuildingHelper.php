@@ -157,7 +157,7 @@ class BuildingHelper
     }
 
     /**
-     * Building keys named by the dominion's round perks of the given key.
+     * Building keys named by the dominion's round perks of the given key, one per perk.
      *
      * @return string[]
      */
@@ -176,9 +176,10 @@ class BuildingHelper
                     && $perk->matchesAlignment($dominion)
                     && $perk->isActiveOnDay($day);
             })
-            ->flatMap(function (RoundPerk $perk) {
-                return $perk->getValueParts();
+            ->map(function (RoundPerk $perk) {
+                return trim($perk->value);
             })
+            ->values()
             ->all();
     }
 

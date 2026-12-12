@@ -124,7 +124,18 @@
                 <div class="card-body">
                     <h5 class="fw-bold mb-1" id="rounds">Rounds</h5>
                     <p class="mb-2"><span class="badge text-bg-success">GET</span> <code>/rounds</code></p>
-                    <p>All rounds, newest first.</p>
+                    <p class="mb-1">All rounds, newest first, with each round's perks.</p>
+                    <ul>
+                        <li>
+                            <code>perks</code> lists the round's perks, sorted by name. <code>alignment</code> is
+                            <code>"good"</code>, <code>"evil"</code>, or <code>null</code> for all races.
+                            <code>from_day</code> and <code>until_day</code> are the first and last day the perk is
+                            active, or <code>null</code> for no limit. <code>value</code> is a string: a whole-number
+                            percentage for perks whose <code>label</code> reads as a percentage (<code>"5"</code> means
+                            +5%), a flat amount for per-building perks, and a building key for
+                            <code>enable_building</code> and <code>disable_building</code>.
+                        </li>
+                    </ul>
 <pre class="bg-body-tertiary border rounded p-2"><code>[
     {
         "id": 51,
@@ -135,7 +146,19 @@
         "start_date": "2026-09-01T00:00:00Z",
         "end_date": "2026-10-18T00:00:00Z",
         "has_started": true,
-        "has_ended": false
+        "has_ended": false,
+        "perks": [
+            {
+                "key": "offense",
+                "label": "Offensive power",
+                "value": "5",
+                "name": "War Drums",
+                "description": null,
+                "alignment": "evil",
+                "from_day": 3,
+                "until_day": 10
+            }
+        ]
     }
 ]</code></pre>
 

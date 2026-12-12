@@ -51,9 +51,9 @@ class RoundPerkHelper
             // Espionage
             'sabotage_boats_black_op' => ['label' => 'Sabotage Boats outside of war', 'unit' => '', 'negativeBenefit' => false],
 
-            // Building availability (values are comma delimited building keys)
-            'enable_building' => ['label' => 'Buildings enabled', 'unit' => '', 'negativeBenefit' => false],
-            'disable_building' => ['label' => 'Buildings disabled', 'unit' => '', 'negativeBenefit' => false],
+            // Building availability (value is a single building key)
+            'enable_building' => ['label' => 'Building enabled', 'unit' => '', 'negativeBenefit' => false],
+            'disable_building' => ['label' => 'Building disabled', 'unit' => '', 'negativeBenefit' => false],
         ];
     }
 
@@ -98,12 +98,7 @@ class RoundPerkHelper
         $perkType = $this->getPerkTypes()[$perk->key] ?? null;
 
         if (in_array($perk->key, $this->getBuildingPerkKeys(), true)) {
-            $buildingHelper = app(BuildingHelper::class);
-
-            return e(implode(', ', array_map(
-                [$buildingHelper, 'getBuildingName'],
-                $perk->getValueParts()
-            )));
+            return e(app(BuildingHelper::class)->getBuildingName(trim($perk->value)));
         }
 
         if (in_array($perk->key, $this->getFlagPerkKeys(), true)) {

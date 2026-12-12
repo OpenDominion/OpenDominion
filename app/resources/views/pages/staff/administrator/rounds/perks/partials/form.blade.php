@@ -19,7 +19,7 @@
             <div class="mb-3">
                 <label for="value">Value *</label>
                 <input type="text" name="value" id="value" class="form-control" value="{{ old('value', $perk?->value) }}" required>
-                <small class="text-muted">Percentage perks use whole numbers (5 = +5%). Compound values are comma delimited.</small>
+                <small class="text-muted">Percentage perks use whole numbers (5 = +5%). Building perks take one building key.</small>
                 @if ($errors->has('value'))
                     <span class="form-text text-red">{{ $errors->first('value') }}</span>
                 @endif

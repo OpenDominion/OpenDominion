@@ -167,7 +167,7 @@ Storyline-driven bonuses applied to every dominion in a round, configured per ro
 - Shrines moved from hill to the home land type in `2026_12_04_040844_move_shrines_to_home_land_type` (deployed between rounds, so only constructed shrines' acres were moved; queues and stored AI configs were left alone)
 
 ### Building toggles (`enable_building` / `disable_building`)
-- Values are comma-delimited building keys (validated against `BuildingHelper::getBuildingTypes()` by `SaveRoundPerkRequest`; rendered as building names)
+- Value is a single building key (validated against `BuildingHelper::getBuildingTypes()` by `SaveRoundPerkRequest`, which rejects comma lists; rendered as the building name). Toggle several buildings with one perk each, so each gets its own name and description
 - `BuildingHelper::DISABLED_BY_DEFAULT` (`forest_haven`, `shipyard`) are off unless enabled; `disable_building` turns anything off and wins over enable
 - Resolved by `BuildingHelper::isBuildingDisabledInRound()` from `$dominion->round->perks` with alignment + day window but **without** the `hasStarted()` gate, so they also govern pre-round starting buildings. `isBuildingDisabled()` = race-disabled (`housing_disabled`) OR round-disabled
 - Data is always complete: `getBuildingTypes()` / `getBuildingTypesByRace()` list every building, so calculators, `InfoMapper::mapBuildings` (survey ops / copy ops JSON) and the API include disabled buildings

@@ -58,9 +58,10 @@ class RoundBuildingToggleTest extends AbstractTestCase
         $this->assertContains('forest_haven', $this->buildingHelper->getConstructableBuildingTypesByRace($this->dominion)['forest']);
     }
 
-    public function testDisableBuildingPerkDisablesEachListedBuilding(): void
+    public function testEachDisableBuildingPerkDisablesItsBuilding(): void
     {
-        $this->createPerk(['key' => 'disable_building', 'value' => 'dock, lumberyard']);
+        $this->createPerk(['key' => 'disable_building', 'value' => 'dock']);
+        $this->createPerk(['key' => 'disable_building', 'value' => 'lumberyard']);
 
         $this->assertTrue($this->buildingHelper->isBuildingDisabled('dock', $this->dominion));
         $this->assertTrue($this->buildingHelper->isBuildingDisabled('lumberyard', $this->dominion));

@@ -29,7 +29,8 @@ class SaveRoundPerkRequest extends AbstractRequest
     }
 
     /**
-     * Building perks must name only known building keys.
+     * Building perks must name exactly one known building key, so each
+     * building toggled in a round has its own perk name and description.
      */
     protected function buildingValueRule(RoundPerkHelper $roundPerkHelper): Closure
     {
@@ -38,11 +39,10 @@ class SaveRoundPerkRequest extends AbstractRequest
                 return;
             }
 
-            $buildingTypes = app(BuildingHelper::class)->getBuildingTypes();
-            $invalid = array_diff(array_map('trim', explode(',', (string)$value)), $buildingTypes);
+            $buildingType = trim((string) $value);
 
-            if (!empty($invalid)) {
-                $fail('Unknown building type(s): ' . implode(', ', $invalid) . '.');
+            if (!in_array($buildingType, app(BuildingHelper::class)->getBuildingTypes(), true)) {
+                $fail('Value must be a single building key, such as forest_haven.');
             }
         };
     }
