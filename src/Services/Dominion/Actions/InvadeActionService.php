@@ -1105,9 +1105,10 @@ class InvadeActionService
         // Special case for Upgrades
         foreach ($dominion->race->units as $unit) {
             $casualtiesPerkValue = $dominion->race->getUnitPerkValueForUnitSlot($unit->slot, 'upgrade_casualties');
-            if ($casualtiesPerkValue && array_key_exists($unit->slot, $units) && $this->invasionResult['attacker']['unitsLost'][$unit->slot] !== 0) {
-                $upgradedUnits = rfloor($this->invasionResult['attacker']['unitsLost'][$unit->slot] * $casualtiesPerkValue[1] / 100);
-                $convertedUnits[$casualtiesPerkValue[0]] += $upgradedUnits;
+            $unitsLostForSlot = $this->invasionResult['attacker']['unitsLost'][$unit->slot] ?? 0;
+            if ($casualtiesPerkValue && $this->invasionResult['result']['range'] >= 75 && $unitsLostForSlot > 0) {
+                $upgradedUnits = rfloor($unitsLostForSlot * $casualtiesPerkValue[1] / 100);
+                $convertedUnits[(int)$casualtiesPerkValue[0]] += $upgradedUnits;
             }
             $survivorsPerkValue = $dominion->race->getUnitPerkValueForUnitSlot($unit->slot, 'upgrade_survivors');
             if ($survivorsPerkValue && $this->invasionResult['result']['range'] >= 75 && array_key_exists($unit->slot, $survivingUnits) && $survivingUnits[$unit->slot] !== 0) {

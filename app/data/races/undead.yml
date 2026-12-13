@@ -16,20 +16,21 @@ perks:
 units:
   - name: Zombie
     cost:
-      platinum: 215
+      platinum: 275
       mana: 25
     power:
       offense: 3
       defense: 0
     perks:
       casualties: 20
+      upgrade_casualties: 4,25 # slot 4, 25%
   - name: Necromancer
     cost:
-      platinum: 750
+      platinum: 300
       mana: 10
     power:
       offense: 0
-      defense: 4
+      defense: 3
   - name: Crypt Lord
     cost:
       platinum: 1150
@@ -39,9 +40,9 @@ units:
       defense: 6
   - name: Abomination
     cost:
-      platinum: 700
+      platinum: 860
     power:
       offense: 4
       defense: 3
     perks:
-      immortal_from_pairing: 2,1 # slot, num required
+      casualties_offense_range: -75

@@ -64,6 +64,9 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
 - Merfolk: added -10% castle investment penalty
 - Nomad: construction platinum cost penalty removed (was +10%)
 - Sylvan Centaur: -25p (925p from 950p)
+- Undead Abomination: +160p (860p from 700p), removed immortality when paired with Necromancer, added -75% casualties when attacking 75%+
+- Undead Necromancer: -450p (300p from 750p), defensive power reduced to 3 (from 4)
+- Undead Zombie: +60p (275p from 215p), 25% of casualties are now converted to Abominations when attacking 75%+
 
 ## [1.52.4] - 2026-11-23
 ### Added

@@ -172,7 +172,6 @@ class CasualtiesCalculatorTest extends AbstractBrowserKitTestCase
             'power' => 1
         ]);
 
-        $undead->military_unit2 = 250;
         $casualtiesCalculator = $this->app->make(CasualtiesCalculator::class);
 
         $tests = [
@@ -246,7 +245,7 @@ class CasualtiesCalculatorTest extends AbstractBrowserKitTestCase
                     'amount' => 100,
                     'target' => $firewalker
                 ],
-                'expected' => 0
+                'expected' => 0.25
             ],
             [
                 'attributes' => [
@@ -255,7 +254,7 @@ class CasualtiesCalculatorTest extends AbstractBrowserKitTestCase
                     'amount' => 1000,
                     'target' => $firewalker
                 ],
-                'expected' => 0.75
+                'expected' => 0.25
             ],
             [
                 'attributes' => [
@@ -282,5 +281,11 @@ class CasualtiesCalculatorTest extends AbstractBrowserKitTestCase
                 )
             );
         }
+
+        $this->assertEquals(
+            1,
+            $casualtiesCalculator->getOffensiveCasualtiesMultiplierForUnitSlot($undead, $firewalker, 4, [4 => 1000], 0.6),
+            'Abomination casualty reduction should not apply below 75% range'
+        );
     }
 }

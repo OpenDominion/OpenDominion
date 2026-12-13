@@ -129,7 +129,7 @@ class UnitHelper
             // Conversions
             'conversion' => 'Converts enemy peasants into %1$s (up to 1 for every %2$g sent on attack).',
             'staggered_conversion' => 'Converts some enemy casualties into %2$s against dominions %1$g%%+ of your size.',
-            'upgrade_casualties' => 'Casualties are converted into %1$s (1 for every %2$g killed).',
+            'upgrade_casualties' => '%2$g%% of casualties return from battle as %1$s against dominions 75%%+ of your size.',
             'upgrade_survivors' => '%2$g%% of survivors return from battle as %1$s against dominions 75%%+ of your size.',
 
             // OP/DP related
