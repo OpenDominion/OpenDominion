@@ -192,15 +192,15 @@ class UserRatingService
         $isOps = $metrics['espionage_ops'] > 1000 && $metrics['magic_ops'] > 500;
 
         // Base score from ranking (0-2000 range)
-        // Examples: Rank 1 = ~2000, Rank 10 = ~1800, Rank 25 = ~1500, Rank 50 = ~1000, Rank 100 = ~500
-        $score = 2000 * exp(-0.005 * ($metrics['rank'] - 1));
+        // Examples: Rank 1 = ~2000, Rank 10 = ~1600, Rank 25 = ~1100, Rank 50 = ~590, Rank 100 = ~170
+        $score = 2000 * exp(-0.025 * ($metrics['rank'] - 1));
 
         // Significant performance bonuses (max ~1000 points total)
         // Land conquered bonus (0-500 points)
         $score += min(500, $metrics['land_conquered'] / 10);
 
         // Ops performance bonus (0-200 points)
-        $score += min(200, ($metrics['espionage_ops'] + $metrics['magic_ops']) / 30);
+        $score += min(200, ($metrics['espionage_ops'] + $metrics['magic_ops']) / 20);
 
         // Bounties bonus (0-100 points)
         $score += min(100, $metrics['bounties_collected'] / 30);
