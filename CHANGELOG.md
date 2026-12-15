@@ -4,9 +4,11 @@ All notable changes relevant to players in this project will be documented in th
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). This project uses its own versioning system.
 
 ## [Unreleased]
+
+## [1.53.0] - 2026-12-15
 ### Added
 - Added new race: Pirate (seasonal, bots only)
-- New Spell: Low Tide (seaonsal), re-zones 80% of the water captured from invasion into your home land type
+- New Spell: Low Tide (seasonal), re-zones 80% of the water captured from invasion into your home land type
 - New Building: Shipyard (seasonal, water)
   - Readies 0.025 warships per hour, up to 1 per Shipyard (40 hours to cap), even while under construction
   - Warships sent with an invasion increase offensive power by 2% per 1% warships per acre sent (max 40%) and plunder ore, lumber, and gems
@@ -24,7 +26,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
 
 ### Changed
 - Valuables (replaced by Relics)
-  - Relics are owned the moment you find or purchase them realmmates (no need for investigation)
+  - Relics are owned the moment you find or purchase them realmies (no need for investigation)
   - Increasing chance to find relics via info ops is no longer target-specific
   - Search allows you to spend 1% or 2% spy strength each hour to search for relics, faster with a higher spy ratio (replaces both investigate and the disabled Locate Valuables operation)
   - Rarity now dependent on your own size and spy ratio (was the target's)
@@ -36,7 +38,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
 - Heroes
   - Hero classes renamed 'Skills'
   - Each increase to a Skill bonus will be called a 'Rank' and skills rank up via skill points
-  - Hero experience and levels work similary otherwise, unlocking upgrades at various levels and increasing your HP in combat
+  - Hero experience and levels work similarly otherwise, unlocking upgrades at various levels and increasing your HP in combat
   - Each level up grants you one skill point that can be used to rank up any skill you choose
   - All skills are active at all times, providing their full bonus
   - Shrines no longer increase XP gains, they increase the number of skill points you gain when leveling up (in addition to modifying your skills' bonuses)
@@ -2810,7 +2812,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/). 
 ### Added
 - This CHANGELOG file
 
-[Unreleased]: https://github.com/OpenDominion/OpenDominion/compare/1.52.4...HEAD
+[Unreleased]: https://github.com/OpenDominion/OpenDominion/compare/1.53.0...HEAD
+[1.53.0]: https://github.com/OpenDominion/OpenDominion/compare/1.52.4...1.53.0
 [1.52.4]: https://github.com/OpenDominion/OpenDominion/compare/1.52.3...1.52.4
 [1.52.3]: https://github.com/OpenDominion/OpenDominion/compare/1.52.2...1.52.3
 [1.52.2]: https://github.com/OpenDominion/OpenDominion/compare/1.52.1...1.52.2
