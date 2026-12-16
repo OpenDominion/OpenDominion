@@ -100,7 +100,7 @@ class LogParserService
                 foreach ($this::ACTIONS as $action) {
                     $parseFunc = 'parse' . ucfirst($action);
                     $data = $this->$parseFunc($line);
-                    if ($data) {
+                    if ($data !== false) {
                         $actions[$this->currentHour][] = [
                             'line' => $this->lineNumber + 1,
                             'type' => $action,
