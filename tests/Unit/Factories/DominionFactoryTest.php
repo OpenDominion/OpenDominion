@@ -3,12 +3,15 @@
 namespace OpenDominion\Tests\Unit\Factories;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use OpenDominion\Calculators\Dominion\MilitaryCalculator;
+use OpenDominion\Calculators\Dominion\SpellCalculator;
 use OpenDominion\Factories\DominionFactory;
 use OpenDominion\Factories\RealmFactory;
 use OpenDominion\Models\Dominion;
 use OpenDominion\Models\Race;
 use OpenDominion\Models\Realm;
 use OpenDominion\Models\Round;
+use OpenDominion\Models\Spell;
 use OpenDominion\Models\User;
 use OpenDominion\Services\PackService;
 use OpenDominion\Tests\AbstractBrowserKitTestCase;
@@ -178,6 +181,33 @@ class DominionFactoryTest extends AbstractBrowserKitTestCase
         foreach ($expected_attributes as $key => $value) {
             $this->assertEquals($dominion->{$key}, $value);
         }
+    }
+
+    public function testRestartClearsHistoryRecordedBeforeTheRestart(): void
+    {
+        $dominion = $this->createDominion($this->user, $this->round, $this->race, $this->realm);
+        $spell = Spell::where('key', 'fools_gold')->firstOrFail();
+
+        $dominion->history()->create([
+            'event' => 'cast spell',
+            'delta' => ['action' => $spell->key],
+        ]);
+        $dominion->history()->create([
+            'event' => 'release',
+            'delta' => ['defense_reduced' => 5000],
+        ]);
+
+        $spellCalculator = $this->app->make(SpellCalculator::class);
+        $militaryCalculator = $this->app->make(MilitaryCalculator::class);
+        $this->assertGreaterThan(0, $spellCalculator->getSpellCooldown($dominion, $spell));
+        $this->assertGreaterThan(0, $militaryCalculator->getDefenseReducedRecently($dominion));
+
+        $this->dominionFactory->restart($dominion->refresh(), $this->race, null, null, 'normal');
+
+        $dominion = $dominion->fresh();
+        $this->assertEquals(['restart'], $dominion->history()->pluck('event')->all());
+        $this->assertEquals(0, $spellCalculator->getSpellCooldown($dominion, $spell));
+        $this->assertEquals(0, $militaryCalculator->getDefenseReducedRecently($dominion));
     }
 
     /**

@@ -393,6 +393,9 @@ class DominionFactory
             ->where('notifiable_id', $dominion->id)
             ->delete();
 
+        // Reset History (the restart record saved below becomes the first entry)
+        $dominion->history()->delete();
+
         // Reset starting buildings
         $startingBuildings = $this->getStartingBuildings($protectionType);
         foreach ($startingBuildings as $building_type => $value) {
