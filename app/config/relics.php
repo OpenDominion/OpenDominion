@@ -60,10 +60,17 @@ return [
     'search' => [
         /* Spy strength drained per hour at each intensity. */
         'intensities' => [1, 2],
-        /* Offensive spy ratio below which Search makes no progress. */
-        'threshold' => 0.25,
-        /* Meter progress per hour = intensity * rate * (spy ratio - threshold). */
-        'rate' => 2.8,
+        /*
+         * Offensive spy ratio that Search runs at full speed with, about the average for the day:
+         * (day in round + day_offset) / days_per_ratio, up to max. 0.2 on day 4, 1.0 from day 44.
+         */
+        'target_spy_ratio' => ['day_offset' => 6, 'days_per_ratio' => 50, 'max' => 1.0],
+        /*
+         * Meter progress per hour = intensity * rate * (spy ratio / target, up to 1). The
+         * meter is stored to two decimals, so keep this a little above the exact rate for a
+         * target number of hours.
+         */
+        'rate' => 4.2,
         'meter_max' => 100,
     ],
 

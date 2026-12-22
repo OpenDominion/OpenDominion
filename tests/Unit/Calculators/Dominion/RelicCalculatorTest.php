@@ -103,25 +103,32 @@ class RelicCalculatorTest extends AbstractBrowserKitTestCase
     public static function searchSpeedProvider(): array
     {
         return [
-            '0.40 SPA at 2%' => [0.40, 2, 120],
-            '1.00 SPA at 2%' => [1.00, 2, 24],
-            '1.00 SPA at 1%' => [1.00, 1, 48],
+            'day 4 on target at 2%' => [4, 0.20, 2, 12],
+            'day 4 on target at 1%' => [4, 0.20, 1, 24],
+            'day 4 half of target' => [4, 0.10, 2, 24],
+            'day 4 no faster above target' => [4, 1.00, 2, 12],
+            'day 24 on target' => [24, 0.60, 2, 12],
+            'day 24 half of target' => [24, 0.30, 2, 24],
+            'day 44 on target' => [44, 1.00, 2, 12],
+            'day 47 target stays at the max' => [47, 1.00, 2, 12],
         ];
     }
 
     #[DataProvider('searchSpeedProvider')]
-    public function testHoursUntilFindScaleWithSpyRatioAndIntensity(float $spyRatio, int $intensity, int $expectedHours): void
+    public function testHoursUntilFindScaleWithDaySpyRatioAndIntensity(int $day, float $spyRatio, int $intensity, int $expectedHours): void
     {
+        $this->round->start_date = now()->subDays($day - 1);
+        $this->dominion->setRelation('round', $this->round);
         $this->dominion->settings = ['relics' => ['search_intensity' => $intensity]];
 
         $this->assertEquals($expectedHours, $this->calculatorWithSpyRatio($spyRatio)->getHoursUntilFind($this->dominion));
     }
 
-    public function testSearchMakesNoProgressAtOrBelowThreshold(): void
+    public function testSearchMakesNoProgressWithoutSpies(): void
     {
         $this->dominion->settings = ['relics' => ['search_intensity' => 2]];
 
-        $calculator = $this->calculatorWithSpyRatio(0.25);
+        $calculator = $this->calculatorWithSpyRatio(0.0);
 
         $this->assertNull($calculator->getHoursUntilFind($this->dominion));
         $this->assertEquals(0, $calculator->getSearchProgress($this->dominion));
@@ -135,7 +142,7 @@ class RelicCalculatorTest extends AbstractBrowserKitTestCase
         $calculator = $this->calculatorWithSpyRatio(1.0);
 
         $this->assertEquals(2, $calculator->getSearchDrain($this->dominion));
-        $this->assertEqualsWithDelta(4.2, $calculator->getSearchProgress($this->dominion), 0.0001);
+        $this->assertEqualsWithDelta(8.4, $calculator->getSearchProgress($this->dominion), 0.0001);
     }
 
     public function testSearchDrainIsZeroWhenOff(): void

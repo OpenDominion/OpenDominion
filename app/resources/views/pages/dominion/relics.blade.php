@@ -198,7 +198,7 @@
                     <div class="card-body">
                         <div class="progress position-relative mb-2" role="progressbar" aria-valuenow="{{ $meterPercent }}" aria-valuemin="0" aria-valuemax="100">
                             <div class="progress-bar" style="width: {{ $meterPercent }}%"></div>
-                            <span class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center text-dark fw-semibold">{{ number_format($selectedDominion->relic_search_meter, 1) }}</span>
+                            <span class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center text-dark fw-semibold">{{ number_format($meterPercent, 1) }}%</span>
                         </div>
                         <p class="mb-2">
                             @if ($searchIntensity === 0)
@@ -208,6 +208,9 @@
                             @else
                                 Next find in about <strong>{{ $hoursUntilFind }}</strong> {{ Str::plural('hour', $hoursUntilFind) }}.
                             @endif
+                        </p>
+                        <p class="form-text mt-0 mb-2">
+                            Full speed today needs a spy ratio of <span id="search-target-spy-ratio">{{ number_format($relicCalculator->getSearchTargetSpyRatio($selectedDominion->round), 2) }}</span>.
                         </p>
                         <form action="{{ route('dominion.relics.search') }}" method="post">
                             @csrf

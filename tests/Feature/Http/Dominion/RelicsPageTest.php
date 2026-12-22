@@ -50,6 +50,13 @@ class RelicsPageTest extends AbstractTestCase
             ->assertSee('Sold Idol');
     }
 
+    public function testPageShowsTheSearchTargetSpyRatioForTheDay(): void
+    {
+        $this->get(route('dominion.relics'))
+            ->assertOk()
+            ->assertSee('<span id="search-target-spy-ratio">0.28</span>', false);
+    }
+
     public function testSearchSettingsCanBeSaved(): void
     {
         $this->post(route('dominion.relics.search'), ['intensity' => 2, 'stop_on_find' => 0])

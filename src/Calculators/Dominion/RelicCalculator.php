@@ -122,14 +122,24 @@ class RelicCalculator
     }
 
     /**
-     * Meter progress Search makes at a given intensity, which scales steeply with spy ratio
-     * above the threshold.
+     * The offensive spy ratio Search needs for full speed, which rises through the round.
+     */
+    public function getSearchTargetSpyRatio(Round $round): float
+    {
+        $target = config('relics.search.target_spy_ratio');
+
+        return min($target['max'], ($round->daysInRound() + $target['day_offset']) / $target['days_per_ratio']);
+    }
+
+    /**
+     * Meter progress Search makes at a given intensity, which scales with spy ratio up to
+     * the day's target.
      */
     public function getSearchProgressAt(Dominion $dominion, int $intensity): float
     {
         $spyRatio = $this->militaryCalculator->getSpyRatio($dominion, 'offense');
 
-        return $intensity * config('relics.search.rate') * max(0, $spyRatio - config('relics.search.threshold'));
+        return $intensity * config('relics.search.rate') * min(1, $spyRatio / $this->getSearchTargetSpyRatio($dominion->round));
     }
 
     /**
@@ -144,7 +154,7 @@ class RelicCalculator
 
     /**
      * Hours until the meter fills at the chosen intensity, or null when Search is off or the
-     * spy ratio is too low for it to make progress.
+     * dominion has no spies to make progress with.
      */
     public function getHoursUntilFind(Dominion $dominion): ?int
     {
