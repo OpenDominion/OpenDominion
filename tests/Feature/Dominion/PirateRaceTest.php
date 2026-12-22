@@ -265,7 +265,7 @@ class PirateRaceTest extends AbstractTestCase
     public function testCapturedBoatsReturnWithTheArmy(): void
     {
         $target = $this->setUpInvasion(targetBoats: 50, targetDocks: 100);
-        $boatsSent = (int)rfloor(1000 / app(MilitaryCalculator::class)->getBoatCapacity($this->dominion));
+        $boatsSent = rceil(1000 / app(MilitaryCalculator::class)->getBoatCapacity($this->dominion));
 
         $invasionResult = $this->invade($target, [1 => 1000, 4 => 20000]);
 
