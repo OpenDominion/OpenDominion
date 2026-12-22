@@ -159,6 +159,27 @@ class InvadeActionServiceTest extends AbstractBrowserKitTestCase
         $this->assertEquals(9, $returningUnits->hours);
     }
 
+    public function testInvadeSendsEveryBoatNeeded()
+    {
+        // Arrange
+        $this->dominion->race_id = Race::where('key', 'goblin')->firstOrFail()->id;
+        $this->dominion->load('race');
+        $boatCapacity = app(MilitaryCalculator::class)->getBoatCapacity($this->dominion);
+        $this->dominion->military_unit2 = 10000;
+        $this->dominion->military_unit3 = 1000;
+        $this->dominion->military_unit4 = 5000;
+        $units = [3 => $boatCapacity * 10 + 1, 4 => $boatCapacity * 100 + 1];
+        $this->dominion->resource_boats = 112.5;
+
+        // Act
+        $this->invadeActionService->invade($this->dominion, $this->target, $units, false);
+        $queuedBoats = $this->dominion->queues()->where('resource', 'resource_boats')->sum('amount');
+
+        // Assert
+        $this->assertEquals(111, $queuedBoats);
+        $this->assertEqualsWithDelta(1.5, $this->dominion->resource_boats, 0.0001);
+    }
+
     public function testPlunderedGemsAreCappedAtSixHoursOfTargetProduction()
     {
         // Arrange

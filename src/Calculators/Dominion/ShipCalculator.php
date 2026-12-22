@@ -25,7 +25,11 @@ class ShipCalculator
     /** Ships readied per shipyard or factory per hour. */
     public const PRODUCTION_PER_BUILDING = 0.025;
 
-    /** Ships each shipyard or factory can hold at home; ships away do not count. */
+    /**
+     * Ships each shipyard or factory can hold at home; ships away do not count. The cap rounds
+     * up, so a part building capped by land still readies a whole ship: the offense bonus is
+     * capped on its own, and each treasure ship's value is the factory-hours spent on it.
+     */
     public const MAX_PER_BUILDING = 1;
 
     /** Percentage of total land in shipyards that ready warships; shipyards beyond it add nothing. */
@@ -148,12 +152,12 @@ class ShipCalculator
 
     public function getMaxWarships(Dominion $dominion): int
     {
-        return (int)floor($this->getEffectiveShipyards($dominion) * static::MAX_PER_BUILDING);
+        return $this->getMaxShips($this->getEffectiveShipyards($dominion));
     }
 
     public function getMaxTreasureShips(Dominion $dominion): int
     {
-        return (int)floor($this->getEffectiveFactories($dominion) * static::MAX_PER_BUILDING);
+        return $this->getMaxShips($this->getEffectiveFactories($dominion));
     }
 
     /**
@@ -454,12 +458,20 @@ class ShipCalculator
     }
 
     /**
+     * Ships a number of buildings can hold at home, rounded up.
+     */
+    protected function getMaxShips(float $buildings): int
+    {
+        return rceil($buildings * static::MAX_PER_BUILDING);
+    }
+
+    /**
      * Ships readied this hour by a number of buildings, stopping at their cap of ships at home.
      */
     protected function getReadiedPerHour(float $buildings, float $shipsAtHome): float
     {
         $production = $buildings * static::PRODUCTION_PER_BUILDING;
-        $room = floor($buildings * static::MAX_PER_BUILDING) - $shipsAtHome;
+        $room = $this->getMaxShips($buildings) - $shipsAtHome;
 
         return max(0, min($production, $room));
     }

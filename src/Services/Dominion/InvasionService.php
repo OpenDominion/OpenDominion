@@ -96,19 +96,59 @@ class InvasionService
      */
     public function hasEnoughBoats(Dominion $dominion, array $units): bool
     {
-        $unitsThatNeedBoats = 0;
+        return ($dominion->resource_boats >= $this->getBoatsNeeded($dominion, $units));
+    }
+
+    /**
+     * Boats needed to send units out: one for every boat capacity's worth of units that need
+     * boats, a partly filled boat included.
+     *
+     * @param array<int, int> $units
+     */
+    public function getBoatsNeeded(Dominion $dominion, array $units): int
+    {
+        return array_sum($this->getBoatsNeededByReturnHours($dominion, $units));
+    }
+
+    /**
+     * Boats needed to send units out, keyed by the hours until they return with their units.
+     * Units returning at different times share boats, so the boats add up to getBoatsNeeded()
+     * rather than rounding up once for each return time.
+     *
+     * @param array<int, int> $units
+     * @return array<int, int>
+     */
+    public function getBoatsNeededByReturnHours(Dominion $dominion, array $units): array
+    {
+        $unitsThatNeedBoatsByReturnHours = [];
 
         foreach ($dominion->race->units as $unit) {
             if (!isset($units[$unit->slot]) || ((int)$units[$unit->slot] === 0)) {
                 continue;
             }
 
-            if ($this->militaryCalculator->getUnitNeedBoats($dominion, $unit)) {
-                $unitsThatNeedBoats += (int)$units[$unit->slot];
+            if (!$this->militaryCalculator->getUnitNeedBoats($dominion, $unit)) {
+                continue;
             }
+
+            $hours = $this->getUnitReturnHoursForSlot($dominion, $unit->slot);
+            $unitsThatNeedBoatsByReturnHours[$hours] = ($unitsThatNeedBoatsByReturnHours[$hours] ?? 0) + (int)$units[$unit->slot];
         }
 
-        return ($dominion->resource_boats >= rceil($unitsThatNeedBoats / $this->militaryCalculator->getBoatCapacity($dominion)));
+        ksort($unitsThatNeedBoatsByReturnHours);
+
+        $boatCapacity = $this->militaryCalculator->getBoatCapacity($dominion);
+        $boatsByReturnHours = [];
+        $unitsCounted = 0;
+        $boatsCounted = 0;
+
+        foreach ($unitsThatNeedBoatsByReturnHours as $hours => $amountUnits) {
+            $unitsCounted += $amountUnits;
+            $boatsByReturnHours[$hours] = rceil($unitsCounted / $boatCapacity) - $boatsCounted;
+            $boatsCounted += $boatsByReturnHours[$hours];
+        }
+
+        return $boatsByReturnHours;
     }
 
     /**

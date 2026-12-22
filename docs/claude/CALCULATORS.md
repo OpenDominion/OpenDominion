@@ -69,7 +69,7 @@ Raid scoring, objectives, rewards, leaderboards.
 - **Battle DP**: `getDefensivePowerWithTemples(attacker, target)` - target DP after attacker temples/wonders and `ignore_draftees` (used by invasions and attacker NPDs)
 - **Multiplier sources**: buildings, spells, techs, wonders, improvements, hero, morale, prestige
 - **Ratios**: `getSpyRatio()`, `getWizardRatio()`
-- **Boats**: `getBoatsNeeded()`, `getBoatCapacity()` (UNITS_PER_BOAT = 30, BOATS_PROTECTED_PER_DOCK = 2.25); `getBoatsProtected()` = docks × (2.25 + 0.05/day) × (1 + harbor + racial `boat_protection`)
+- **Boats**: `getBoatCapacity()` (boats needed are counted by `InvasionService::getBoatsNeeded()`) (UNITS_PER_BOAT = 30, BOATS_PROTECTED_PER_DOCK = 2.25); `getBoatsProtected()` = docks × (2.25 + 0.05/day) × (1 + harbor + racial `boat_protection`)
 - **Land loss**: `getLandLossRatio()` (LAND_LOSS_MULTIPLIER = 0.75)
 - **Deps**: GovernmentService, HeroCalc, ImprovementCalc, LandCalc, QueueService, SpellCalc
 

@@ -96,6 +96,7 @@ New-dominion safety period.
 Validates invasion rules (separate from InvadeActionService which executes them).
 - `passes50PercentRule()`, `passes40PercentRule()`, `passes54RatioRule()`
 - `hasEnoughBoats()`, `hasEnoughMorale()`, `hasEnoughDefense()`
+- `getBoatsNeeded()` (units needing boats ÷ boat capacity, rounded up) and `getBoatsNeededByReturnHours()` (the same boats split by return time, summing to `getBoatsNeeded()`); `hasEnoughBoats()` and every `handleBoats()` (invade, raid, wonder) use these so the boats checked are the boats sent
 - `getUnitReturnHoursForSlot()` (base 12h minus perks)
 
 ### SelectorService

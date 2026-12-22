@@ -118,17 +118,36 @@ class ShipyardTest extends AbstractTestCase
 
     public function testShipsAtHomeStopAtTheLandCap(): void
     {
+        $this->dominion->land_swamp += 2;
         $totalLand = app(LandCalculator::class)->getTotalLand($this->dominion);
-        $maxShips = (int)floor($totalLand * ShipCalculator::MAX_SHIPYARD_PERCENTAGE / 100);
+        $maxShipyards = $totalLand * ShipCalculator::MAX_SHIPYARD_PERCENTAGE / 100;
+        $this->assertNotEquals(floor($maxShipyards), $maxShipyards, 'Fixture assumption: the land cap leaves a part shipyard');
+        $maxShips = (int)ceil($maxShipyards);
         $this->setWarships(shipyards: $totalLand, warships: $maxShips - 0.5);
 
         $this->assertEquals($maxShips, $this->shipCalculator->getMaxWarships($this->dominion));
 
         $this->tick();
         $this->assertEqualsWithDelta($maxShips, $this->dominion->resource_warships, 0.0001);
+        $this->assertEquals($maxShips, $this->shipCalculator->getWarshipsAvailable($this->dominion));
 
         $this->tick();
         $this->assertEqualsWithDelta($maxShips, $this->dominion->resource_warships, 0.0001);
+    }
+
+    public function testWarshipsAtTheLandCapGiveTheFullOffenseBonus(): void
+    {
+        $this->dominion->land_swamp += 2;
+        $totalLand = app(LandCalculator::class)->getTotalLand($this->dominion);
+        $this->setWarships(shipyards: $totalLand, warships: 0);
+
+        $maxWarships = $this->shipCalculator->getMaxWarships($this->dominion);
+
+        $this->assertEqualsWithDelta(
+            ShipCalculator::MAX_OFFENSE,
+            $this->shipCalculator->getOffensivePowerMultiplier($this->dominion, $maxWarships),
+            0.000001
+        );
     }
 
     public function testShipyardsUnderConstructionReadyWarships(): void

@@ -602,28 +602,8 @@ class WonderActionService
      */
     protected function handleBoats(Dominion $dominion, array $units): void
     {
-        $unitsThatNeedsBoatsByReturnHours = [];
-        // Calculate boats sent and attacker sinking perk
-        foreach ($dominion->race->units as $unit) {
-            if (!isset($units[$unit->slot]) || ((int)$units[$unit->slot] === 0)) {
-                continue;
-            }
-
-            if ($this->militaryCalculator->getUnitNeedBoats($dominion, $unit)) {
-                $hours = $this->invasionService->getUnitReturnHoursForSlot($dominion, $unit->slot);
-
-                if (!isset($unitsThatNeedsBoatsByReturnHours[$hours])) {
-                    $unitsThatNeedsBoatsByReturnHours[$hours] = 0;
-                }
-
-                $unitsThatNeedsBoatsByReturnHours[$hours] += (int)$units[$unit->slot];
-            }
-        }
-
         // Queue returning boats
-        foreach ($unitsThatNeedsBoatsByReturnHours as $hours => $amountUnits) {
-            $boatsByReturnHourGroup = (int)rfloor($amountUnits / $this->militaryCalculator->getBoatCapacity($dominion));
-
+        foreach ($this->invasionService->getBoatsNeededByReturnHours($dominion, $units) as $hours => $boatsByReturnHourGroup) {
             $dominion->resource_boats -= $boatsByReturnHourGroup;
 
             $this->queueService->queueResources(

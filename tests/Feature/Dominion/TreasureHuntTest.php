@@ -75,12 +75,29 @@ class TreasureHuntTest extends AbstractTestCase
 
         $effectiveFactories = $totalLand * ShipCalculator::MAX_FACTORY_PERCENTAGE / 100;
         $this->assertEqualsWithDelta($effectiveFactories, $this->shipCalculator->getEffectiveFactories($this->dominion), 0.0001);
-        $this->assertEquals((int)floor($effectiveFactories), $this->shipCalculator->getMaxTreasureShips($this->dominion));
+        $this->assertEquals((int)ceil($effectiveFactories), $this->shipCalculator->getMaxTreasureShips($this->dominion));
         $this->assertEqualsWithDelta(
             $effectiveFactories * ShipCalculator::PRODUCTION_PER_BUILDING,
             $this->shipCalculator->getTreasureShipsReadiedPerHour($this->dominion),
             0.0001
         );
+    }
+
+    public function testTreasureShipsAtHomeStopAtTheLandCapRoundedUp(): void
+    {
+        $this->dominion->land_plain += 5;
+        $totalLand = app(LandCalculator::class)->getTotalLand($this->dominion);
+        $effectiveFactories = $totalLand * ShipCalculator::MAX_FACTORY_PERCENTAGE / 100;
+        $this->assertNotEquals(floor($effectiveFactories), $effectiveFactories, 'Fixture assumption: the land cap leaves a part factory');
+        $maxShips = (int)ceil($effectiveFactories);
+        $this->setTreasureShips(factories: $totalLand, ships: $maxShips - 0.5);
+
+        $this->tick();
+        $this->assertEqualsWithDelta($maxShips, $this->dominion->resource_ships, 0.0001);
+        $this->assertEquals($maxShips, $this->shipCalculator->getTreasureShipsAvailable($this->dominion));
+
+        $this->tick();
+        $this->assertEqualsWithDelta($maxShips, $this->dominion->resource_ships, 0.0001);
     }
 
     public function testFactoriesReadyNothingWhenTreasureHuntsAreOff(): void

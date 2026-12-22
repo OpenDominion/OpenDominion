@@ -1375,13 +1375,6 @@ class InvadeActionService
     }
 
     /**
-     * Handles the returning boats.
-     *
-     * @param Dominion $dominion
-     * @param Dominion $target
-     * @param array $units
-     */
-    /**
      * Warships are used up: they leave now and are retired when they return, bringing their
      * cargo back with them from a successful invasion.
      */
@@ -1412,12 +1405,18 @@ class InvadeActionService
         $this->queueService->queueResources('invasion', $dominion, $returning, $returnHours);
     }
 
+    /**
+     * Handles the returning boats.
+     *
+     * @param Dominion $dominion
+     * @param Dominion $target
+     * @param array $units
+     */
     protected function handleBoats(Dominion $dominion, Dominion $target, array $units): void
     {
         $unitsTotal = 0;
         $unitsThatSinkBoats = 0;
-        $unitsThatNeedsBoatsByReturnHours = [];
-        // Calculate boats sent and attacker sinking perk
+        // Attacker sinking perk
         foreach ($dominion->race->units as $unit) {
             if (!isset($units[$unit->slot]) || ((int)$units[$unit->slot] === 0)) {
                 continue;
@@ -1427,16 +1426,6 @@ class InvadeActionService
 
             if ($unit->getPerkValue('sink_boats_offense') != 0) {
                 $unitsThatSinkBoats += (int)$units[$unit->slot];
-            }
-
-            if ($this->militaryCalculator->getUnitNeedBoats($dominion, $unit)) {
-                $hours = $this->invasionService->getUnitReturnHoursForSlot($dominion, $unit->slot);
-
-                if (!isset($unitsThatNeedsBoatsByReturnHours[$hours])) {
-                    $unitsThatNeedsBoatsByReturnHours[$hours] = 0;
-                }
-
-                $unitsThatNeedsBoatsByReturnHours[$hours] += (int)$units[$unit->slot];
             }
         }
         if (!$this->invasionResult['result']['overwhelmed'] && $unitsThatSinkBoats > 0) {
@@ -1469,9 +1458,7 @@ class InvadeActionService
         }
 
         // Queue returning boats
-        foreach ($unitsThatNeedsBoatsByReturnHours as $hours => $amountUnits) {
-            $boatsByReturnHourGroup = (int)rfloor($amountUnits / $this->militaryCalculator->getBoatCapacity($dominion));
-
+        foreach ($this->invasionService->getBoatsNeededByReturnHours($dominion, $units) as $hours => $boatsByReturnHourGroup) {
             $dominion->resource_boats -= $boatsByReturnHourGroup;
 
             if ($defendingUnitsThatSinkBoats > 0) {
