@@ -40,7 +40,7 @@
                     </div>
                 </div>
             @else
-                <form action="{{ route('dominion.invade') }}" method="post" role="form" id="invade_form">
+                <form action="{{ route('dominion.invade') }}" method="post" role="form" id="invade_form" class="disable-after-click">
                     @csrf
 
                     <div class="card card-primary">

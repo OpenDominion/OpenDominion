@@ -22,7 +22,7 @@
                         and may not perform any espionage operations during that time.
                     </div>
                 @else
-                    <form action="{{ route('dominion.espionage') }}" method="post" role="form">
+                    <form action="{{ route('dominion.espionage') }}" method="post" role="form" class="disable-after-click">
                         @csrf
 
                         @php
