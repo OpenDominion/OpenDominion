@@ -32,6 +32,7 @@
     "webpatser/laravel-uuid": "^4.0"
   },
   "require-dev": {
+    "baer-software/larabeacon": "^3.6",
     "barryvdh/laravel-debugbar": "^4.2",
     "barryvdh/laravel-ide-helper": "^3.0",
     "deployer/deployer": "^7.2",

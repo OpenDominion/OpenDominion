@@ -12,7 +12,7 @@ class WonderActionRequest extends AbstractDominionRequest
     public function rules()
     {
         $rules = [
-            'action' => 'required|string',
+            'action' => 'required|string|in:attack,cyclone',
             'target_wonder' => 'required|integer|exists:round_wonders,id'
         ];
 
