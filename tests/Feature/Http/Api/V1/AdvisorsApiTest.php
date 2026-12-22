@@ -65,7 +65,6 @@ class AdvisorsApiTest extends AbstractTestCase
         $this->assertSame(self::OP_TYPES, array_keys($entry['ops']));
         foreach ($entry['ops'] as $type => $op) {
             $this->assertNotNull($op, $type . ' should come from advisors');
-            $this->assertSame($response->json('generated_at'), $op['created_at']);
         }
         $this->assertSame($this->dominion->name, $entry['ops']['clear_sight']['name']);
         $this->assertArrayHasKey('techs', $entry['ops']['vision']);

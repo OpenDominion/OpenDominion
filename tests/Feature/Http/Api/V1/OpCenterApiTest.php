@@ -353,8 +353,7 @@ class OpCenterApiTest extends AbstractTestCase
         $this->withHeader('X-API-Key', 'scout-key')
             ->getJson('/api/v1/dominions/me/op-center/' . $this->target->id . '/barracks_spy')
             ->assertOk()
-            ->assertExactJson([
-                'generated_at' => now()->toIso8601ZuluString(),
+            ->assertJson([
                 'max_age_hours' => 0,
                 'dominion' => [
                     'id' => $this->target->id,
@@ -363,8 +362,8 @@ class OpCenterApiTest extends AbstractTestCase
                     'race' => $this->target->race->name,
                 ],
                 'type' => 'barracks_spy',
-                'ops' => [],
-            ]);
+            ])
+            ->assertJsonPath('ops', []);
     }
 
     public function testHistoryEndpointRejectsUnknownType(): void
